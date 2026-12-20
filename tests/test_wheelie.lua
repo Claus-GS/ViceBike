@@ -1,0 +1,144 @@
+-- Wheelies and stoppies, and the balance meter that keeps them going.
+local H = dofile("tests/support/bikesim.lua")
+
+local function state() return fake.mod_vh.exports.state() end
+
+-- a rider who keeps the needle in the middle with the stick
+local function balance(w, frames, throttle)
+  for _ = 1, frames do
+    local s = state()
+    local ly = 0
+    if s.needle then ly = math.max(-1, math.min(1, -s.needle * 3 - 0.15)) end
+    if s.wheelie == "stoppie" and s.needle then ly = math.max(-1, math.min(1, s.needle * 3)) end
+    w.step(1, throttle or 0.55, 0, 0, ly)
+    if not s.wheelie and not w.st.driver then return end
+  end
+end
+
+local function upIntoWheelie(w)
+  w.rollTo(8)
+  local guard = 0
+  while not (state().wheelie and state().needle) and guard < 120 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
+  return state().wheelie == "wheelie" and state().needle ~= nil
+end
+
+test("throttle and the stick pulled back bring the front up to the balance meter", function()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w), "a wheelie with the meter showing")
+  w.step(1, 0.55, 0, 0, 0)
+  ok(w.has("WHEELIE"), "the meter's label")
+  ok(w.pitch() > 20 and w.pitch() < 50, "the front up near the balance point: " .. w.pitch())
+end)
+
+test("kept in the middle, a wheelie goes on, scores by the metre and keeps the combo", function()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w))
+  balance(w, 60 * 8)
+  local s = state()
+  eq(s.wheelie, "wheelie", "still up after eight seconds")
+  ok(w.st.driver, "still on the bike")
+  ok(s.distance > 40, "distance " .. tostring(s.distance))
+  ok(s.combo and s.combo.tricks:find("WHEELIE", 1, true), "the combo has it")
+  ok(s.combo.points > 300, "points " .. tostring(s.combo and s.combo.points))
+end)
+
+test("left alone, the needle runs off within a few seconds and it gets livelier with time", function()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w))
+  local frames = 0
+  while state().wheelie and frames < 60 * 10 do w.step(1, 0.55, 0, 0, 0) frames = frames + 1 end
+  ok(frames < 60 * 6, "the wheelie lasted " .. frames .. " frames with nobody balancing")
+end)
+
+test("the needle off the front end sets the front down gently: no crash, the combo banks", function()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w))
+  balance(w, 90)
+  local guard = 0
+  while state().wheelie and guard < 400 do w.step(1, 0.2, 0, 0, -1) guard = guard + 1 end
+  eq(state().wheelie, nil, "the wheelie ended")
+  w.step(120, 0.3)
+  ok(w.st.driver, "still on the bike")
+  ok(math.abs(w.pitch()) < 1, "both wheels down: " .. w.pitch())
+  local s = state()
+  ok(s.shown and s.shown.kind == "bank" and s.shown.total > 0, "the combo banked")
+end)
+
+test("the needle off the back end loops the bike out, a bail", function()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w))
+  balance(w, 30)
+  local guard = 0
+  while state().wheelie and guard < 300 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
+  w.step(40, 1, 0, 0, 1)
+  ok(w.st.looped, "over the back")
+  ok(w.has("LOOPED OUT") or (state().shown and state().shown.word == "LOOPED OUT"), "the combo is lost")
+end)
+
+test("with loop_out off the needle off the back only brings the front down", function()
+  local w = H.sim({config = H.with({loop_out = false})})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  local guard = 0
+  while state().wheelie and guard < 300 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
+  w.step(90, 0.3)
+  ok(w.st.driver and not w.st.looped, "no loop out")
+end)
+
+test("a hard brake with the stick forward lifts the back: a stoppie with its own meter", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(16)
+  local guard = 0
+  while not state().wheelie and guard < 90 do w.step(1, 0, 1, 0, -1) guard = guard + 1 end
+  eq(state().wheelie, "stoppie")
+  ok(w.pitch() < -5, "the back up: " .. w.pitch())
+  guard = 0
+  while state().wheelie and guard < 300 do
+    local s = state()
+    w.step(1, 0, 0.6, 0, s.needle and math.max(-1, math.min(1, s.needle * 3)) or -1)
+    guard = guard + 1
+  end
+  ok(w.st.driver, "still on the bike")
+  ok(w.speed() < 3, "it ended as the bike stopped: " .. w.speed())
+end)
+
+test("the difficulty makes the needle livelier", function()
+  local function lasts(diff)
+    fake.reset()
+    local w = H.sim({config = H.with({balance_difficulty = diff})})
+    w.step(30)
+    ok(upIntoWheelie(w))
+    local frames = 0
+    while state().wheelie and frames < 60 * 12 do w.step(1, 0.55, 0, 0, 0) frames = frames + 1 end
+    return frames
+  end
+  ok(lasts(2.0) < lasts(0.4), "hard runs off sooner")
+end)
+
+test("quads and bicycles wheelie too, at their own balance point", function()
+  for _, k in ipairs({"quad", "bicycle"}) do
+    fake.reset()
+    local w = H.sim({kind = k})
+    w.step(30)
+    ok(upIntoWheelie(w), k .. " wheelie")
+    balance(w, 60 * 3)
+    eq(state().wheelie, "wheelie", k .. " still up")
+  end
+end)
+
+test("a game that takes the pushes weaker or stronger still holds the wheelie", function()
+  for _, k in ipairs({0.4, 2.5}) do
+    fake.reset()
+    local w = H.sim({turnGain = k, gameLift = 4})
+    w.step(30)
+    ok(upIntoWheelie(w), "up, at " .. k)
+    balance(w, 60 * 5)
+    eq(state().wheelie, "wheelie", "still up at " .. k)
+  end
+end)

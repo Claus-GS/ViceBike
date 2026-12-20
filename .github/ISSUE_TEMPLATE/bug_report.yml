@@ -1,0 +1,28 @@
+name: Something's wrong
+description: The mod doesn't work as it should
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Vice Bike, ViceHook, and your runner (VODKA, larp, ...) with its version
+      placeholder: Vice Bike 0.1.0, ViceHook 0.24.0, VODKA 0.5.5
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: ViceHook.log
+      description: The lines with "Vice Bike" or "ViceShift.asi" in them (ViceHook.log is in the mods folder)
+      render: text
+  - type: input
+    id: car
+    attributes:
+      label: Vehicle
+      description: The bike's name as ViceHook.log gives it, if it's about one bike

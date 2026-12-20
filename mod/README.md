@@ -1,0 +1,42 @@
+# Vice Bike 0.1.0
+
+Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
+quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
+Shift 1.5.0 or newer in the mods folder beside `ViceHook.dll`; the rest works without it.
+https://github.com/Claus-GS/ViceBike
+
+| Pad | Keyboard | |
+|---|---|---|
+| Throttle + left stick back | | Wheelie (first or second gear on a motorbike) |
+| Brake + left stick forward | | Stoppie |
+| Left stick back / forward, throttle, brake | | Keep the balance meter's needle in the middle |
+| Cross (Xbox A), held then let go | `key_hop` | Bunny hop (Square on a bicycle) |
+| Left stick in the air | | Back / front flip, spin left / right |
+| R1 + left stick left / right in the air | | Barrel roll |
+| Circle / Square | Page Up / Page Down | Shift up / down |
+| L1, held | `key_clutch` | Clutch: let it out with the revs up for a clutch-up wheelie |
+| R1 + R3 held half a second | F11 | Menu |
+
+- **Wheelies and stoppies**: once the front is up a balance meter shows. Keep the needle in the middle with the
+  stick (back = more), the throttle (more = further back) and the brake. It gets livelier the longer you hold it.
+  Off the back end the bike loops out (a bail; `loop_out = false` only drops the front); off the front end the front
+  comes down gently.
+- **Bunny hop**: hold to preload (a bar shows), let go to pop. Works from a wheelie, and just after a ramp's lip for
+  a bigger jump.
+- **Air tricks**: flips, spins and barrel rolls. Let go of the stick and the bike finishes the turn and lines itself
+  up for the landing (`air_assist`). A clean landing is held steady; a perfect one scores a bonus. Landing crooked is
+  a bail.
+- **Combo score**: every trick adds points and one to the multiplier; the same trick again is worth less. A wheelie
+  between jumps keeps the combo going. On the ground it banks after a moment; a bail loses it. Your best is kept.
+- **Gears** on motorbikes (6) and quads (5): a real limiter in each gear, a quick shift, refused over-rev downshifts,
+  short gears that pull harder, a clutch.
+- The hop button and, with gears, the shift buttons and L1 are kept from the game (needs `ViceShift.asi`).
+
+The menu's changes are kept, also through updates. `config.lua` has the starting values and what the menu doesn't
+(buttons, keys, `skip_models`). Save it while the game runs and the mod reloads. With Vice Shift installed too, it
+leaves bikes, quads and bicycles to Vice Bike (Vice Shift 1.5.0 or newer).
+
+If something's off, `ViceHook.log` in the mods folder has a line from `Vice Bike` saying why. `debug = true` logs
+what the mod sees ten times a second.
+
+MIT licence (LICENSE). A fan-made mod, not affiliated with Rockstar Games or Take-Two Interactive.
