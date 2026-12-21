@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.9 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.10 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -195,6 +195,7 @@ seconds (and answers `viceshift:yields`).
 With `record = true` (the default) `recTick()` keeps a row every 30 ms of each wheelie, lift, hop and jump, and half a
 second before and after: time, mode, height, speed, pitch and roll, the three turning speeds, the inputs, the needle, the angle the
 controller is after, the pushes given and the gains. The newest thousand go to `bikelog-<model>.csv` in the mod's folder
-once the bike is back to plain riding (at most every 20 s) and on leaving the bike. `vh.write_file` writes the
-whole file each time, which is why it is kept small and rare; a save that takes 4 ms or more is said in the log. One ride's file says what the game made of each push,
+once the bike is back to plain riding (at most once a minute) and on leaving the bike. `vh.write_file` writes the
+whole file each time, which is why it is kept small and rare; a save that takes 4 ms or more is said in the log (20 ms where only
+`vh.ticks` can time it: that clock moves in 16 ms steps). One ride's file says what the game made of each push,
 which the stand-in can only guess.

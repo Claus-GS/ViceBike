@@ -120,7 +120,7 @@ test("the ride recorder writes what the bike did to bikelog-<model>.csv", functi
   ok(w.logged("Vice Bike: wheelie "), "and a line in the log for the wheelie")
 end)
 
-test("the recorder stays light: the file is saved at most every 20 seconds and keeps about a thousand rows", function()
+test("the recorder stays light: the file is saved at most once a minute and keeps about a thousand rows", function()
   local w = H.sim({config = H.with({balance_assist = 100})})
   local vh, saves, biggest = fake.mod_vh, {}, 0
   local write = vh.write_file
@@ -143,7 +143,7 @@ test("the recorder stays light: the file is saved at most every 20 seconds and k
   end
   ok(#saves >= 2, "it does save: " .. #saves)
   for i = 2, #saves do
-    ok(saves[i] - saves[i - 1] >= 20000, "saves " .. (saves[i] - saves[i - 1]) .. " ms apart")
+    ok(saves[i] - saves[i - 1] >= 60000, "saves " .. (saves[i] - saves[i - 1]) .. " ms apart")
   end
   ok(biggest > 300 and biggest <= 1202, "rows in the file: " .. biggest)
 end)

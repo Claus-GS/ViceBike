@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.10 (2026-12-21)
+
+- The ride recorder saves at most once a minute (and on leaving the bike), not every 20 seconds, and times its
+  saves with a finer clock: the first save 0.5.8 timed in the game said 15 ms for 23 rows, which is one step of
+  `vh.ticks` on Windows and says little.
+
 ## 0.5.9 (2026-12-21)
 
 - The balance meter is a **small round dial just right of the bike**, not a bar at the bottom of the screen: the

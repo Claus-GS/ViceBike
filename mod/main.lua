@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.9"
+local VERSION = "0.5.10"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -1287,12 +1287,21 @@ end
 -- With record on, every tick of a wheelie, a hop, a jump or a landing (and half a second before and after) goes to
 -- bikelog-<model>.csv beside config.lua: what the bike did, what the pad asked and what the mod pushed. That is what
 -- shows how the game takes the pushes. The newest thousand rows are kept; the file is written when the bike is back
--- to plain riding, at most every twenty seconds. "Record rides" in the menu (record in config.lua) turns it off.
+-- to plain riding, at most every minute, and on leaving the bike. "Record rides" in the menu (record in
+-- config.lua) turns it off.
 
-local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -10000,
-  MOST = 1000, RING = 12, EVERY_MS = 30, SAVE_MS = 20000}
+local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -1e9,
+  MOST = 1000, RING = 12, EVERY_MS = 30, SAVE_MS = 60000}
+-- (how long a save takes is timed with os.clock where the mod has it, to the millisecond; vh.ticks moves in steps of
+-- some 16 ms on Windows, so with it only a save of two steps is called slow: the first save 0.5.8 timed in the game
+-- said "15 ms" for 23 rows, which is one step of that clock and may be nothing)
+if type(os) == "table" and type(os.clock) == "function" then
+  REC.clock, REC.SLOW = function() return os.clock() * 1000 end, 4
+else
+  REC.clock, REC.SLOW = vh.ticks, 20
+end
 -- (kept light: a row every 30 ms at most, the last thousand rows, and the file, some 170 KB, saved no more than
--- every 20 seconds and only while just riding. Up to 0.5.7 it was every tick, 3000 rows and half a megabyte saved
+-- every minute and only while just riding. Up to 0.5.7 it was every tick, 3000 rows and half a megabyte saved
 -- half a second after every wheelie, which could be felt as a hitch as the meter went away.)
 local REC_HEAD = "t_ms,dt_ms,mode,z,hag,speed,vz,pitch,roll,wp,wy,wr,air,all,thr,brk,ly,lx,needle,target,up,uy,ur," ..
   "hdg,x,y,gain_ground,held,cap,gear,spot"
@@ -1312,12 +1321,12 @@ local function recWrite(now)
   if not (REC.dirty and S.name) then return end
   REC.dirty, REC.wroteAt = false, now
   local name = "bikelog-" .. S.name:gsub("[^%w_%-]", "") .. ".csv"
-  local t0 = vh.ticks()
+  local t0 = REC.clock()
   local good, err = pcall(vh.write_file, name, REC_HEAD .. "\n" .. table.concat(REC.rows, "\n") .. "\n")
-  local took = vh.ticks() - t0
-  if took >= 4 and (REC.slowSaid or 0) < 5 then
+  local took = REC.clock() - t0
+  if took >= REC.SLOW and (REC.slowSaid or 0) < 5 then
     REC.slowSaid = (REC.slowSaid or 0) + 1
-    vh.log(string.format("%s: saving the ride recording took %d ms (%d rows): \"Record rides\" in the menu " ..
+    vh.log(string.format("%s: saving the ride recording took %.0f ms (%d rows): \"Record rides\" in the menu " ..
       "turns it off", TAG, took, #REC.rows))
   end
   if not good and not REC.failed then

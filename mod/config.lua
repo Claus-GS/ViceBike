@@ -99,6 +99,6 @@ return {
     -- "newbike",              -- (a few corners); name one here to have it from the first metre
   },
   record = true,              -- each wheelie, hop and jump goes to bikelog-<model>.csv beside this file (the newest
-                              -- thousand rows, saved at most every 20 s): what the bike did and what the mod pushed
+                              -- thousand rows, saved at most once a minute): what the bike did and what the mod pushed
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
 }
