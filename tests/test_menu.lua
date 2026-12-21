@@ -19,8 +19,11 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(10)
   fake.press("F11")
   w.step(2)
-  for _, l in ipairs({"Vice Bike (everything)", "Balance difficulty", "Hop height (m)", "Flips and spins in the air",
-    "Manual gears (motorbikes and quads)", "Clutch on L1", "Trick score", "Close (F11)"}) do
+  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Wheelie difficulty (1 - 10)",
+    "   5 of 10: normal (higher is harder)",
+    "Wheelie angle (degrees)", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
+    "Flips and spins in the air", "GEARS", "Manual gears (Circle / Square)", "Clutch on L1",
+    "Show trick score", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   onScreen()
@@ -31,26 +34,30 @@ test("R1 + D-pad down held half a second open it and close it again", function()
   w.step(10)
   w.hold("rb", true) w.hold("down", true)
   w.step(40)
-  ok(label("Balance difficulty"), "open")
+  ok(label("WHEELIES"), "open")
   w.hold("rb", false) w.hold("down", false)
   w.step(5)
   w.hold("rb", true) w.hold("down", true)
   w.step(40)
   w.hold("rb", false) w.hold("down", false)
   w.step(2)
-  ok(not label("Balance difficulty"), "closed")
+  ok(not label("WHEELIES"), "closed")
 end)
 
 test("the menu's changes are kept in store.json and come back after a restart", function()
   local w = H.sim()
   w.step(10)
-  fake.mod_vh.store.set("menu", {balance_difficulty = 2.0, loop_out = false})
+  fake.mod_vh.store.set("menu", {wheelie_difficulty = 8, loop_out = false})
   fake.restart()
   w = H.sim({store = fake.files["store.json"]})
   w.step(10)
   fake.press("F11")
   w.step(2)
-  ok(w.store():find('"balance_difficulty":2', 1, true), "kept")
+  ok(w.store():find('"wheelie_difficulty":8', 1, true), "kept")
+  ok(label("   8 of 10: very hard (higher is harder)"), "and shown")
+  local s = fake.mod_vh.exports.state()
+  eq(s.assist, 5, "little help at 8")
+  eq(s.difficulty, 1.8, "and a lively needle")
 end)
 
 test("a mistake in config.lua gives the defaults and says so", function()
@@ -79,4 +86,64 @@ test("the top switch turns everything off and on again, and it's kept", function
   fake.press("F11")
   w.step(3)
   ok(label("Vice Bike (everything)"), "the menu still opens to turn it on")
+end)
+
+test("one difficulty, harder upwards: easier levels help more and the needle is no livelier", function()
+  local was
+  for level = 1, 10 do
+    fake.reset()
+    local w = H.sim({config = H.with({wheelie_difficulty = level})})
+    w.step(5)
+    local s = fake.mod_vh.exports.state()
+    eq(s.level, level)
+    if was then
+      ok(s.assist <= was.assist and s.difficulty >= was.difficulty,
+        "level " .. level .. " is no easier than the one under it")
+      ok(s.assist < was.assist or s.difficulty > was.difficulty, "level " .. level .. " is harder")
+    end
+    was = s
+  end
+  eq(was.assist, 0, "10 is all the rider's")
+end)
+
+test("the two sliders of the menu up to 0.4.1 become the difficulty that rides the same", function()
+  local w = H.sim()
+  w.step(10)
+  -- (the ride of Dec 20: help 45 %, difficulty 0.3)
+  fake.mod_vh.store.set("menu", {balance_assist = 45, balance_difficulty = 0.3, balance_point = 56})
+  fake.restart()
+  w = H.sim({store = fake.files["store.json"]})
+  w.step(10)
+  local s = fake.mod_vh.exports.state()
+  eq(s.level, 3)
+  eq(s.assist, 45, "the same help")
+  eq(s.difficulty, 0.3, "the same needle")
+  ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept as the difficulty")
+  ok(not w.store():find("balance_assist", 1, true), "the old two are gone from the store")
+  ok(w.store():find('"balance_point":56', 1, true), "the rest of the menu is kept")
+  ok(w.logged("are now wheelie difficulty 3 of 10"), "and the log says so")
+end)
+
+test("config.lua can still set the help and the liveliness itself, until the menu's slider is moved", function()
+  local w = H.sim({config = H.with({balance_assist = 0})})
+  w.step(5)
+  local s = fake.mod_vh.exports.state()
+  eq(s.assist, 0, "as written")
+  eq(s.difficulty, 1.0, "the other from the difficulty")
+end)
+
+test("the difficulty slider moved in the menu sets the help and the liveliness, and is kept", function()
+  local w = H.sim()
+  w.step(10)
+  fake.press("F11")
+  w.step(3)
+  local function tap(k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
+  for _ = 1, 3 do tap("DOWN") end  -- the top switch, wheelie, stoppie: the fourth row that can be stood on
+  tap("LEFT") tap("LEFT")
+  local s = fake.mod_vh.exports.state()
+  eq(s.level, 3)
+  eq(s.assist, 45, "more help further down")
+  eq(s.difficulty, 0.3)
+  ok(label("   3 of 10: easy (higher is harder)"), "the line under the slider says what it is")
+  ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept")
 end)

@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.4.1"
+local VERSION = "0.5.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -37,7 +37,8 @@ local DEFAULTS = {
   protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
   units = "kmh",
   wheelie_assist = true, stoppie_assist = true, balance_point = 34, balance_point_bicycle = 28,
-  balance_point_quad = 24, balance_difficulty = 1.0, balance_assist = 30, loop_out = true, soft_set_down = true,
+  balance_point_quad = 24, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
+  soft_set_down = true,
   hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
@@ -50,7 +51,8 @@ local DEFAULTS = {
 local RANGES = {
   gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
   low_gear_pull = {1, 2.5}, clutch_kick = {0, 3}, balance_point = {12, 60}, balance_point_bicycle = {12, 60},
-  balance_point_quad = {10, 50}, balance_difficulty = {0.3, 2.5}, balance_assist = {0, 100},
+  balance_point_quad = {10, 50}, wheelie_difficulty = {1, 10}, balance_difficulty = {0.3, 2.5},
+  balance_assist = {0, 100},
   hop_height = {0.2, 2.5},
   hop_height_bicycle = {0.2, 2.5}, hop_height_quad = {0.2, 2.5}, flip_speed = {90, 720}, spin_speed = {90, 900},
   roll_speed = {90, 720}, hud_scale = {0.5, 2},
@@ -61,7 +63,7 @@ local MENU_KEYS = {
   mod_on = true, gears_on = true, gears = true, quad_gears = true, spacing = true, shift_time = true,
   protect_downshift = true, low_gear_pull = true, clutch = true, clutch_kick = true, limiter_buzz = true,
   wheelie_assist = true, stoppie_assist = true, balance_point = true, balance_point_bicycle = true,
-  balance_point_quad = true, balance_difficulty = true, balance_assist = true, loop_out = true, soft_set_down = true,
+  balance_point_quad = true, wheelie_difficulty = true, loop_out = true, soft_set_down = true,
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
@@ -75,6 +77,28 @@ local PAD_READ = {a = true, b = true, x = true, y = true, lb = true, rb = true, 
   down = true, left = true, right = true}
 local PAD_NAME = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", up = "D-pad up",
   down = "D-pad down", left = "D-pad left", right = "D-pad right", ls = "L3", rs = "R3"}
+
+local function clamp(x, a, b) if x < a then return a elseif x > b then return b end return x end
+
+-- The one difficulty the menu has for a wheelie, 1 (holds itself on the throttle) to 10 (all the rider's): the two
+-- things under it, how much of the balancing the mod does (%) and how lively the needle is. (Up to 0.4.1 the menu
+-- had the two as sliders of their own, one easier upwards and one harder upwards.)
+local LEVELS = {{100, 0.3}, {70, 0.3}, {45, 0.3}, {35, 0.6}, {30, 1.0}, {20, 1.2}, {10, 1.5}, {5, 1.8}, {0, 2.1},
+  {0, 2.5}}
+local LEVEL_NAME = {"holds itself on the throttle", "very easy", "easy", "fairly easy", "normal", "tricky", "hard",
+  "very hard", "expert", "all yours, and lively"}
+local function nearestLevel(assist, difficulty)
+  local best, bestD = 5, math.huge
+  for i, l in ipairs(LEVELS) do
+    local d = ((assist - l[1]) / 100) ^ 2 + ((difficulty - l[2]) / 2.2) ^ 2
+    if d < bestD - 1e-9 then best, bestD = i, d end
+  end
+  return best
+end
+local function applyLevel(cfg)
+  local l = LEVELS[cfg.wheelie_difficulty]
+  cfg.balance_assist, cfg.balance_difficulty = l[1], l[2]
+end
 
 local function accept(cfg, k, v, from)
   local d = DEFAULTS[k]
@@ -94,7 +118,7 @@ local function accept(cfg, k, v, from)
 end
 
 local function loadConfig()
-  local cfg = {}
+  local cfg, given = {}, {}
   for k, v in pairs(DEFAULTS) do cfg[k] = v end
   local text = vh.read_file("config.lua")
   if text then
@@ -102,7 +126,10 @@ local function loadConfig()
     local good, t = false, err
     if chunk then good, t = pcall(chunk) end
     if good and type(t) == "table" then
-      for k, v in pairs(t) do accept(cfg, k, v, "config.lua") end
+      for k, v in pairs(t) do
+        accept(cfg, k, v, "config.lua")
+        given[k] = true
+      end
     else
       vh.notify(TAG .. ": config.lua has a mistake, using the defaults")
       vh.log(TAG .. ": config.lua: " .. tostring(t))
@@ -111,6 +138,29 @@ local function loadConfig()
   local menu = vh.store.get("menu", {})
   if type(menu) == "table" then
     for k, v in pairs(menu) do if MENU_KEYS[k] then accept(cfg, k, v, "menu") end end
+    -- the two sliders the menu had up to 0.4.1: the difficulty that rides nearest to them takes their place
+    if menu.wheelie_difficulty == nil and (type(menu.balance_assist) == "number" or
+        type(menu.balance_difficulty) == "number") then
+      local a = type(menu.balance_assist) == "number" and menu.balance_assist or cfg.balance_assist
+      local d = type(menu.balance_difficulty) == "number" and menu.balance_difficulty or cfg.balance_difficulty
+      cfg.wheelie_difficulty = nearestLevel(clamp(a, 0, 100), clamp(d, 0.3, 2.5))
+      vh.log(string.format("%s: the menu's wheelie assist %g %% and balance difficulty %g are now wheelie " ..
+        "difficulty %d of 10", TAG, a, d, cfg.wheelie_difficulty))
+      menu.wheelie_difficulty, menu.balance_assist, menu.balance_difficulty = cfg.wheelie_difficulty, nil, nil
+      vh.store.set("menu", menu)
+    end
+    given.menu_level = menu.wheelie_difficulty ~= nil
+  end
+  cfg.wheelie_difficulty = math.floor(clamp(cfg.wheelie_difficulty, 1, 10) + 0.5)
+  if given.menu_level or not (given.balance_assist or given.balance_difficulty) then
+    applyLevel(cfg)
+  else
+    -- config.lua sets the two itself: they ride as written (until the menu's slider is moved), the missing one
+    -- from the difficulty, and the menu shows the difficulty nearest to them
+    local l = LEVELS[cfg.wheelie_difficulty]
+    if not given.balance_assist then cfg.balance_assist = l[1] end
+    if not given.balance_difficulty then cfg.balance_difficulty = l[2] end
+    cfg.wheelie_difficulty = nearestLevel(cfg.balance_assist, cfg.balance_difficulty)
   end
   cfg.gears, cfg.quad_gears = math.floor(cfg.gears), math.floor(cfg.quad_gears)
   for _, k in ipairs({"pad_hop", "pad_hop_bicycle", "pad_roll", "pad_up", "pad_down", "pad_clutch"}) do
@@ -212,7 +262,6 @@ local HAS = {
 
 -- ---- maths ---------------------------------------------------------------------------------------------------------
 
-local function clamp(x, a, b) if x < a then return a elseif x > b then return b end return x end
 local function wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 local function sub(a, b) return {x = a.x - b.x, y = a.y - b.y, z = (a.z or 0) - (b.z or 0)} end
 local function dot(a, b) return a.x * b.x + a.y * b.y + a.z * b.z end
@@ -1583,11 +1632,11 @@ end
 
 local STEPS = {
   gears = 1, quad_gears = 1, spacing = 0.04, shift_time = 0.02, low_gear_pull = 0.05, clutch_kick = 0.1,
-  balance_point = 1, balance_point_bicycle = 1, balance_point_quad = 1, balance_difficulty = 0.1, balance_assist = 5,
+  balance_point = 1, balance_point_bicycle = 1, balance_point_quad = 1, wheelie_difficulty = 1,
   hop_height = 0.1,
   hop_height_bicycle = 0.1, hop_height_quad = 0.1, flip_speed = 10, spin_speed = 10, roll_speed = 10,
 }
-local DIMC = 0xB0B0B8FF
+local DIMC, HEADC = 0xB0B0B8FF, 0xFFD060FF
 
 local function keep(key, value)
   cfg[key] = value
@@ -1641,45 +1690,51 @@ local function menu()
       return
     end
     vh.ui.label(statusLine(), DIMC)
-    checkbox("wheelie_assist", "Wheelie on throttle + stick back")
-    checkbox("stoppie_assist", "Stoppie on brake + stick forward")
-    slider("balance_assist", "Wheelie assist: balance help (%)")
-    slider("balance_difficulty", "Balance difficulty")
-    if S.kind == KIND.bicycle then slider("balance_point_bicycle", "Balance point (degrees)")
-    elseif S.kind == KIND.quad then slider("balance_point_quad", "Balance point (degrees)")
-    else slider("balance_point", "Balance point (degrees)") end
-    checkbox("loop_out", "Loop out off the back end")
+    local point = S.kind == KIND.bicycle and "balance_point_bicycle" or S.kind == KIND.quad and "balance_point_quad"
+      or "balance_point"
+    local height = S.kind == KIND.bicycle and "hop_height_bicycle" or S.kind == KIND.quad and "hop_height_quad"
+      or "hop_height"
+    vh.ui.label("WHEELIES", HEADC)
+    checkbox("wheelie_assist", "Wheelie: throttle + stick back")
+    checkbox("stoppie_assist", "Stoppie: brake + stick forward")
+    -- one difficulty, harder upwards like any other: the help and the needle's liveliness both come from it
+    if slider("wheelie_difficulty", "Wheelie difficulty (1 - 10)") then
+      cfg.wheelie_difficulty = math.floor(cfg.wheelie_difficulty + 0.5)
+      applyLevel(cfg)
+    end
+    vh.ui.label("   " .. cfg.wheelie_difficulty .. " of 10: " .. LEVEL_NAME[cfg.wheelie_difficulty] ..
+      " (higher is harder)", DIMC)
+    slider(point, "Wheelie angle (degrees)")
+    checkbox("loop_out", "Too far back flips you off")
     vh.ui.separator()
+    vh.ui.label("HOPS AND AIR TRICKS", HEADC)
     checkbox("hop", "Bunny hop (" .. (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or
       "no button") .. ")")
-    if S.kind == KIND.bicycle then slider("hop_height_bicycle", "Hop height (m)")
-    elseif S.kind == KIND.quad then slider("hop_height_quad", "Hop height (m)")
-    else slider("hop_height", "Hop height (m)") end
+    slider(height, "Hop height (m)")
     checkbox("air_control", "Flips and spins in the air")
     if cfg.air_control then
       slider("flip_speed", "Flip speed")
       slider("spin_speed", "Spin speed")
-      checkbox("air_assist", "Line up for the landing")
+      checkbox("air_assist", "Level the bike before it lands")
     end
-    checkbox("landing_assist", "Steady landings")
+    checkbox("landing_assist", "Steady the bike as it lands")
     checkbox("stay_on", "Stay on through hard landings")
     vh.ui.separator()
-    checkbox("gears_on", "Manual gears (motorbikes and quads)")
+    vh.ui.label("GEARS", HEADC)
+    checkbox("gears_on", "Manual gears (" .. (PAD_NAME[cfg.pad_up] or "no button") .. " / " ..
+      (PAD_NAME[cfg.pad_down] or "no button") .. ")")
     if cfg.gears_on then
-      if S.kind == KIND.quad then regear = slider("quad_gears", "Quad gears") or regear
-      else regear = slider("gears", "Motorbike gears") or regear end
-      regear = slider("spacing", "Gear spread") or regear
+      regear = slider(S.kind == KIND.quad and "quad_gears" or "gears", "Number of gears") or regear
       checkbox("clutch", "Clutch on " .. (PAD_NAME[cfg.pad_clutch] or "no button"))
-      if cfg.clutch then slider("clutch_kick", "Clutch kick") end
     end
     vh.ui.separator()
-    checkbox("score", "Trick score")
-    checkbox("hud", "Gear panel and balance meter")
-    if vh.ui.button("Reset to config.lua") then
+    checkbox("score", "Show trick score")
+    checkbox("hud", "Show gear and balance meter")
+    if vh.ui.button("Reset all settings") then
       vh.store.delete("menu")
       cfg = loadConfig()
       regear = true
-      vh.notify(TAG .. ": back to config.lua's values")
+      vh.notify(TAG .. ": every setting is back at its default")
     end
     if vh.ui.button("Close (" .. (cfg.key_menu ~= "" and cfg.key_menu or "Esc") .. ")") then S.closeMenu = true end
   end)
@@ -1803,6 +1858,7 @@ vh.exports.state = function()
     target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, hopGain = S.hopGain, groundGain = GROUND_GAIN,
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
+    level = cfg.wheelie_difficulty, assist = cfg.balance_assist, difficulty = cfg.balance_difficulty,
   }
 end
 

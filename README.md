@@ -44,14 +44,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.4.1.zip
+install.bat -Mod path\to\ViceBike-0.5.0.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.4.1 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.5.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
@@ -74,8 +74,9 @@ set `invert_stick = true`.
 
 ## Settings
 
-The menu has the ones you'll want to tune while riding: balance difficulty and balance point, hop height, flip and
-spin speed, the assists, the gears and the clutch. `config.lua` (in `scripts\vice-bike`) has every setting with a
+The menu has the ones you'll want to tune while riding, under three headings: the wheelie difficulty (one slider,
+1 easy to 10 hard) and the wheelie angle, hop height, flip and spin speed and the landing helps, the gears and the
+clutch. `config.lua` (in `scripts\vice-bike`) has every setting with a
 comment on each; save it while the game runs and the mod reloads.
 
 ## How it works

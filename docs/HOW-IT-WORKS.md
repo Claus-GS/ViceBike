@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.4.1 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -78,6 +78,10 @@ Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs f
     hold  = 0.5 + 0.3 * speed / the gear's top speed                        (a stoppie: 0.3)
     help  = balance_assist / 100 on the throttle or with the stick back, 0 otherwise
     ease  = the wheelie's first second, from a quarter up to 1
+
+`balance_assist` and `balance_difficulty` both come from the one `wheelie_difficulty` (1 to 10) the menu has:
+100/0.3, 70/0.3, 45/0.3, 35/0.6, 30/1.0 (5, the default), 20/1.2, 10/1.5, 5/1.8, 0/2.1, 0/2.5. config.lua can still
+write either of the two itself.
 
 The input is a real wheelie's: the engine carries it (`hold` of the throttle holds the needle at the balance point:
 half low in the gear, four fifths at its limiter, a throttle the bike keeps its speed or gains on; shut it drops), the brake is the save (Cross counts too), the rider's weight only trims.

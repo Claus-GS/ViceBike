@@ -45,6 +45,10 @@ function H.with(changes, base)
   for k, v in pairs(changes) do
     local n
     text, n = text:gsub("(\n%s*" .. k .. " = )[^,\n]+", "%1" .. tostring(v))
+    if n == 0 and (k == "balance_assist" or k == "balance_difficulty") then
+      -- the two under wheelie_difficulty have no line of their own: written in
+      text, n = text:gsub("(\n%s*)(wheelie_difficulty = )", "%1" .. k .. " = " .. tostring(v) .. ",%1%2")
+    end
     assert(n == 1, "config.lua has no line for " .. k)
   end
   return text

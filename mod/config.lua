@@ -31,10 +31,11 @@ return {
   balance_point = 34,         -- the wheelie's balance point on a motorbike (degrees nose up)
   balance_point_bicycle = 28,
   balance_point_quad = 24,
-  balance_assist = 30,        -- the wheelie assist, 0 to 100 %: how much of the balancing the mod does. At 100 a
-                              -- wheelie holds by itself on the throttle; at 30 it forgives a little; at 0 it is all
-                              -- yours: the throttle lifts the front, the brake brings it down, the stick trims
-  balance_difficulty = 1.0,   -- how lively the needle is (0.3 easy to 2.5 very hard)
+  wheelie_difficulty = 5,     -- how hard a wheelie is to keep, 1 to 10 (the menu's slider). 1: it holds itself on the
+                              -- throttle. 5: the mod forgives a little. 10: all yours, and the needle is lively.
+                              -- (Under it are balance_assist, 0 to 100 % of the balancing done for you, and
+                              -- balance_difficulty, 0.3 to 2.5, how lively the needle is: write either here to
+                              -- set it yourself. The menu's slider, once moved, sets both again.)
   loop_out = true,            -- the needle off the back end loops the bike out over its back wheel (a bail).
                               -- false: it only drops the front back down
   soft_set_down = true,       -- the front comes back down gently when a wheelie ends, not slapped down

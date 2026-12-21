@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 (2026-12-20)
+
+The menu, made plainer.
+
+- One **wheelie difficulty** slider, 1 (holds itself on the throttle) to 10 (all yours), in place of the wheelie
+  assist (easier upwards) and the balance difficulty (harder upwards), which ran against each other. A line under
+  it says what the level is. The two old sliders' values in store.json become the level that rides the same.
+- Headings (wheelies, hops and air tricks, gears), plainer names ("Wheelie angle", "Too far back flips you off",
+  "Level the bike before it lands", "Number of gears"), and the two fine-tuning sliders (gear spread, clutch kick)
+  are in config.lua only.
+
 ## 0.4.1 (2026-12-20)
 
 - The green of the balance meter is no longer a crawl. In the 0.4.0 ride it was a quarter of the throttle and
