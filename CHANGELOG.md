@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.15 (2026-12-21)
+
+- The wheelie rides as it did up to 0.5.10 again: 0.5.11's stick that tilted the bike at once is taken out
+  (Claus liked the wheelie better before it). The stick is the trim it was: held back it helps a little, a move
+  of it is a push that fades, forward it pulls the front down. The dial and the trick score stay as they are.
+
 ## 0.5.14 (2026-12-21)
 
 - The dial has no dark disc behind it either: its dotted track, the green spot, the needle and the metres stand
