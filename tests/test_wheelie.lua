@@ -232,13 +232,13 @@ function()
   guard = 0
   while (state().needle or 1) < 0.7 and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
   ok(state().wheelie and state().needle >= 0.7, "nearly over")
-  w.step(24, 1, 1, 0, 0)
+  w.step(24, 0, 1, 0, 0)
   ok(state().wheelie and state().needle < 0.5, "the brake brings it back: " .. tostring(state().needle))
   -- and Cross is a brake too
   guard = 0
   while (state().needle or 1) < 0.7 and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
   w.hold("a", true)
-  w.step(24, 1, 0, 0, 0)
+  w.step(24, 0, 0, 0, 0)
   w.hold("a", false)
   ok(state().wheelie and state().needle < 0.5, "and so does Cross: " .. tostring(state().needle))
 end)
@@ -449,4 +449,28 @@ function()
   local easy, normal, hard = fallsIn(3), fallsIn(5), fallsIn(9)
   ok(hard < normal and normal < easy, "sooner the harder it is: " .. easy .. " / " .. normal .. " / " .. hard)
   ok(hard < easy * 0.6, "and a good deal sooner at the top: " .. easy .. " / " .. hard)
+end)
+
+test("the brake can be used a little: a light press on the spot eases the front down, it doesn't put it down",
+function()
+  local function press(brake, frames)
+    fake.reset()
+    local w = H.sim({config = RAW})
+    w.step(30)
+    ok(upIntoWheelie(w))
+    balance(w, 240)
+    local v, was = w.st.s, state().needle
+    for _ = 1, frames do
+      w.st.s = v
+      w.step(1, state().hold or 0.5, brake, 0, 0)
+    end
+    return state().wheelie and was - state().needle, state().wheelie
+  end
+  local none = press(0, 18)  -- (what the needle does by itself in that third of a second)
+  local light, up1 = press(0.4, 18)
+  local full, up2 = press(1, 18)
+  ok(up1 and up2, "a third of a second of brake doesn't end a wheelie that was on the spot")
+  ok(light - none < 0.12, "a light press hardly moves the needle: " .. tostring(light - none))
+  ok(full - none > light - none + 0.1 and full - none < 0.45, "a full one eases it down, no more: " ..
+    tostring(full - none))
 end)

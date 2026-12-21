@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.5"
+local VERSION = "0.5.6"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -733,7 +733,13 @@ local function meterSpan(mid, stoppie)
   return clamp(mid - 14 * RAD, 12 * RAD, 25 * RAD)
 end
 -- the needle a second: at full throttle, with it shut, at the full stick, on the brake
-local GAS, BRAKE = 2.0, 2.5
+local GAS = 2.0
+-- The brake in a wheelie brings the front down by how hard it is pressed (a light press hardly at all) and by how
+-- far over the needle is: on the green spot or under it even a full press only eases it down, well over the spot
+-- it is the save. (Up to 0.5.5 any press was 2.5 needles a second: "you just hit the brake, it puts you down".)
+-- Cross counts as most of a press. A stoppie's throttle lets the back down as before.
+local BRAKE_EASY, BRAKE_SAVE, BRAKE_CURVE, CROSS_BRAKE = 0.9, 2.0, 1.4, 0.7
+local STOPPIE_OFF = 2.5
 -- The rider's weight, the stick. Held back it helps a little; pushed forward it pulls the front down, and fast;
 -- and a move of it counts at once and then fades (a flick is the quick correction, a stick parked back is not
 -- a throttle): a full flick is worth about a third of the needle's way to an end.
@@ -937,7 +943,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
   -- the stick, trims it and takes it down. A stoppie the other way round: the brake carries it, the throttle lets
   -- it down.
-  local stop = math.max(brake, pad and pad.a and 1 or 0)
+  local stop = math.max(brake, pad and pad.a and CROSS_BRAKE or 0)
   local gas, lean, slow = throttle, sy, stop
   if stoppie then gas, lean, slow = stop, -sy, throttle end
   -- The throttle that holds the needle still is about the one the bike keeps its speed on (a little over it when
@@ -950,7 +956,9 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.leanAvg = wh.leanAvg or lean
   wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
   wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean + LEAN_KICK * (lean - wh.leanAvg)
-  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + wh.weight - BRAKE * slow
+  local braking = stoppie and STOPPIE_OFF * slow or
+    (BRAKE_EASY + BRAKE_SAVE * clamp(off, 0, 1)) * clamp(slow, 0, 1) ^ BRAKE_CURVE
+  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + wh.weight - braking
   -- the wheelie assist: so much of the needle's running away is taken off and a pull to the green spot put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
   -- by itself; let go and the assist is off and the needle is on its way down.

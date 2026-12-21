@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6 (2026-12-21)
+
+- The brake can be used a little in a wheelie. A light press hardly moves the needle, a full one on the green
+  spot eases the front down, and it bites hard only when the needle is well over the spot, where it is the save.
+  Up to 0.5.5 any touch of the brake was the full 2.5 needles a second: it put the wheelie down at once.
+
 ## 0.5.5 (2026-12-21)
 
 - A mistake costs more the harder the difficulty: the further the needle is from the green spot the faster it
