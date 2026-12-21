@@ -179,7 +179,7 @@ end)
 
 test("a stoppie goes by the wheelie's rules: asked for with the stick, its spot comes down with the speed", function()
   -- a hard stop alone, the stick at rest, is no stoppie
-  local w = H.sim({config = H.with({gears_on = false})})
+  local w = H.sim({config = H.CONFIG})
   w.step(30)
   w.rollTo(20)
   for _ = 1, 60 do
@@ -188,7 +188,7 @@ test("a stoppie goes by the wheelie's rules: asked for with the stick, its spot 
   end
   -- the brake with the stick forward is one, and its green spot is up the meter while the bike is fast
   fake.reset()
-  w = H.sim({config = H.with({gears_on = false})})
+  w = H.sim({config = H.CONFIG})
   w.step(30)
   w.rollTo(22)
   local guard = 0
@@ -329,7 +329,7 @@ end)
 test("the green spot goes with the speed: up the meter when fast, back down when slow, and the bike with it", function()
   local function ride(speed)
     fake.reset()
-    local w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})  -- (no gear's limiter in the way)
+    local w = H.sim({config = H.with({balance_assist = 0})})
     w.step(30)
     ok(upIntoWheelie(w))
     local spots, pitches, lo, hi = 0, 0, 1, -1
@@ -361,7 +361,7 @@ test("the spot starts where the speed has it, the needle runs away from it, and 
   -- fast, the spot is up the meter from the wheelie's first moment (not crept up there by the clock), and the
   -- mod's help brings the front up nearer to it
   fake.reset()
-  w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})
+  w = H.sim({config = H.with({balance_assist = 0})})
   w.step(30)
   w.rollTo(24)
   local guard = 0
@@ -395,7 +395,7 @@ end)
 test("more gas is more nose at any difficulty: under the spot the full throttle always lifts the needle", function()
   for _, level in ipairs({3, 8, 10}) do
     fake.reset()
-    local w = H.sim({config = H.with({wheelie_difficulty = level, gears_on = false})})
+    local w = H.sim({config = H.with({wheelie_difficulty = level})})
     w.step(30)
     w.rollTo(24)
     local guard = 0
@@ -467,7 +467,7 @@ function()
 end)
 
 test("speeding up the spot climbs, slowing down it comes back down, and a rider who follows it stays up", function()
-  local w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})
+  local w = H.sim({config = H.with({balance_assist = 0})})
   w.step(30)
   ok(upIntoWheelie(w))
   local v = 10
@@ -675,7 +675,7 @@ function()
 end)
 
 test("the green spot goes on up with the speed over 94 km/h", function()
-  local w = H.sim({config = H.with({balance_assist = 100, gears_on = false})})
+  local w = H.sim({config = H.with({balance_assist = 100})})
   w.step(30)
   w.rollTo(24)
   local guard = 0

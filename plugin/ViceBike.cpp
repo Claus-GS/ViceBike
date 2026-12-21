@@ -2,20 +2,17 @@
 // https://github.com/Claus-GS/ViceBike (MIT licence). Vice Bike's own: it needs nothing of Vice Shift's. It began as
 // a copy of Vice Shift's plugin (the same author, MIT), with its own names on the event bus.
 //
-// The Lua mod (scripts\vice-bike\main.lua) decides everything. This plugin does the two things a Lua mod can't:
-//   1. A real rev limiter. It sets the bike's own physics speed cap (vehicleHandlingSet with VH_HANDLING_SPEED_CAP),
-//      so a bike on the limiter gains no speed while the game's physics run as usual.
-//   2. It keeps the mod's buttons (the shifts, the hop, the menu's) from the game while they are the mod's, so
-//      they don't do their usual job too. It filters what the game reads from SDL_GetGamepadButton. The filter
-//      sits after ViceHook's own hook there, so ViceHook (and the Lua mod) still see the buttons.
+// The Lua mod (scripts\vice-bike\main.lua) decides everything. This plugin does the one thing a Lua mod can't:
+// it keeps the mod's buttons (the hop, the menu's while it is open) from the game while they are the mod's, so
+// they don't do their usual job too. (Up to 0.8.0 it also set a speed cap for the mod's gears: gone with them.) It filters what the game reads from SDL_GetGamepadButton. The filter
+// The filter sits after ViceHook's own hook there, so ViceHook (and the Lua mod) still see the buttons.
 //
 // Messages on ViceHook's event bus:
-//   Lua -> plugin  "vicebike:state"  {"cap": m/s or 0, "hide": SDL_GamepadButton bits}, a few times a second and
-//                                        on every change. When they stop (the game paused, the mod off or failed),
-//                                        the buttons come back after 0.4 s and the cap after 1 s.
+//   Lua -> plugin  "vicebike:state"  {"hide": SDL_GamepadButton bits}, a few times a second and on every change.
+//                                        When they stop (the game paused, the mod off or failed), the buttons come
+//                                        back after 0.4 s. (A "cap" in it is ignored.)
 //   Lua -> plugin  "vicebike:hello"  {} : asks for the next message.
 //   plugin -> Lua  "vicebike:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
-//   plugin -> Lua  "vicebike:cap_refused" {} : ViceHook couldn't set this car's speed cap.
 #include <windows.h>
 
 #include <atomic>
@@ -45,8 +42,6 @@ using ScriptWaitFn = void (*)(DWORD);
 using NativeInitFn = void (*)(uint64_t);
 using NativePushFn = void (*)(uint64_t);
 using NativeCallFn = uint64_t* (*)();
-using HandlingSetFn = BOOL (*)(Ent, uint32_t, float);
-using HandlingResetFn = void (*)(Ent);
 using EventHandler = void (*)(const char*, const char*, void*);
 using EventSubscribeFn = int (*)(HMODULE, const char*, EventHandler, void*);
 using EventEmitFn = BOOL (*)(const char*, const char*);
@@ -60,8 +55,6 @@ ScriptWaitFn pWait;
 NativeInitFn pInit;
 NativePushFn pPush;
 NativeCallFn pCall;
-HandlingSetFn pHandlingSet;
-HandlingResetFn pHandlingReset;
 EventSubscribeFn pSubscribe;
 EventEmitFn pEmit;
 LogLineFn pLog;
@@ -69,7 +62,6 @@ UnloadHandlerRegisterFn pUnloadHandlerRegister;
 HookVersionFn pHookVersion;
 
 HMODULE g_module;
-constexpr uint32_t kSpeedCap = 0x03F0E258u;  // VH_HANDLING_SPEED_CAP (ViceHook 0.24.0)
 constexpr int kProtocol = 2;                 // the version in "vicebike:plugin"
 
 void log(const char* fmt, ...) {
@@ -83,34 +75,8 @@ void log(const char* fmt, ...) {
     pLog(line);
 }
 
-// ---- natives, by the ids in ViceHook's natives.h. Script thread only.
-
-Ent playerPed() {
-    pInit(0x6471F11FF69D8A77ull);  // PLAYER::PLAYER_PED_ID
-    const uint64_t* r = pCall();
-    return Ent{r[0], r[1]};
-}
-Ent vehicleOf(Ent ped) {
-    pInit(0xE5D157829F6B52FEull);  // PED::GET_VEHICLE_PED_IS_USING
-    pPush(ped.a), pPush(ped.b), pPush(0);
-    const uint64_t* r = pCall();
-    return Ent{r[0], r[1]};
-}
-Ent driverOf(Ent car) {
-    pInit(0x8F49AC9944BF22DDull);  // VEHICLE::GET_PED_IN_VEHICLE_SEAT, seat -1
-    pPush(car.a), pPush(car.b), pPush(0xFFFFFFFFull);
-    const uint64_t* r = pCall();
-    return Ent{r[0], r[1]};
-}
-bool exists(Ent e) {
-    pInit(0xD1F0E9882BD42914ull);  // ENTITY::DOES_ENTITY_EXIST
-    pPush(e.a), pPush(e.b);
-    return (pCall()[0] & 0xFFFFFFFFull) != 0;
-}
-
 // ---- what the Lua mod asked for. Written on the script thread, read by the game's input threads too.
 
-std::atomic<float> g_cap{0.f};          // m/s, 0 = none
 std::atomic<uint32_t> g_hide{0};        // SDL_GamepadButton bits
 std::atomic<ULONGLONG> g_stateAt{0};    // when the mod last said so (GetTickCount64)
 
@@ -346,25 +312,16 @@ double field(const char* json, const char* key, double fallback) {
 
 void onState(const char*, const char* json, void*) {
     if (!json) return;
-    const double cap = field(json, "cap", 0), hide = field(json, "hide", 0);
-    g_cap.store(cap > 0 && cap < 500 ? static_cast<float>(cap) : 0.f, std::memory_order_relaxed);
+    const double hide = field(json, "hide", 0);
     g_hide.store(hide >= 0 && hide < 4294967296.0 ? static_cast<uint32_t>(hide) : 0u, std::memory_order_relaxed);
     g_stateAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
 void onHello(const char*, const char*, void*) { sayHello(); }
 
-// ---- the script: the speed cap on the player's car
-
-Ent g_capped;  // the car this plugin capped (script thread)
-
-void dropCap() {
-    if (g_capped.valid() && exists(g_capped)) pHandlingReset(g_capped);
-    g_capped = Ent{};
-}
+// ---- the script: keeps the hook in place
 
 // Runs on the script thread just before a plugin reload unloads this module.
 void onUnload() {
-    dropCap();
     unhook();
 }
 
@@ -377,8 +334,6 @@ void scriptMain() {
     const uint32_t hv = pHookVersion ? pHookVersion() : 0;
     log("%s loaded, under ViceHook %u.%u.%u", MG_VERSION_STR, (hv >> 16) & 0xFF, (hv >> 8) & 0xFF, hv & 0xFF);
     sayHello();
-    Ent refused{};      // a car whose cap couldn't be set
-    float applied = 0;  // the cap on g_capped
     ULONGLONG nextLook = 0;
     int waits = 0;
     bool gaveUp = false;
@@ -408,22 +363,6 @@ void scriptMain() {
         }
 
         if (g_hooked.load()) reportReads(now);
-        const Ent me = playerPed();
-        const Ent car = me.valid() ? vehicleOf(me) : Ent{};
-        const bool driving = car.valid() && driverOf(car) == me;
-        const bool fresh = now - g_stateAt.load(std::memory_order_relaxed) < 1000;
-        const float want = driving && fresh ? g_cap.load(std::memory_order_relaxed) : 0.f;
-        if (g_capped.valid() && (g_capped != car || want <= 0)) dropCap(), applied = 0;
-        if (car != refused) refused = Ent{};
-        if (want > 0 && car != refused && (car != g_capped || want != applied)) {
-            if (pHandlingSet(car, kSpeedCap, want)) {
-                g_capped = car, applied = want;
-            } else {
-                refused = car;  // ViceHook.log says why; not again for this car
-                log("this bike's speed cap can't be set: the limiter can't hold it");
-                if (pEmit) pEmit("vicebike:cap_refused", "{}");
-            }
-        }
         pWait(0);
     }
 }
@@ -439,14 +378,11 @@ bool resolve() {
     pInit = reinterpret_cast<NativeInitFn>(get("nativeInit"));
     pPush = reinterpret_cast<NativePushFn>(get("nativePush64"));
     pCall = reinterpret_cast<NativeCallFn>(get("nativeCall"));
-    pHandlingSet = reinterpret_cast<HandlingSetFn>(get("vehicleHandlingSet"));
-    pHandlingReset = reinterpret_cast<HandlingResetFn>(get("vehicleHandlingReset"));
     pSubscribe = reinterpret_cast<EventSubscribeFn>(get("eventSubscribe"));
     pEmit = reinterpret_cast<EventEmitFn>(get("eventEmit"));
     pUnloadHandlerRegister = reinterpret_cast<UnloadHandlerRegisterFn>(get("unloadHandlerRegister"));
     pHookVersion = reinterpret_cast<HookVersionFn>(get("getHookVersion"));
-    if (!pScriptRegister || !pWait || !pInit || !pPush || !pCall || !pHandlingSet || !pHandlingReset || !pSubscribe ||
-        !pEmit) {
+    if (!pScriptRegister || !pWait || !pInit || !pPush || !pCall || !pSubscribe || !pEmit) {
         log("this ViceHook.dll lacks what the plugin needs (0.24.0 or newer): not started");
         return false;
     }

@@ -1,15 +1,15 @@
 # Vice Bike
 
 **Wheelies, bunny hops and air tricks** for motorbikes, quads and bicycles in GTA VI story mode on PC, with a
-**balance meter** you keep centred to keep a wheelie going (like a skating game's manual), a **trick combo score**,
-and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift)'s. A
+**balance meter** you keep centred to keep a wheelie going (like a skating game's manual), a **trick combo score**
+and a **kickstart**. No gears: those are [Vice Shift](https://github.com/Claus-GS/ViceShift)'s job. A
 [ViceHook](https://github.com/0x000NULL/vicehook) mod.
 
 - **A guide for the game's own wheelie.** As the mod comes, the wheelie and the stoppie are the game's and the mod
   pushes nothing: a small round dial right of the bike shows the nose's real angle and, in green, the best angle
   at the speed you are going (as high as the nose can ride while the engine still pulls: lower the faster you
   go). `wheelie_guide = false`, or the menu, gives the wheelie the mod carries itself instead:
-- **Wheelies and stoppies (the mod's own).** Throttle and the left stick pulled back bring the front up (in first or second); a hard
+- **Wheelies and stoppies (the mod's own).** Throttle and the left stick pulled back bring the front up; a hard
   brake with the stick pushed forward lifts the back. Once it's up, a balance meter shows: a small round
   dial just right of the bike. The needle drifts away from the middle by itself, faster the further out it is and the longer the wheelie
   lasts; the stick (back = more wheelie), the throttle and the brake push it back. The mod holds the bike at the
@@ -28,23 +28,19 @@ and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift
 - **Kickstart.** Get on a motorbike or a quad and its engine is off. The throttle brings up a small dial; the
   left stick up, then down in one quick stroke is a kick. One or two kicks on a bike in good shape, up to four
   on a wreck, one on a bike you switched off a moment ago (Triangle held as you get off), none on a bike left running. The menu turns it off.
-- **Gears** on motorbikes (6) and quads (5): a real limiter in each gear through the bike's own physics speed cap, a
-  quick shift up, over-rev downshifts refused, short gears that pull harder, and a clutch on L1: rev it and let it
-  out for a clutch-up wheelie. A small gear panel with a rev bar.
 - In-game menu (F11, or R1 + D-pad down held), kept between sessions.
 
-Bicycles get everything but the gears (they keep the game's pedalling).
+Bicycles get everything but the kickstart.
 
 ## Requirements
 
 - GTA VI (PC build 1.0.2.1) under a runner that ViceHook supports, and
   [ViceHook](https://github.com/0x000NULL/vicehook/releases) **0.24.0 or newer** with `ViceLua.asi` or ViceMenu.
-- Nothing else: Vice Bike is a mod of its own, with its own native plugin, `ViceBike.asi` (in the zip), for the
-  gears' limiter and for keeping its buttons from the game. Without the plugin the wheelies, hops and tricks all
-  work and there are no gears.
-- With [Vice Shift](https://github.com/Claus-GS/ViceShift) installed too: the two get on. Vice Shift leaves bikes,
-  quads and bicycles alone while Vice Bike runs (from Vice Shift 1.5.0; an older one would run its own gears on them
-  at the same time). With `ViceShift.asi` loaded as well, only one plugin can keep buttons from the game; if it is
+- Nothing else: Vice Bike is a mod of its own, with its own native plugin, `ViceBike.asi` (in the zip), which keeps
+  its buttons (the hop, the menu's) from the game. Without the plugin everything works, and R3 also does its
+  usual job.
+- With [Vice Shift](https://github.com/Claus-GS/ViceShift) installed too: the two get on. Vice Bike leaves the gears to
+  Vice Shift, and the two say to each other which vehicles are whose. With `ViceShift.asi` loaded as well, only one plugin can keep buttons from the game; if it is
   Vice Shift's, Vice Bike's buttons also do their usual job and the menu says so.
 
 ## Install
@@ -52,15 +48,15 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.8.0.zip
+install.bat -Mod path\to\ViceBike-0.9.0.zip
 ```
 
 Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
 mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.8.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
-Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
+Vice Bike 0.9.0 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Bike: ViceBike.asi 0.9.0 is there: the mod's buttons are kept from the game
 ```
 
 ## Controls
@@ -73,8 +69,7 @@ Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the 
 | R3 (right stick pressed in), hold and let go | `key_hop` | Bunny hop (the menu turns it off) |
 | Left stick, in the air | | Flip (back / forward), spin (left / right) |
 | R1 + left stick left / right, in the air | | Barrel roll |
-| Circle / Square | Page Up / Page Down | Shift up / down (motorbikes and quads) |
-| L1, held | `key_clutch` | Clutch |
+| Throttle, then left stick up and down in one quick stroke | | Kickstart |
 | R1 + D-pad down held half a second | F11 | Menu |
 
 Every button and key can be changed in `config.lua`. If pulling the stick back pushes the front down on your pad,
@@ -83,8 +78,8 @@ set `invert_stick = true`.
 ## Settings
 
 The menu has the ones you'll want to tune while riding, under three headings: the wheelie difficulty (one slider,
-1 easy to 10 hard), hop height, flip and spin speed and the landing helps, the gears and the
-clutch. `config.lua` (in `scripts\vice-bike`) has every setting with a
+1 easy to 10 hard), hop height, flip and spin speed and the landing helps, and the
+kickstart. `config.lua` (in `scripts\vice-bike`) has every setting with a
 comment on each; save it while the game runs and the mod reloads.
 
 ## How it works
@@ -94,8 +89,7 @@ fights the physics. So Vice Bike moves the bike the way a hand would: with small
 (`APPLY_FORCE_TO_ENTITY`), two equal and opposite ones at either end of the bike, which turn it about its middle
 without moving it. It measures how fast the bike turns about each of its own axes from frame to frame and pushes it
 towards the turning speed it wants. A hop
-is one push straight up, and how high it went is learnt for each model. The gears are Vice Shift's: the plugin sets
-the bike's own speed cap. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the details.
+is one push straight up, and how high it went is learnt for each model. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the details.
 
 ## Status: first version, help wanted
 

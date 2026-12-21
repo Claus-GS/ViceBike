@@ -89,18 +89,17 @@ test("a hop with the stick still held back stays level, a ramp with the stick ba
   ok(c and c.tricks:find("BACKFLIP", 1, true), "the ramp's backflip: " .. tostring(c and c.tricks))
 end)
 
-test("no speed cap while the bike is in the air or hopping, so nothing floats", function()
+test("no speed cap ever: the mod has no gears", function()
   local w = H.sim()
   w.step(30)
-  w.rollTo(10)
-  ok(w.st.cap > 0, "first gear's cap on the ground")
+  w.rollTo(25)
+  eq(w.st.cap, 0, "no cap on the ground")
   w.launch(8)
   w.step(6, 0.5)
-  eq(w.st.cap, 0, "no cap in the air")
-  local guard = 0
-  while w.st.air and guard < 300 do w.step(1, 0.5) guard = guard + 1 end
-  w.step(60, 0.5)
-  ok(w.st.cap > 0, "the gear's cap is back on the ground")
+  eq(w.st.cap, 0, "nor in the air")
+  for _ = 1, 30 do w.step(1, 1) end
+  eq(w.st.cap, 0, "nor on full throttle")
+  ok(not w.logged("gears"), "and the log says nothing of gears")
 end)
 
 test("the ride recorder writes what the bike did to bikelog-<model>.csv", function()

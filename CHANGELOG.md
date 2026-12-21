@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (2026-12-21)
+
+- No gears: the gearbox, the clutch, the limiter, the gear panel, their menu rows and their settings are gone
+  (gears are Vice Shift's job). Circle, Square and L1 are the game's again on a bike. The mod sets no speed cap
+  and no power multiplier any more, and `ViceBike.asi` only keeps the hop button (and the open menu's buttons)
+  from the game.
+- `config.lua` loses `gears_on`, `gears`, `quad_gears`, `top_speed`, `spacing`, `shift_time`,
+  `protect_downshift`, `low_gear_pull`, `clutch`, `clutch_kick`, `limiter_buzz`, `units`, `pad_up`, `pad_down`,
+  `pad_clutch`, `key_up`, `key_down` and `key_clutch`. The ride recorder's `cap` and `gear` columns are gone.
+
 ## 0.8.0 (2026-12-21)
 
 - Vice Bike stands alone: its own native plugin, `ViceBike.asi`, in the zip, holds the gears' limiter and keeps

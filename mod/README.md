@@ -1,21 +1,20 @@
-# Vice Bike 0.8.0
+# Vice Bike 0.9.0
 
-Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
-quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. The gears need its own
-`ViceBike.asi` in the mods folder beside `ViceHook.dll`; the rest works without it.
+Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a kickstart for motorbikes,
+quads and bicycles in GTA VI story mode. No gears (those are Vice Shift's). Needs ViceHook 0.24.0 or newer and
+nothing else. Its own `ViceBike.asi`, in the mods folder beside `ViceHook.dll`, keeps the hop button from the game;
+the rest works without it.
 https://github.com/Claus-GS/ViceBike
 
 | Pad | Keyboard | |
 |---|---|---|
 | Throttle, then left stick up and down in one quick stroke | | Kickstart, on a bike whose engine is off |
-| Throttle + left stick back | | Wheelie (first or second gear on a motorbike) |
+| Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
 | Left stick back / forward, throttle, brake | | Keep the balance meter's needle in the middle |
 | R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop (the menu turns it off) |
 | Left stick in the air | | Back / front flip, spin left / right |
 | R1 + left stick left / right in the air | | Barrel roll |
-| Circle / Square | Page Up / Page Down | Shift up / down |
-| L1, held | `key_clutch` | Clutch: let it out with the revs up for a clutch-up wheelie |
 | R1 + D-pad down held half a second | F11 | Menu |
 
 - **The guide** (as the mod comes; "Game's own wheelie, the dial as a guide" in the menu): the wheelie and the
@@ -55,9 +54,7 @@ https://github.com/Claus-GS/ViceBike
   camera too.) `kickstart = false`
   (or the menu) leaves the game's own start. If the game doesn't keep the engine off, the mod gives the
   kickstart up and says so in `ViceHook.log`.
-- **Gears** on motorbikes (6) and quads (5): a real limiter in each gear, a quick shift, refused over-rev downshifts,
-  short gears that pull harder, a clutch.
-- The hop button and, with gears, the shift buttons and L1 are kept from the game (needs `ViceBike.asi`).
+- The hop button (and the menu's, while it is open) is kept from the game (needs `ViceBike.asi`).
 
 The menu's changes are kept, also through updates. `config.lua` has the starting values and what the menu doesn't
 (buttons, keys, `skip_models`). Save it while the game runs and the mod reloads. With Vice Shift installed too, it

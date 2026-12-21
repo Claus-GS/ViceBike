@@ -11,8 +11,6 @@ been measured on a bike in the game yet.
   speed, a rotation or an angular velocity.
 - An impulse works: `APPLY_FORCE_TO_ENTITY` and `APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS` with kind 1, scaled by the
   vehicle's mass, are a change of velocity. Vice Shift's engine braking and handbrake assist push a car that way.
-- The vehicle's own physics speed cap, which ViceHook can set and `ViceBike.asi` does: a vehicle at its cap gains no
-  more speed, and nothing else about it changes. That is the gears' limiter.
 
 ## Reading the bike
 
@@ -73,9 +71,8 @@ is the game's own physics, which is what the table should be remade from.
 
 A wheelie is the front 7 degrees up with the back wheel on the ground and the bike rolling; a stoppie the back up.
 The game's own wheelie counts (a stoppie only with the brake on and the stick forward); the assists make one: throttle over 80 % with
-the stick pulled back over half (in first or second on a geared bike) brings the front up at 75 degrees a second to
-just under the balance point; a brake over 70 % with the stick pushed forward, above 5 m/s, lifts the back. A clutch
-let out with the revs up does the same for a moment (below).
+the stick pulled back over half brings the front up at 75 degrees a second to
+just under the balance point; a brake over 70 % with the stick pushed forward, above 5 m/s, lifts the back.
 
 Every push on the ground goes through `pitchRamp()`: an angle it is after, moved towards the goal at a set rate and
 never more than 12 degrees ahead of the bike, and a push from the error in angle, the turning speed and the error
@@ -176,8 +173,7 @@ full height by the third hop. The log says the first three corrections.
 A jump starts when the wheels leave the ground and counts once it lasts 0.25 s; the air control waits 0.15 s, so a
 bump the game calls air mid-wheelie turns nothing. A stick held back when the bike leaves the ground out of a
 wheelie, a lift, a loop-out or a hop is the wheelie's pull, not a wish for a backflip: the pitch stick counts again
-once it is let go, or with over 1.2 s of air left (a ramp). While the bike is in the air or hopping the gear's speed
-cap is off: the plugin's cap is on the whole speed, up and down too, and a bike at its limiter hung in the air. With `air_control` the left stick
+once it is let go, or with over 1.2 s of air left (a ramp). With `air_control` the left stick
 asks for a turning speed: back / forward is a flip at up to `flip_speed` (330 degrees a second), left / right a spin
 at `spin_speed`, and with R1 held left / right is a roll at `roll_speed`. Let go and, with `air_assist`, the bike goes
 on to the nearest whole turn from where it will be in 0.3 s and stops there, so a let-go flip finishes upright;
@@ -203,25 +199,19 @@ Each trick adds its points and one to the multiplier. On the ground and out of a
 the next trick (the bar under it), then banks points times multiplier, with a grade at 2000, 6000, 15000 and 40000.
 The best is kept in `store.json` (`best`).
 
-## The gears
+## No gears
 
-Vice Shift's gearbox, smaller. Each gear's top speed is `top_speed * (gear / gears) ^ spacing`: with 6 gears, 60,
-100, 133, 164, 193 and 220 km/h on every bike, and that top is the bike's speed cap. A shift up holds the speed for
-`shift_time` (0.06 s, a quickshifter). A downshift past the lower gear's top is refused. A gear shorter than the
-game's automatic would pick pulls harder (`SET_VEHICLE_CHEAT_POWER_INCREASE`, up to `low_gear_pull`), and first and
-second always a little, which is what lifts the front on the throttle.
-
-The clutch (L1): held, there is no drive (the cap comes down from the speed as a coasting bike slows) and the revs
-follow the throttle. Let out with the revs more than a quarter above the road speed's, the power kicks up by
-`clutch_kick` times the gap for 0.4 s, and in first or second the front comes up: a clutch-up wheelie.
+Up to 0.8.0 Vice Bike had a gearbox of its own (Vice Shift's, smaller: a limiter through the bike's physics speed
+cap, a clutch). It went in 0.9.0: gears are Vice Shift's. Since 0.9.0 the mod sets no speed cap and no
+power multiplier, and the plugin only keeps buttons from the game.
 
 ## Vice Bike and Vice Shift
 
 Vice Bike has its own plugin, `ViceBike.asi` (`plugin/`; it began as a copy of `ViceShift.asi`, the same author's,
 MIT), and needs nothing of Vice Shift's. The Lua mod talks to it over ViceHook's event bus: `vicebike:hello`,
-answered by `vicebike:plugin`, then `vicebike:state` `{"cap": m/s or 0, "hide": SDL button bits}` on every change
-and at least every 200 ms while riding. The plugin drops the cap and the hidden buttons by itself when the states
-stop. It keeps buttons from the game by pointing the jump ViceHook's hook leaves at `SDL_GetGamepadButton` at a
+answered by `vicebike:plugin`, then `vicebike:state` `{"cap": 0, "hide": SDL button bits}` on every change
+and at least every 200 ms while riding (the plugin ignores the cap since 0.9.0). The plugin gives the hidden buttons
+back by itself when the states stop. It keeps buttons from the game by pointing the jump ViceHook's hook leaves at `SDL_GetGamepadButton` at a
 filter of its own. `ViceShift.asi` does the same and hooks again over whatever it finds there every two seconds, so
 two such filters over each other would call each other for ever: with `ViceShift.asi` loaded, `ViceBike.asi` never
 hooks over a jump, and if its own is hooked over (Vice Shift's plugin loaded after it) it stays in the chain behind

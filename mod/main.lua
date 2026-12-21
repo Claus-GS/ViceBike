@@ -1,11 +1,11 @@
--- Vice Bike: wheelies, bunny hops, air tricks and a manual gearbox for motorbikes, quads and bicycles in GTA VI story
--- mode. https://github.com/Claus-GS/ViceBike (MIT licence)
+-- Vice Bike: wheelies, stoppies, bunny hops, air tricks and a kickstart for motorbikes, quads and bicycles in GTA VI
+-- story mode. https://github.com/Claus-GS/ViceBike (MIT licence)
 --
--- A ViceHook Lua mod (it runs under ViceLua or ViceMenu), with a native plugin of its own, ViceBike.asi: the
--- gearbox's limiter is the bike's own physics speed cap, which only a plugin can set, and the plugin also keeps the
--- mod's buttons from the game. Everything else works without it. It needs nothing of Vice Shift's (since 0.8.0;
--- up to 0.7.4 it used ViceShift.asi): with Vice Shift installed too, the two only say to each other which vehicles
--- are whose ("vicebike:alive").
+-- A ViceHook Lua mod (it runs under ViceLua or ViceMenu), with a native plugin of its own, ViceBike.asi, which keeps
+-- the mod's buttons (the hop, and the menu's while it is open) from the game. Everything works without it; then
+-- those buttons also do their usual job. It has no gears (taken out in 0.9.0). It needs nothing of Vice Shift's
+-- (since 0.8.0; up to 0.7.4 it used ViceShift.asi): with Vice Shift installed too, the two only say to each other
+-- which vehicles are whose ("vicebike:alive").
 --
 -- What it does:
 --   * Wheelies and stoppies with a balance meter, as in a skating game's manual. Once the front is up the mod holds
@@ -17,7 +17,6 @@
 --     turns (backflip, 360, barrel roll ...) and judges the landing.
 --   * A trick combo score: each trick adds points and raises the multiplier, a wheelie between jumps keeps the combo
 --     going (a manual), and a bail loses it.
---   * A sequential gearbox for motorbikes and quads, as in Vice Shift, with a clutch whose pop brings the front up.
 --
 -- How it moves the bike. GTA VI has no natives for a bike's wheelie or its rider's lean that a script can set, and
 -- setting an entity's speed fights the physics. What works is an impulse (APPLY_FORCE_TO_ENTITY, kind 1, scaled by the
@@ -26,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.8.0"
+local VERSION = "0.9.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -35,9 +34,6 @@ local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
 
 local DEFAULTS = {
   mod_on = true,
-  gears_on = true, gears = 6, quad_gears = 5, top_speed = 61.0, spacing = 0.72, shift_time = 0.06,
-  protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
-  units = "kmh",
   wheelie_assist = true, stoppie_assist = true, balance_point = 32, balance_point_bicycle = 32,
   balance_point_quad = 30, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
   soft_set_down = true,
@@ -47,25 +43,22 @@ local DEFAULTS = {
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
   score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
-  pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
-  key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
+  pad_menu = "rb+down", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true, kickstart = true,
   pad_exit = "y", kick_stick = "left", wheelie_guide = true,
 }
 local RANGES = {
-  gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
-  low_gear_pull = {1, 2.5}, clutch_kick = {0, 3}, balance_point = {26, 60}, balance_point_bicycle = {26, 60},
+  balance_point = {26, 60}, balance_point_bicycle = {26, 60},
   balance_point_quad = {26, 55}, wheelie_difficulty = {1, 10}, balance_difficulty = {0.3, 2.5},
   balance_assist = {0, 100},
   hop_height = {0.2, 2.5},
   hop_height_bicycle = {0.2, 2.5}, hop_height_quad = {0.2, 2.5}, flip_speed = {90, 720}, spin_speed = {90, 900},
   roll_speed = {90, 720}, hud_scale = {0.5, 2}, meter_x = {0.05, 0.95}, meter_y = {0.05, 0.95},
 }
-local CHOICES = {units = {kmh = true, mph = true}}
+local CHOICES = {}
 -- what the menu changes (kept in store.json's "menu")
 local MENU_KEYS = {
-  mod_on = true, gears_on = true, gears = true, quad_gears = true, spacing = true, shift_time = true,
-  protect_downshift = true, low_gear_pull = true, clutch = true, clutch_kick = true, limiter_buzz = true,
+  mod_on = true,
   wheelie_assist = true, stoppie_assist = true, wheelie_difficulty = true, loop_out = true, soft_set_down = true,
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
@@ -165,8 +158,7 @@ local function loadConfig()
     if not given.balance_difficulty then cfg.balance_difficulty = l[2] end
     cfg.wheelie_difficulty = nearestLevel(cfg.balance_assist, cfg.balance_difficulty)
   end
-  cfg.gears, cfg.quad_gears = math.floor(cfg.gears), math.floor(cfg.quad_gears)
-  for _, k in ipairs({"pad_hop", "pad_hop_bicycle", "pad_roll", "pad_up", "pad_down", "pad_clutch"}) do
+  for _, k in ipairs({"pad_hop", "pad_hop_bicycle", "pad_roll"}) do
     if cfg[k] ~= "" and not PAD_READ[cfg[k]] then
       vh.log(TAG .. ": " .. k .. " \"" .. cfg[k] .. "\" isn't a pad button name (a, b, x, y, lb, rb, ls, rs, up, ...)")
       cfg[k] = DEFAULTS[k]
@@ -182,16 +174,6 @@ local function loadConfig()
     cfg.pad_menu, combo = DEFAULTS.pad_menu, {"rb", "down"}
   end
   cfg.menu_combo = cfg.pad_menu ~= "" and combo or nil
-  if cfg.pad_up ~= "" and cfg.pad_up == cfg.pad_down then
-    vh.log(TAG .. ": pad_up and pad_down are the same button: back to Circle and Square")
-    cfg.pad_up, cfg.pad_down = DEFAULTS.pad_up, DEFAULTS.pad_down
-  end
-  for _, k in ipairs({"pad_hop", "pad_clutch"}) do
-    if cfg[k] ~= "" and (cfg[k] == cfg.pad_up or cfg[k] == cfg.pad_down) then
-      vh.log(TAG .. ": " .. k .. " is a shift button too: none")
-      cfg[k] = ""
-    end
-  end
   return cfg
 end
 
@@ -229,11 +211,11 @@ local SKIP = set(type(cfg.skip_models) == "table" and cfg.skip_models or {})
 -- What each kind of bike is like. arm: how far ahead of and behind its middle a turning push is made (metres).
 local KIND = {
   motorbike = {name = "motorbike", arm = 0.75, side = 0.35, hopKey = "hop_height", bpKey = "balance_point",
-    gears = true, flips = true, wheelieRate = 10, stoppieRate = 20},
+    flips = true, wheelieRate = 10, stoppieRate = 20},
   bicycle = {name = "bicycle", arm = 0.55, side = 0.25, hopKey = "hop_height_bicycle", bpKey = "balance_point_bicycle",
-    gears = false, flips = true, wheelieRate = 12, stoppieRate = 24},
+    flips = true, wheelieRate = 12, stoppieRate = 24},
   quad = {name = "quad", arm = 0.85, side = 0.55, hopKey = "hop_height_quad", bpKey = "balance_point_quad",
-    gears = true, flips = true, wheelieRate = 8, stoppieRate = 16},
+    flips = true, wheelieRate = 8, stoppieRate = 16},
 }
 
 -- ---- natives -------------------------------------------------------------------------------------------------------
@@ -293,13 +275,9 @@ local S = {
   lastPush = nil, noRot = false, rotStrikes = 0, rotStrikeAt = nil, pc = nil, pcUsed = false, hag = nil,
   restHag = nil, quietUntil = 0, whEndAt = nil,
   hopGain = 1.0,
-  -- the gearbox
-  gear = 1, n = 6, tops = {}, rpm = 0.15, cutUntil = 0, clutchIn = false, clutchCap = nil, kickUntil = 0,
-  kickPower = 1, kickMs = 400, power = 1, powered = false, flash = nil, flashUntil = 0, limiting = false,
-  buzzing = false, buzzOff = nil, wantUp = false, wantDown = false,
   -- the event bus: ViceBike.asi, and "vicebike:alive" for Vice Shift (it leaves bikes alone while it hears it)
-  plugin = nil, hooked = false, capRefused = false, sentCap = -1, sentHide = -1, sentAt = 0, sending = false,
-  aliveAt = -10000, helloAt = 0, hellos = 0, gearsSaid = false,
+  plugin = nil, hooked = false, sentCap = -1, sentHide = -1, sentAt = 0, sending = false,
+  aliveAt = -10000, helloAt = 0, hellos = 0,
   -- buttons: last frame's, for presses and releases
   btn = {}, keyHop = false, keyHopWas = false,
   -- the wheelie (or stoppie) and its balance meter, the hop, the air
@@ -319,8 +297,6 @@ if vh.store.get("bikes", false) then
   vh.log(TAG .. ": the list of motorbikes found by their lean is started again (a car was in it)")
 end
 
-local function toUnits(ms) return ms * (cfg.units == "mph" and 2.23694 or 3.6) end
-
 -- ---- the plugin's messages -----------------------------------------------------------------------------------------
 
 local function sendState(now, cap, hide, force)
@@ -334,7 +310,7 @@ end
 
 local function bit(b) local n = SDL_BUTTON[b or ""] return n and (1 << n) or 0 end
 
--- the buttons kept from the game on this bike: the hop, and on a geared bike the shift buttons and the clutch
+-- the buttons kept from the game on this bike: the hop (and the menu's while it is open)
 local function hideMask()
   if not S.ready or S.skip then return 0 end
   local m = 0
@@ -342,26 +318,11 @@ local function hideMask()
     if cfg.hop then m = m | bit(cfg.pad_hop_bicycle) end
   else
     if cfg.hop then m = m | bit(cfg.pad_hop) end
-    if S.geared then
-      m = m | bit(cfg.pad_up) | bit(cfg.pad_down)
-      if cfg.clutch then m = m | bit(cfg.pad_clutch) end
-    end
   end
   if S.menuOpen then
     for _, b in ipairs({"up", "down", "left", "right", "a", "b", "x", "y"}) do m = m | bit(b) end
   end
   return m
-end
-
-local function buzzStop()
-  if S.buzzing then try("PAD::STOP_CONTROL_SHAKE", 0) end
-  S.buzzing, S.buzzOff = false, nil
-end
-
-local function setPower(car, p)
-  if math.abs(p - S.power) < 0.02 and not (p == 1 and S.powered) then return end
-  try("VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE", car, p + 0.0)
-  S.power, S.powered = p, p ~= 1
 end
 
 local function knockOff(me, never)
@@ -377,13 +338,7 @@ local function slowmo(on)
 end
 
 -- Gives the bike and the buttons back to the game.
-local function release(car, now)
-  if car and S.powered then
-    local good, exists = call("ENTITY::DOES_ENTITY_EXIST", car)
-    if good and exists then call("VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE", car, 1.0) end
-  end
-  S.power, S.powered, S.limiting, S.clutchIn, S.clutchCap, S.kickUntil = 1, false, false, false, nil, 0
-  buzzStop()
+local function release(_, now)
   if S.knock then
     local good = pcall(knockOff, S.me, false)
     if not good then S.knock = false end
@@ -615,28 +570,7 @@ local function comboLose(now, why, anyway)
   if had then S.shown = {kind = "lost", word = why or "BAIL", untilAt = now + LOST_MS} end
 end
 
--- ---- the gearbox ---------------------------------------------------------------------------------------------------
--- As Vice Shift's, smaller: each gear's top speed is the bike's speed cap (its rev limiter), set by ViceBike.asi.
--- A shift up has a short gap in drive; a downshift past the lower gear's top is refused. A short gear pulls harder
--- than the game's automatic would (the power multiplier, which works above 1), which lifts the front in first and
--- second. With the clutch held there is no drive and the revs follow the throttle; let out with the revs up, it
--- kicks, and the front comes up.
-
-local IDLE = 0.15
-local KICK_MS = 400
-
-local function gearTops(vmax, n)
-  local t = {}
-  for g = 1, n do t[g] = vmax * (g / n) ^ cfg.spacing end
-  return t
-end
-
-local function bestGear(speed)
-  for g = 1, S.n do if speed < S.tops[g] * 0.9 then return g end end
-  return S.n
-end
-
-local function flash(kind, now) S.flash, S.flashUntil, S.flashAt = kind, now + 350, now end
+-- ---- the pedals --------------------------------------------------------------------------------------------------
 
 local function pedals(pad)
   local throttle = pad and type(pad.rt) == "number" and pad.rt or 0
@@ -644,80 +578,6 @@ local function pedals(pad)
   if throttle < 0.05 and try("PAD::IS_CONTROL_PRESSED", 0, INPUT_ACCELERATE) == true then throttle = 1 end
   if brake < 0.05 and try("PAD::IS_CONTROL_PRESSED", 0, INPUT_BRAKE) == true then brake = 1 end
   return throttle, brake
-end
-
-local function gearbox(now, dt, car, throttle, pressed, held)
-  local speed = S.speed
-  -- shifts
-  local up = S.wantUp or pressed[cfg.pad_up]
-  local down = S.wantDown or pressed[cfg.pad_down]
-  S.wantUp, S.wantDown = false, false
-  if up then
-    if S.gear < S.n then
-      S.gear = S.gear + 1
-      if not S.clutchIn then S.cutUntil = now + cfg.shift_time * 1000 end
-      flash("up", now)
-    else
-      flash("rev", now)
-    end
-  elseif down then
-    if S.gear > 1 and not (cfg.protect_downshift and speed > S.tops[S.gear - 1] * 1.02 and not S.reversing) then
-      S.gear = S.gear - 1
-      flash("down", now)
-    else
-      flash("rev", now)
-    end
-  end
-  -- the clutch
-  local clutch = cfg.clutch and (held[cfg.pad_clutch] or S.keyClutch) or false
-  local top = S.tops[S.gear]
-  local roadRevs = clamp(speed / top, 0, 1.05)
-  if clutch then
-    if not S.clutchIn then S.clutchCap = speed end
-    S.clutchIn = true
-    -- the engine out of gear: the revs follow the throttle
-    local want = IDLE + (1 - IDLE) * throttle
-    S.rpm = S.rpm + (want - S.rpm) * math.min(1, dt * (want > S.rpm and 7 or 4))
-  else
-    if S.clutchIn then
-      -- let out: the gap between the engine's revs and the wheels' sets the kick
-      local gap = S.rpm - roadRevs
-      if gap > 0.25 and throttle > 0.4 and cfg.clutch_kick > 0 then
-        S.kickPower, S.kickUntil, S.kickMs = 1 + cfg.clutch_kick * gap, now + KICK_MS, KICK_MS
-        if S.gear <= 2 and speed < S.tops[2] then
-          S.lift = {untilAt = now + 300 + 300 * gap, rate = (55 + 60 * gap) * RAD}
-        end
-      end
-    end
-    S.clutchIn, S.clutchCap = false, nil
-    local slip = S.gear == 1 and throttle * 0.35 or 0
-    S.rpm = math.max(IDLE, roadRevs, slip)
-  end
-  -- the cap: the gear's top (none in the top gear), held during a shift's gap, coming down with the clutch in
-  local cap = S.gear < S.n and top or 0
-  if now < S.cutUntil then cap = math.max(speed, 0.5) end
-  if S.clutchIn then
-    S.clutchCap = math.max(0.3, math.min(S.clutchCap or speed, speed + 0.05) - 0.8 * dt)
-    cap = S.clutchCap
-  end
-  if S.reversing then cap = S.clutchIn and cap or 0 end
-  S.limiting = not S.clutchIn and S.gear < S.n and speed >= top * 0.985 and throttle > 0.3
-  -- the power: a short gear pulls harder, and a clutch kick fades out
-  local best = bestGear(speed)
-  local p = 1 + (cfg.low_gear_pull - 1) * clamp((best - S.gear) / 2, 0, 1)
-  if S.gear <= 2 and not S.reversing then p = math.max(p, 1 + (cfg.low_gear_pull - 1) * 0.6) end
-  if now < S.kickUntil then
-    p = math.max(p, 1 + (S.kickPower - 1) * (S.kickUntil - now) / S.kickMs)
-  end
-  setPower(car, p)
-  -- the limiter's buzz
-  if cfg.limiter_buzz and S.limiting then
-    try("PAD::SET_CONTROL_SHAKE", 0, 250, 180)
-    S.buzzing, S.buzzOff = true, now + 150
-  elseif S.buzzing and now >= (S.buzzOff or 0) then
-    buzzStop()
-  end
-  return cap
 end
 
 -- ---- wheelies, stoppies and the balance meter ----------------------------------------------------------------------
@@ -1006,9 +866,8 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
     if not S.wh then
       -- the assists: they bring an end up until the wheelie is there
       if S.speed > 2 then
-        local lowGear = not S.geared or S.gear <= 2
         local up = bp + liftNeedle() * meterSpan(bp)
-        if cfg.wheelie_assist and lowGear and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
+        if cfg.wheelie_assist and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
            pitch < up - 2 * RAD and (not S.comingDown or S.repull) then
           S.lift = {untilAt = now + 80, goal = up, rate = LIFT_RATE * (1 - 0.35 * hardness()) * (0.6 + 0.4 * sy)}
         elseif cfg.stoppie_assist and brake > 0.7 and sy < -0.5 and S.speed > 5 and not S.comingDown then
@@ -1453,7 +1312,7 @@ end
 -- every minute and only while just riding. Up to 0.5.7 it was every tick, 3000 rows and half a megabyte saved
 -- half a second after every wheelie, which could be felt as a hitch as the meter went away.)
 local REC_HEAD = "t_ms,dt_ms,mode,z,hag,speed,vz,pitch,roll,wp,wy,wr,air,all,thr,brk,ly,lx,needle,target,up,uy,ur," ..
-  "hdg,x,y,gain_ground,held,cap,gear,spot"
+  "hdg,x,y,gain_ground,held,spot"
 
 local function recMode()
   if S.loopOut then return "loop" end
@@ -1484,20 +1343,20 @@ local function recWrite(now)
   end
 end
 
-local function recTick(now, dt, pad, throttle, brake, cap)
+local function recTick(now, dt, pad, throttle, brake)
   if not cfg.record or REC.failed then return end
   if now - (REC.rowAt or -1000) < REC.EVERY_MS then return end
   REC.rowAt = now
   local mode = recMode()
   local p = S.pushed or {p = 0, y = 0, r = 0}
   local row = string.format("%.0f,%.1f,%s,%.2f,%.2f,%.1f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f," ..
-    "%s,%s,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%d,%s", now, dt * 1000, mode, S.pos and S.pos.z or 0,
+    "%s,%s,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.2f,%.1f,%s", now, dt * 1000, mode, S.pos and S.pos.z or 0,
     S.hag or -1,
     S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r, S.inAir and 1 or 0, S.onAll and 1 or 0,
     throttle, brake, pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
     S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "", S.pc and string.format("%.1f", S.pc.target / RAD) or "",
     p.p, p.y, p.r, S.prevO and math.atan(S.prevO.F.x, S.prevO.F.y) / RAD or 0, S.pos and S.pos.x or 0,
-    S.pos and S.pos.y or 0, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear,
+    S.pos and S.pos.y or 0, GROUND_GAIN, S.pc and S.pc.i or 0,
     S.wh and S.wh.c and string.format("%.2f", S.wh.c) or "")
   if mode ~= "ride" then REC.hot = now + 500 end
   if now <= REC.hot then
@@ -1519,7 +1378,7 @@ end
 
 -- ---- the HUD -------------------------------------------------------------------------------------------------------
 
-local WHITE, DIM, AMBER, GREEN, RED, BLUE = 0xFFFFFFFF, 0xFFFFFFA0, 0xFFB300FF, 0x6CF08AFF, 0xFF3B30FF, 0x58C8FFFF
+local WHITE, DIM, AMBER, GREEN, RED = 0xFFFFFFFF, 0xFFFFFFA0, 0xFFB300FF, 0x6CF08AFF, 0xFF3B30FF
 local DIAL = {R = 30, SWEEP = 135 * RAD, styles = {}, made = 0}
 
 -- The lettering is Vice Shift's (Dec 21): Impact (ViceHook's font 1) with a thin dark outline, so it reads over the
@@ -1573,34 +1432,6 @@ local function geometry()
   function g.W(px) return px / 1080 * k / ar end
   function g.H(px) return px / 1080 * k end
   return g
-end
-
-local function panel(x, y, w, h, g)
-  vh.draw.rect(x, y, g.W(w), g.H(h), 0x0A0A0EB0)
-end
-
-local function drawGears(g, now)
-  local w, h = 230, 84
-  local x, y = 0.985 - g.W(w), 0.94 - g.H(h)
-  panel(x, y, w, h, g)
-  local function X(px) return x + g.W(px) end
-  local function Y(px) return y + g.H(px) end
-  local segs = 20
-  local lit = math.floor(clamp(S.rpm, 0, 1) * segs + 0.5)
-  local blink = S.limiting and (now // 70) % 2 == 0
-  for i = 1, segs do
-    local c = 0xFFFFFF22
-    if i <= lit then c = blink and BLUE or (i > 17 and RED or (i > 14 and AMBER or 0xF2F2F2FF)) end
-    vh.draw.rect(X(10 + (i - 1) * 10.5), Y(10), g.W(8.5), g.H(12), c)
-  end
-  local gc = WHITE
-  if now < S.flashUntil then gc = S.flash == "up" and GREEN or (S.flash == "down" and AMBER or RED) end
-  local gear = S.reversing and "R" or tostring(S.gear)
-  DIAL.write(gear, X(12), Y(26), g.H(54), gc, 0, 2)
-  if S.clutchIn then DIAL.write("CLUTCH", X(58), Y(62), g.H(14), BLUE, 0, 3)
-  elseif S.limiting then DIAL.write("LIMITER", X(58), Y(62), g.H(14), RED, 0, 3) end
-  DIAL.write(tostring(math.floor(toUnits(S.speed) + 0.5)), X(220), Y(26), g.H(36), WHITE, 2, 2)
-  DIAL.write(cfg.units == "mph" and "MPH" or "KM/H", X(220), Y(62), g.H(14), DIM, 2, 3)
 end
 
 -- The balance meter: a small round dial beside the bike (to its right, so the eyes stay on the wheelie), in the
@@ -1935,7 +1766,6 @@ end
 local function hud(now)
   if not HAS.draw then return end
   local g = geometry()
-  if cfg.hud and S.geared then drawGears(g, now) end
   if cfg.hud and S.wh and (S.wh.b or S.wh.upB) then drawBalance(g, now) end
   if cfg.hud and S.hop and (S.hop.charge or 0) > 0.05 then drawHopCharge(g) end
   if cfg.score then drawCombo(g, now) end
@@ -1963,9 +1793,6 @@ local function setUp(car, me)
   elseif bike then kind = KIND.motorbike end
   S.kind = kind
   S.skip = kind == nil or (name and SKIP[name]) == true
-  S.n = kind == KIND.quad and cfg.quad_gears or cfg.gears
-  S.tops = gearTops(cfg.top_speed, S.n)
-  S.gear, S.rpm, S.cutUntil, S.clutchIn, S.clutchCap, S.kickUntil = 1, IDLE, 0, false, nil, 0
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.air, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
   S.prevO, S.w, S.vz, S.airSince = nil, {p = 0, y = 0, r = 0}, 0, nil
   S.gain, S.sign, S.neg, S.learnt = {p = 3.0, y = 3.0, r = 3.0}, {p = 1, y = 1, r = 1}, {}, false
@@ -1978,11 +1805,8 @@ local function setUp(car, me)
     if kind then vh.log(string.format("%s: %s, left alone (skip_models)", TAG, name or "unknown model")) end
     return
   end
-  local t = {}
-  for i, top in ipairs(S.tops) do t[i] = string.format("%d", math.floor(top * 3.6 + 0.5)) end
-  vh.log(string.format("%s: %s, %s%s%s", TAG, name or "unknown model", kind.name,
-    kind == KIND.motorbike and " (" .. how .. ")" or "",
-    kind.gears and string.format(", %d gears, top speeds %s km/h", S.n, table.concat(t, "/")) or ""))
+  vh.log(string.format("%s: %s, %s%s", TAG, name or "unknown model", kind.name,
+    kind == KIND.motorbike and " (" .. how .. ")" or ""))
 end
 
 -- A vehicle the mod took for no bike is looked at again as it is ridden. The game may say "bike" once the rider is
@@ -2059,13 +1883,13 @@ local function readPad()
   return pad, held, pressed
 end
 
-local function debugLine(now, cap)
+local function debugLine(now)
   if not cfg.debug or now - S.dbgAt < 100 then return end
   S.dbgAt = now
   vh.log(string.format("%s debug: v %.1f vz %.1f pitch %.1f roll %.1f w %.2f/%.2f/%.2f gain %.1f/%.1f/%.1f air %s " ..
-    "all %s wh %s b %s gear %d cap %.1f", TAG, S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r,
+    "all %s wh %s b %s", TAG, S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r,
     S.gain.p, S.gain.y, S.gain.r, tostring(S.inAir), tostring(S.onAll), S.wh and S.wh.kind or "-",
-    S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "-", S.gear, cap or 0))
+    S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "-"))
 end
 
 local function motion(car, now, dt)
@@ -2122,8 +1946,8 @@ local function hello(now)
   vh.emit("vicebike:hello", {})
   if S.hellos >= 15 then
     S.plugin = false
-    vh.log(TAG .. ": ViceBike.asi didn't answer: no gears this run (it holds their limiter), and the hop and " ..
-      "shift buttons still do their usual job too. Wheelies, hops and tricks work without it.")
+    vh.log(TAG .. ": ViceBike.asi didn't answer: the hop button still does its usual job too. Everything else " ..
+      "works without it.")
   end
 end
 
@@ -2142,7 +1966,7 @@ local function leave(now)
   -- (first of all: with no bike the mod keeps no button from the game, the open menu's neither. Up to 0.5.2 the
   -- mod turned off in its menu left the D-pad and the face buttons kept from the game until it was turned on again)
   KICK.leave(now)
-  S.ready, S.geared = false, false
+  S.ready = false
   release(S.car, now)
   if S.combo then comboBank(now) end
   S.wh, S.air, S.lift, S.setDown, S.hop, S.hopPush, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
@@ -2201,16 +2025,11 @@ local function tick(now, dt)
     return
   end
   if not motion(car, now, dt) then return end
-  S.geared = S.kind.gears and cfg.gears_on and S.plugin == true and not S.capRefused
-  if S.kind.gears and cfg.gears_on and S.plugin == false and not S.gearsSaid then
-    S.gearsSaid = true
-    vh.notify(TAG .. ": no gears (ViceBike.asi isn't in the mods folder). Wheelies, hops and tricks work.")
-  end
 
-  local pad, held, pressed = readPad()
+  local pad, held = readPad()
   local throttle, brake = pedals(pad)
   S.throttle = throttle
-  -- the kickstart: until the engine is kicked into life there are no gears, no wheelies and no hops, and nothing
+  -- the kickstart: until the engine is kicked into life there are no wheelies and no hops, and nothing
   -- is kept from the game: only the kick's dial
   if S.fresh then
     S.fresh = false
@@ -2227,22 +2046,7 @@ local function tick(now, dt)
   local hopWas = S.hopWas or false
   S.hopWas = hopDown
 
-  -- the gears
-  local cap = 0
-  if S.geared then
-    cap = gearbox(now, dt, car, throttle, pressed, held)
-  elseif S.powered then
-    setPower(car, 1)
-  end
-  -- In the air, in a hop and while the bike rises or falls fast there is no cap: it is on the bike's whole speed,
-  -- up and down too, so a bike on its limiter would hang in the air and a hop would be squashed
-  -- (off for a moment longer, and not for one frame of "air" on a bump: a cap that comes and goes jerks the bike)
-  if (S.inAir and S.airSince and now - S.airSince >= 100) or S.hopPush or now - S.lastHopAt < 500 or
-     math.abs(S.vz) > 2.5 then
-    S.capFreeUntil = now + 250
-  end
-  if cap > 0 and now < (S.capFreeUntil or 0) then cap = 0 end
-  if S.plugin then sendState(now, cap, hideMask()) end
+  if S.plugin then sendState(now, 0, hideMask()) end
 
   -- the air: a jump starts on leaving the ground, and lands on touching it again
   S.pcUsed = false
@@ -2274,14 +2078,13 @@ local function tick(now, dt)
   if c and not S.air and S.U and S.U.z < 0.2 and S.speed < 3 then comboLose(now, "BAIL") end
 
   hud(now)
-  debugLine(now, cap)
-  recTick(now, dt, pad, throttle, brake, cap)
+  debugLine(now)
+  recTick(now, dt, pad, throttle, brake)
 end
 
 -- ---- the menu ------------------------------------------------------------------------------------------------------
 
 local STEPS = {
-  gears = 1, quad_gears = 1, spacing = 0.04, shift_time = 0.02, low_gear_pull = 0.05, clutch_kick = 0.1,
   wheelie_difficulty = 1,
   hop_height = 0.1,
   hop_height_bicycle = 0.1, hop_height_quad = 0.1, flip_speed = 10, spin_speed = 10, roll_speed = 10,
@@ -2313,14 +2116,13 @@ end
 
 local function statusLine()
   if not S.kind and not S.car then return "Get on a bike, a quad or a bicycle" end
-  if S.plugin == false then return "No ViceBike.asi: no gears, and the buttons still do their usual job" end
-  if S.capRefused then return "This bike's speed cap can't be set: no gears on it" end
-  if S.plugin and not S.hooked then return "ViceBike.asi: gears on, the buttons do their usual job too" end
+  if S.plugin == false then return "No ViceBike.asi: the hop button does its usual job too" end
+  if S.plugin and not S.hooked then return "ViceBike.asi can't keep the hop button: it does its usual job too" end
   return "Best combo: " .. S.best
 end
 
 local function menu()
-  local regear, tinted = false, 0
+  local reset, tinted = false, 0
   if HAS.tint then
     for name, c in pairs(DIAL.MENU) do
       vh.ui.push_color(name, c)
@@ -2375,29 +2177,23 @@ local function menu()
     end
     checkbox("landing_assist", "Steady the bike as it lands")
     checkbox("stay_on", "Stay on through hard landings")
-    vh.ui.label("ENGINE AND GEARS", HEADC)
+    vh.ui.label("ENGINE", HEADC)
     checkbox("kickstart", "Kickstart: engine off until kicked (R2, then " ..
       (cfg.kick_stick == "right" and "right" or "left") .. " stick)")
-    checkbox("gears_on", "Manual gears (" .. (PAD_NAME[cfg.pad_up] or "no button") .. " / " ..
-      (PAD_NAME[cfg.pad_down] or "no button") .. ")")
-    if cfg.gears_on then
-      regear = slider(S.kind == KIND.quad and "quad_gears" or "gears", "Number of gears") or regear
-      checkbox("clutch", "Clutch on " .. (PAD_NAME[cfg.pad_clutch] or "no button"))
-    end
     vh.ui.separator()
     checkbox("score", "Show trick score")
-    checkbox("hud", "Show gear and balance meter")
+    checkbox("hud", "Show the balance dial")
     checkbox("record", "Record rides (for tuning)")
     if vh.ui.button("Reset all settings") then
       vh.store.delete("menu")
       cfg = loadConfig()
-      regear = true
+      reset = true
       vh.notify(TAG .. ": every setting is back at its default")
     end
     if vh.ui.button("Close (" .. (cfg.key_menu ~= "" and cfg.key_menu or "Esc") .. ")") then S.closeMenu = true end
   end)
   if tinted > 0 then vh.ui.pop_color(tinted) end
-  if regear then S.ready = false end
+  if reset then S.ready = false end
   if not open or S.closeMenu then
     S.menuOpen, S.closeMenu = false, false
     vh.ui.focus(nil)
@@ -2456,8 +2252,6 @@ local function bind(key, label, fn)
   local good, err = pcall(vh.hotkey, key, fn)
   if not good then vh.log(TAG .. ": can't use key " .. key .. " for " .. label .. ": " .. tostring(err)) end
 end
-bind(cfg.key_up, "shift up", function() S.wantUp = true end)
-bind(cfg.key_down, "shift down", function() S.wantDown = true end)
 bind(cfg.key_menu, "the menu", toggleMenu)
 
 local function keyHeld(key)
@@ -2474,19 +2268,18 @@ vh.on("vicebike:plugin", function(_, v)
   S.plugin, S.hooked = true, info.hooked == true
   if first then
     vh.log(TAG .. ": ViceBike.asi" .. (type(info.build) == "string" and " " .. info.build or "") ..
-      " is there: gears on motorbikes and quads" .. (S.hooked and ", and the mod's buttons kept from the game" or ""))
+      " is there" .. (S.hooked and ": the mod's buttons are kept from the game" or ", but it can't keep the buttons"))
     if (tonumber(info.version) or 1) < PLUGIN_PROTOCOL then
       vh.log(TAG .. ": ViceBike.asi is older than this mod knows: install the whole of this Vice Bike")
     end
   end
 end)
-vh.on("vicebike:cap_refused", function() S.capRefused = true end)
 
 vh.on_frame(function()
   if S.failed then return end
   local now = vh.ticks()
   local dt = frameDt(now)
-  S.keyHop, S.keyClutch = keyHeld(cfg.key_hop), keyHeld(cfg.key_clutch)
+  S.keyHop = keyHeld(cfg.key_hop)
   local good, err = pcall(padMenu, now)
   if good then good, err = pcall(tick, now, dt) end
   if good and S.menuOpen then good, err = pcall(menu) end
@@ -2508,7 +2301,7 @@ end)
 vh.exports.state = function()
   local c = S.combo
   return {
-    kind = S.kind and S.kind.name, gear = S.gear, gears = S.geared and S.n or 0, rpm = S.rpm,
+    kind = S.kind and S.kind.name,
     wheelie = S.wh and S.wh.kind, needle = S.wh and S.wh.b, distance = S.wh and S.wh.dist,
     air = S.air ~= nil, hop = S.hop and S.hop.charge, gain = {p = S.gain.p, y = S.gain.y, r = S.gain.r},
     sign = {p = S.sign.p, y = S.sign.y, r = S.sign.r}, latch = S.air and S.air.latch or false,
@@ -2526,7 +2319,6 @@ end
 S.helloAt = vh.ticks()
 vh.emit("vicebike:hello", {})
 vh.emit("vicebike:alive", {version = VERSION, on = cfg.mod_on})
-vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), %s up / %s down on motorbikes and quads, %s opens the " ..
-  "menu", TAG, VERSION, PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",
-  PAD_NAME[cfg.pad_up] or "no button", PAD_NAME[cfg.pad_down] or "no button",
+vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), %s opens the menu", TAG, VERSION,
+  PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",
   cfg.key_menu ~= "" and cfg.key_menu or "no key"))

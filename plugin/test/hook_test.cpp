@@ -69,7 +69,6 @@ int main() {
     g_viceHookCalls = 0;
     CHECK(button(nullptr, 1) == true && g_viceHookCalls == 1, "nothing hidden yet: ViceHook still sees and answers");
     state("{\"cap\":12.5,\"hide\":6}");
-    CHECK(g_cap.load() == 12.5f, "the cap is read");
     g_viceHookCalls = 0;
     CHECK(button(nullptr, 1) == false, "Circle (bit 1) hidden from the game");
     CHECK(button(nullptr, 2) == false, "Square (bit 2) hidden from the game");
@@ -82,14 +81,14 @@ int main() {
     g_testNow += 2;
     CHECK(button(nullptr, 1) == true, "back to the game once the states stop");
     state("{\"cap\":0,\"hide\":0}");
-    CHECK(button(nullptr, 1) == true && g_cap.load() == 0.f, "manual off: nothing hidden, no cap");
+    CHECK(button(nullptr, 1) == true, "manual off: nothing hidden");
 
     state("{\"cap\":-3,\"hide\":-1}");
-    CHECK(g_cap.load() == 0.f && g_hide.load() == 0u, "bad values are ignored");
+    CHECK(g_hide.load() == 0u, "bad values are ignored");
     state("{\"hide\":\"x\"}");
     CHECK(g_hide.load() == 0u, "text where a number should be is ignored");
     state("{\"cap\":1e9,\"hide\":2}");
-    CHECK(g_cap.load() == 0.f && g_hide.load() == 2u, "a cap out of range is none");
+    CHECK(g_hide.load() == 2u, "a cap in the message is ignored");
     state("garbage");
     CHECK(g_hide.load() == 0u, "not JSON: nothing hidden");
 

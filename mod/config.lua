@@ -5,23 +5,6 @@
 return {
   mod_on = true,              -- the whole mod: false is the game as it comes (the menu's top switch)
 
-  -- Gears (motorbikes and quads; bicycles keep the game's pedalling). They need ViceBike.asi, this mod's own plugin,
-  -- in the mods folder: it is what holds each gear's limiter. Without it the gears are off and the rest works.
-  gears_on = true,
-  gears = 6,                  -- motorbikes (2 to 8)
-  quad_gears = 5,             -- quads (2 to 8)
-  top_speed = 61.0,           -- top gear's top speed, the same on every bike (61 m/s = 220 km/h)
-  spacing = 0.72,             -- gear spread: lower = shorter, punchier low gears (0.4 to 1.2)
-  shift_time = 0.06,          -- seconds without drive on each shift up (a bike's quickshifter is quick; 0 to 0.4)
-  protect_downshift = true,   -- refuse a downshift that would over-rev (the gear flashes red)
-  low_gear_pull = 1.35,       -- extra pull of a short gear over the game's automatic (1 = none, up to 2.5): it is
-                              -- what lifts the front on the throttle in first and second
-  clutch = true,              -- the clutch on L1: hold it to rev with no drive, let it out with the revs up and the
-                              -- front comes up (a clutch-up wheelie) with a kick of power
-  clutch_kick = 1.4,          -- how hard that kick is (0 = none, up to 3)
-  limiter_buzz = true,        -- the pad rumbles on the limiter
-  units = "kmh",              -- "kmh" or "mph"
-
   -- Wheelies and stoppies: once the front is up, a balance meter shows (as in a skating game's manual). Keep the
   -- needle in the middle with the left stick (back = more wheelie, forward = less), the throttle (more = further back)
   -- and the brake (brings it down). The longer you hold it the livelier the needle gets.
@@ -79,21 +62,15 @@ return {
 
   -- Tricks and the combo score
   score = true,               -- the trick names and the combo score at the bottom of the screen
-  hud = true,                 -- the gear panel and the balance meter
+  hud = true,                 -- the balance dial
   meter_x = 0.61,             -- where the balance meter's little dial sits: its middle, 0 to 1 across the screen
   meter_y = 0.58,             -- and down it (just right of the bike, so the eyes stay on the wheelie)
   meter_back = false,         -- true puts a dark disc behind the dial (easier to read over bright ground)
   hud_scale = 1.0,
 
   -- Buttons and keys (pad: a b x y lb rb ls rs up down left right; "" for none)
-  pad_up = "b",               -- shift up: Circle (Xbox B), as in Vice Shift
-  pad_down = "x",             -- shift down: Square (Xbox X). On a bicycle, Square is the hop
-  pad_clutch = "lb",          -- L1
   pad_menu = "rb+down",       -- held together for half a second: the menu (R1 + D-pad down). Vice Shift's are F12
                               -- and L3 + R3: none of these is shared
-  key_up = "PAGEUP",
-  key_down = "PAGEDOWN",
-  key_clutch = "",
   key_menu = "F11",
   invert_stick = false,       -- true if pulling the stick back pushes the front down instead (a pad read the other
                               -- way up)
@@ -101,7 +78,7 @@ return {
     -- "faggio",
   },
   quad_models = {             -- quads the mod doesn't know by name ride as motorbikes: name them here for a quad's
-    -- "newquad",              -- balance point, hop and gears
+    -- "newquad",              -- balance point and hop
   },
   bike_models = {             -- motorbikes the mod doesn't know by name are found by the way they lean into turns
     -- "newbike",              -- (a few corners); name one here to have it from the first metre

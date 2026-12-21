@@ -42,7 +42,7 @@ end)
 test("the green spot is the best angle at the speed the bike is going: lower the faster it goes", function()
   local function idealAt(speed)
     fake.reset()
-    local w = H.sim({config = H.with({gears_on = false}, H.GUIDE)})
+    local w = H.sim({config = H.GUIDE})
     w.step(30)
     gameWheelie(w, speed, 35, 200)
     eq(state().wheelie, "wheelie", "a wheelie at " .. speed)
@@ -58,7 +58,7 @@ test("the green spot is the best angle at the speed the bike is going: lower the
 end)
 
 test("the spot goes with the speed during a wheelie, and a wheelie in the green scores more", function()
-  local w = H.sim({config = H.with({gears_on = false}, H.GUIDE)})
+  local w = H.sim({config = H.GUIDE})
   w.step(30)
   gameWheelie(w, 10, 41, 150)
   local was = state().ideal

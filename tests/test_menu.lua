@@ -23,7 +23,7 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   fake.press("F11")
   w.step(2)
   for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
-    "HOPS AND AIR TRICKS", "Bunny hop (R3)", "ENGINE AND GEARS", "Show trick score", "Close (F11)"}) do
+    "HOPS AND AIR TRICKS", "Bunny hop (R3)", "ENGINE", "Show trick score", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off"),
@@ -39,12 +39,12 @@ test("F11 opens it, with everything on one page that fits the screen", function(
     "Wheelie difficulty (1 - 10)",
     "   5 of 10: normal (higher is harder)",
     "Too far back flips you off", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
-    "Flips and spins in the air", "ENGINE AND GEARS", "Kickstart: engine off until kicked (R2, then left stick)",
-    "Manual gears (Circle / Square)", "Clutch on L1",
+    "Flips and spins in the air", "ENGINE", "Kickstart: engine off until kicked (R2, then left stick)",
     "Show trick score", "Record rides (for tuning)", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   ok(not label("Wheelie angle (degrees)"), "no angle to set: it is the green spot's")
+  ok(not label("Manual gears (Circle / Square)") and not label("Number of gears"), "no gears: Vice Shift's job")
   onScreen()
 end)
 
@@ -87,10 +87,9 @@ test("a mistake in config.lua gives the defaults and says so", function()
 end)
 
 test("bad values are kept in range or ignored", function()
-  local w = H.sim({config = H.with({hop_height = 9, pad_hop = '"z"', units = '"furlongs"'})})
+  local w = H.sim({config = H.with({hop_height = 9, pad_hop = '"z"'})})
   w.step(5)
   ok(w.logged("pad_hop \"z\" isn't a pad button name"), "bad button")
-  ok(w.logged("units can't be"), "bad choice")
 end)
 
 test("the top switch turns everything off and on again, and it's kept", function()
@@ -101,7 +100,6 @@ test("the top switch turns everything off and on again, and it's kept", function
   w = H.sim({store = fake.files["store.json"]})
   w.step(30)
   eq(w.st.hide, 0, "nothing kept from the game")
-  eq(fake.mod_vh.exports.state().gears, 0, "no gears")
   fake.press("F11")
   w.step(3)
   ok(label("Vice Bike (everything)"), "the menu still opens to turn it on")
@@ -180,7 +178,6 @@ test("turned off in the menu, nothing stays kept from the game: not the menu's b
   fake.press("F11")  -- and the menu closed
   w.step(20)
   eq(w.st.hide, 0, "every button is the game's again (0.5.2 and before left the D-pad and the face buttons kept)")
-  eq(fake.mod_vh.exports.state().gears, 0, "and the mod is off")
 end)
 
 test("the menu is the same window as Vice Shift's in its own colour: sea green, not plum", function()
