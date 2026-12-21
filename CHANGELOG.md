@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.19 (2026-12-21)
+
+- A stoppie goes by the wheelie's rules. Its green spot goes with the speed (up the meter while the bike is fast,
+  down as it slows, so the back comes down as the bike stops; it stood in the middle), and starts within the
+  needle's reach. The brake carries it as the throttle carries a wheelie: the needle stands still on half of it
+  (was 0.3), more always lifts the back, and the throttle lets it down by how hard it is pressed and how far over
+  the needle is (any throttle was 2.5 needles a second). It starts only with the stick pushed forward (a hard
+  stop that tips the bike is none), and the mod's help brings the back up to just under the spot, less far the
+  harder the difficulty.
+
 ## 0.5.18 (2026-12-21)
 
 - More gas is more nose, at any difficulty. Under the green spot the needle's running away is now never more than

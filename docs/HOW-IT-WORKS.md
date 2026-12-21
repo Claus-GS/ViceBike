@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.18 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.19 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -59,7 +59,7 @@ jump of over 25 rad/s in the bike's turning with nothing hit (a game that takes 
 ## Wheelies, stoppies and the balance meter
 
 A wheelie is the front 7 degrees up with the back wheel on the ground and the bike rolling; a stoppie the back up.
-The game's own wheelie counts (a stoppie only with the brake on); the assists make one: throttle over 80 % with
+The game's own wheelie counts (a stoppie only with the brake on and the stick forward); the assists make one: throttle over 80 % with
 the stick pulled back over half (in first or second on a geared bike) brings the front up at 75 degrees a second to
 just under the balance point; a brake over 70 % with the stick pushed forward, above 5 m/s, lifts the back. A clutch
 let out with the revs up does the same for a moment (below).
@@ -76,15 +76,19 @@ front up to 0.05 (easy) to 0.35 (the top difficulty) of the meter under where th
 18 degrees each way on a motorbike: 14 to 50 (no steeper: a ride's recording has the game giving a bike with its
 nose over 35 degrees half its drive at 10 to 15 m/s, and next to none over 45, so a steep wheelie only loses speed). Each frame:
 
-    db/dt = (inst * (1 - help) - 3 * help) * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
+    db/dt = run - 3 * help * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
+    run   = inst * (1 - help) * (b - spot); under the spot never more than (0.5 + 0.25 * hard) of what the full
+            throttle gives: more gas is more nose at any difficulty
     spot  = -0.4 at 6 m/s and under to +0.4 at 26 m/s and over, + 0.02 for each m/s2 the bike gains, plus a wander
-            of 0.03 to 0.12 (by the difficulty), starting where the needle starts, never faster than 0.4 a second
+            of 0.03 to 0.12 (by the difficulty), starting within 0.15 of the needle, never faster than 0.35 a
+            second (a stoppie: -0.3 at 4 m/s to +0.3 at 20, and up with how hard the bike is slowing)
     inst  = (0.5 + 0.1 * (1 + 0.5 * hard) * seconds so far, up to 14) * (0.5 + 0.5 * balance_difficulty)
             * (1 + 2.5 * hard * (b - spot)^2)      hard = 0 at difficulties 1 to 3, up to 1 at 10; the green is
             0.2 - 0.08 * hard each side of the spot
     input = 2.0 * (throttle - hold) + weight - braking                     (a stoppie: brake and throttle swapped)
+            over hold: the full throttle gives max(2.0 * (1 - hold), 0.85), the trigger's way there evenly
     braking = (0.9 + 2.0 * how far the needle is over the spot) * brake^1.4  (Cross is a brake of 0.7)
-    hold  = 0.46 at 8 m/s and under to 0.72 at 15 m/s and over              (a stoppie: 0.3)
+    hold  = 0.46 at 8 m/s and under to 0.72 at 15 m/s and over              (a stoppie: 0.5)
     weight = 0.35 * stick held back, 1.6 * stick pushed forward (it pulls the front down),
              + 0.75 * (stick - its mean of the last 0.4 s): a flick counts at once and fades
     help  = balance_assist / 100 on the throttle or with the stick back, 0 otherwise

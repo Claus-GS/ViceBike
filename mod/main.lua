@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.18"
+local VERSION = "0.5.19"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -739,9 +739,8 @@ local GAS = 2.0
 -- The brake in a wheelie brings the front down by how hard it is pressed (a light press hardly at all) and by how
 -- far over the needle is: on the green spot or under it even a full press only eases it down, well over the spot
 -- it is the save. (Up to 0.5.5 any press was 2.5 needles a second: "you just hit the brake, it puts you down".)
--- Cross counts as most of a press. A stoppie's throttle lets the back down as before.
+-- Cross counts as most of a press. A stoppie's throttle lets the back down the same way.
 local BRAKE_EASY, BRAKE_SAVE, BRAKE_CURVE, CROSS_BRAKE = 0.9, 2.0, 1.4, 0.7
-local STOPPIE_OFF = 2.5
 -- The rider's weight, the stick. Held back it helps a little; pushed forward it pulls the front down, and fast;
 -- and a move of it counts at once and then fades (a flick is the quick correction, a stick parked back is not
 -- a throttle): a full flick is worth about a third of the needle's way to an end.
@@ -762,8 +761,14 @@ local LEAN_BACK, LEAN_DOWN, LEAN_KICK, LEAN_TAU = 0.35, 1.6, 0.75, 0.4
 -- running away was more than the full throttle gave: "you can't quite go as fast with the tilt as is needed for
 -- the speed", "the correlation between the controls seems more and more far away as the difficulty goes up".)
 -- And the spot doesn't run ahead of the bike: it starts within SPOT_NEAR of the needle and moves at SPOT_RATE.
-local WH = {HOLD_SLOW = 0.46, HOLD_FAST = 0.72, UP_FULL = 0.85, RUN_MOST = 0.5, RUN_HARD = 0.25, SPOT_NEAR = 0.15}
-local STOPPIE_GAS, STOPPIE_HOLD = 1.5, 0.3
+-- A stoppie is the wheelie the other way round, by the same rules: the brake carries it as the throttle carries
+-- a wheelie (the needle stands still on ST_HOLD of it: half, a third with the stick held forward), the throttle
+-- lets it down as the brake does a wheelie, and its green spot goes with the speed too: high while the bike is
+-- fast, and down the meter as it slows (ST_SLOW at ST_V0 m/s and under to ST_FAST at ST_V1 and over), so the
+-- back comes down as the bike comes to a stop. (Up to 0.5.18 its spot stood in the middle and it had its own,
+-- older numbers: 1.5 needles a second about 0.3 of the brake, any throttle 2.5.)
+local WH = {HOLD_SLOW = 0.46, HOLD_FAST = 0.72, UP_FULL = 0.85, RUN_MOST = 0.5, RUN_HARD = 0.25, SPOT_NEAR = 0.15,
+  ST_HOLD = 0.5, ST_SLOW = -0.3, ST_FAST = 0.3, ST_V0 = 4, ST_V1 = 20}
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 100 % (1/s)
 -- The green spot, where the bike balances, isn't in one place: nobody rides a wheelie at one height. It goes with
@@ -820,12 +825,15 @@ local function greenHalf() return GREEN_HALF - GREEN_LESS * hardness() end
 -- (with no wheelie given: only where the speed has the spot)
 local function spotGoal(wh, stoppie)
   local hard = hardness()
-  local bySpeed = stoppie and 0 or
+  local bySpeed = stoppie and
+    WH.ST_SLOW + (WH.ST_FAST - WH.ST_SLOW) * clamp((S.speed - WH.ST_V0) / (WH.ST_V1 - WH.ST_V0), 0, 1) or
     SPOT_SLOW + (SPOT_FAST - SPOT_SLOW) * clamp((S.speed - SPOT_V0) / (SPOT_V1 - SPOT_V0), 0, 1)
   if not wh then return bySpeed end
+  -- (gaining speed takes a wheelie's spot up; a stoppie's goes up with how hard the bike is slowing)
+  local acc = SPOT_ACC * clamp(wh.acc or 0, -4, 4) * (stoppie and -1 or 1)
   local wander = (0.03 + 0.09 * hard) *
     (0.6 * math.sin(wh.tm * 1.1 + wh.seed * 1.9) + 0.4 * math.sin(wh.tm * 2.7 + wh.seed * 0.6))
-  return clamp(bySpeed + (stoppie and 0 or SPOT_ACC * clamp(wh.acc or 0, -4, 4)) + wander, -SPOT_MOST, SPOT_MOST)
+  return clamp(bySpeed + acc + wander, -SPOT_MOST, SPOT_MOST)
 end
 
 -- How far up the mod's help brings the front when a wheelie is asked for: a little under where the green spot is
@@ -833,7 +841,7 @@ end
 -- carries it up to the spot, or it falls back. (Up to 0.5.16 it was one low place on the meter at any speed, and
 -- the spot began there too and crept up to its place at 0.4 needles a second: at 100 km/h three seconds on its
 -- way, most of a wheelie, so the spot was seen climbing by the clock and not going with the speed.)
-local function liftNeedle() return clamp(spotGoal() - 0.05 - 0.3 * hardness(), -0.85, 0.3) end
+local function liftNeedle(stoppie) return clamp(spotGoal(nil, stoppie) - 0.05 - 0.3 * hardness(), -0.85, 0.3) end
 
 local function wheelieStart(kind, now)
   S.wh = {kind = kind, since = now, b = nil, t = 0, tm = 0, dist = 0, scored = false, seed = (now % 997) / 97,
@@ -886,7 +894,10 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
     if S.comingDown and sy < 0.15 then S.repull = true end
     if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD then
       if pitch > WH_MIN and sy > 0.3 and (not S.comingDown or S.repull) then wheelieStart("wheelie", now)
-      elseif pitch < -WH_MIN and S.speed > 3 and brake > 0.15 then wheelieStart("stoppie", now) end
+      elseif pitch < -WH_MIN and S.speed > 3 and brake > 0.15 and sy < -0.3 and not S.comingDown then
+        -- (a stoppie is asked for too: the brake with the stick forward, not a hard stop that tips the bike)
+        wheelieStart("stoppie", now)
+      end
     end
     if not S.wh then
       -- the assists: they bring an end up until the wheelie is there
@@ -896,9 +907,13 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
         if cfg.wheelie_assist and lowGear and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
            pitch < up - 2 * RAD and (not S.comingDown or S.repull) then
           S.lift = {untilAt = now + 80, goal = up, rate = LIFT_RATE * (1 - 0.35 * hardness()) * (0.6 + 0.4 * sy)}
-        elseif cfg.stoppie_assist and brake > 0.7 and sy < -0.5 and S.speed > 5 and
-               pitch > -(bp * STOPPIE_MID - 4 * RAD) then
-          S.lift = {untilAt = now + 80, goal = -(bp * STOPPIE_MID - 2 * RAD), rate = STOPPIE_RATE * (0.6 - 0.4 * sy)}
+        elseif cfg.stoppie_assist and brake > 0.7 and sy < -0.5 and S.speed > 5 and not S.comingDown then
+          local mid = bp * STOPPIE_MID
+          local back = mid + liftNeedle(true) * meterSpan(mid, true)
+          if pitch > -(back - 2 * RAD) then
+            local rate = STOPPIE_RATE * (1 - 0.35 * hardness()) * (0.6 - 0.4 * sy)
+            S.lift = {untilAt = now + 80, goal = -back, rate = rate}
+          end
         end
       end
       local l = S.lift
@@ -915,8 +930,8 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local sign = stoppie and -1 or 1
   local bpk = stoppie and bp * STOPPIE_MID or bp
   local span = meterSpan(bpk, stoppie)
-  -- (where the mod's help ends and the meter begins: a wheelie low on the meter, a stoppie near its middle)
-  local from = stoppie and bpk - 4 * RAD or bpk + liftNeedle() * span
+  -- (where the mod's help ends and the meter begins: a little under the green spot at this speed)
+  local from = bpk + liftNeedle(stoppie) * span
   local a = pitch * sign  -- how far up this end is
   if S.inAir then
     -- off the ground for a moment (a bump): nothing is pushed and the needle waits. Longer: it was a jump
@@ -972,17 +987,16 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- it): less of it and the bike slows, the spot comes down and the needle with it; more and both go up. (0.4.0
   -- held on a third at any speed: the green was 40 km/h for good. 0.4.1 to 0.5.1 held on a half to four fifths
   -- by the gear: always gaining. 0.5.2 to 0.5.15 on too little: always slowing.)
-  local hold = stoppie and STOPPIE_HOLD or
+  local hold = stoppie and WH.ST_HOLD or
     (WH.HOLD_SLOW + (WH.HOLD_FAST - WH.HOLD_SLOW) * clamp((S.speed - 8) / (15 - 8), 0, 1))
   wh.hold = hold
   wh.leanAvg = wh.leanAvg or lean
   wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
   wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean + LEAN_KICK * (lean - wh.leanAvg)
-  local braking = stoppie and STOPPIE_OFF * slow or
-    (BRAKE_EASY + BRAKE_SAVE * clamp(off, 0, 1)) * clamp(slow, 0, 1) ^ BRAKE_CURVE
+  local braking = (BRAKE_EASY + BRAKE_SAVE * clamp(off, 0, 1)) * clamp(slow, 0, 1) ^ BRAKE_CURVE
   -- what the full throttle (a stoppie: the full brake) gives, and what this much of it does
-  local full = stoppie and STOPPIE_GAS * (1 - hold) or math.max(GAS * (1 - hold), WH.UP_FULL)
-  local push = gas > hold and full * (gas - hold) / (1 - hold) or (stoppie and STOPPIE_GAS or GAS) * (gas - hold)
+  local full = math.max(GAS * (1 - hold), WH.UP_FULL)
+  local push = gas > hold and full * (gas - hold) / (1 - hold) or GAS * (gas - hold)
   local input = push + wh.weight - braking
   -- the wheelie assist: so much of the needle's running away is taken off and a pull to the green spot put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds

@@ -13,7 +13,7 @@ local function balance(w, frames)
     local b = s.needle and s.needle - (s.spot or 0)  -- the needle from the green spot
     if b and s.wheelie == "stoppie" then
       -- a stoppie is carried on the brake
-      w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
+      w.step(1, 0, math.max(0, math.min(1, (s.hold or 0.5) - b)), 0, math.max(-1, math.min(1, 3 * b)))
     elseif b then
       -- the throttle carries it (state().hold holds the balance point), the brake saves it, the stick trims
       w.step(1, math.max(0, math.min(1, (s.hold or 0.6) - b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
@@ -158,6 +158,36 @@ test("a hard brake with the stick forward lifts the back: a stoppie with its own
   end
   ok(w.st.driver, "still on the bike")
   ok(w.speed() < 3, "it ended as the bike stopped: " .. w.speed())
+end)
+
+test("a stoppie goes by the wheelie's rules: asked for with the stick, its spot comes down with the speed", function()
+  -- a hard stop alone, the stick at rest, is no stoppie
+  local w = H.sim({config = H.with({gears_on = false})})
+  w.step(30)
+  w.rollTo(20)
+  for _ = 1, 60 do
+    w.step(1, 0, 1, 0, 0)
+    ok(state().wheelie ~= "stoppie", "braking without the stick is only braking")
+  end
+  -- the brake with the stick forward is one, and its green spot is up the meter while the bike is fast
+  fake.reset()
+  w = H.sim({config = H.with({gears_on = false})})
+  w.step(30)
+  w.rollTo(22)
+  local guard = 0
+  while not (state().wheelie and state().needle) and guard < 120 do w.step(1, 0, 1, 0, -1) guard = guard + 1 end
+  eq(state().wheelie, "stoppie")
+  ok(math.abs(state().spot - state().needle) <= 0.16, "the spot starts within the needle's reach")
+  local fast, vFast = state().spot, w.speed()
+  -- kept on the spot with the brake, the spot is lower the slower the bike
+  balance(w, 150)
+  eq(state().wheelie, "stoppie", "it is still up at " .. w.speed())
+  ok(w.speed() < vFast - 5, "the bike has slowed: " .. vFast .. " to " .. w.speed())
+  ok(state().spot < fast - 0.05, "and the spot has come down with it: " .. fast .. " to " .. state().spot)
+  -- the brake carries it: off the brake the needle drops
+  local was = state().needle
+  for _ = 1, 12 do if state().wheelie then w.step(1, 0, 0, 0, 0) end end
+  ok(was - (state().needle or -1) > 0.05, "off the brake it comes down: " .. was .. " to " .. tostring(state().needle))
 end)
 
 test("the difficulty makes the needle livelier", function()
