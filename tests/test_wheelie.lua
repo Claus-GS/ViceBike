@@ -238,7 +238,7 @@ function()
   local w = up()
   balance(w, 150)
   local hold = state().hold
-  ok(hold >= 0.3 and hold <= 0.7, "a throttle the bike keeps its speed on: " .. tostring(hold))
+  ok(hold >= 0.4 and hold <= 0.75, "a throttle the bike keeps its speed on: " .. tostring(hold))
   local v = w.st.s
   for _ = 1, 30 do w.st.s = v w.step(1, state().hold, 0, 0, 0) end  -- (at a steady speed: the spot stays about put)
   eq(state().wheelie, "wheelie", "the holding throttle holds it")
@@ -508,4 +508,23 @@ function()
   ok(light - none < 0.12, "a light press hardly moves the needle: " .. tostring(light - none))
   ok(full - none > light - none + 0.1 and full - none < 0.45, "a full one eases it down, no more: " ..
     tostring(full - none))
+end)
+
+test("a wheelie kept in the green doesn't slow the bike: with the stick held back the needle stands still on " ..
+  "no less throttle than the bike keeps its speed on", function()
+  -- (a sanchez's rides in the game: shut it loses 2 m/s2; wide open it gains 6 to 7 up to 12 m/s, 2.3 from there:
+  -- the speed holds on a quarter of the throttle when slow, on about a half from 12 m/s)
+  local w = H.sim({config = RAW})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  balance(w, 60)
+  for _, at in ipairs({{5, 0.25}, {10, 0.28}, {14, 0.47}, {20, 0.47}, {28, 0.47}}) do
+    w.st.s = at[1]
+    w.step(1, 0.5, 0, 0, 1)
+    if not state().wheelie then break end
+    local still = state().hold - 0.35 / 2.0  -- (the stick held back is worth so much throttle to the needle)
+    ok(still >= at[2],
+      string.format("at %d m/s the needle stands still on %.2f, the speed on %.2f", at[1], still, at[2]))
+    ok(still <= at[2] + 0.15, string.format("and not far over it: %.2f at %d m/s", still, at[1]))
+  end
 end)

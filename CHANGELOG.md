@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.16 (2026-12-21)
+
+- A wheelie kept in the green no longer slows the bike. From 0.5.2 the needle stood still (stick held back) on
+  an eighth to a quarter of the throttle, less than the bike keeps its speed on in the game (a sanchez: a quarter
+  when slow, a half from 12 m/s), so keeping the needle on the spot meant losing speed down to a crawl, and the
+  green spot, which goes with the speed, stayed low. It now stands still on a little more than the bike holds
+  its speed on: 0.46 of the throttle up to 8 m/s, 0.72 from 15, less 0.175 for the stick held back.
+
 ## 0.5.15 (2026-12-21)
 
 - The wheelie rides as it did up to 0.5.10 again: 0.5.11's stick that tilted the bike at once is taken out

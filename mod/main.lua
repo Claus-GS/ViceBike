@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.15"
+local VERSION = "0.5.16"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -746,10 +746,15 @@ local STOPPIE_OFF = 2.5
 -- and a move of it counts at once and then fades (a flick is the quick correction, a stick parked back is not
 -- a throttle): a full flick is worth about a third of the needle's way to an end.
 local LEAN_BACK, LEAN_DOWN, LEAN_KICK, LEAN_TAU = 0.35, 1.6, 0.75, 0.4
--- The throttle that keeps the needle still on the green spot: more the faster the wheelie, about what the bike
--- keeps that speed on (in the sanchez ride a fifth held 40 km/h; under it the bike lost 2 m/s2, at a half and over
--- it gained 2.4). So the mean throttle sets the speed, and the spot goes with the speed.
-local HOLD_SLOW, HOLD_FAST = 0.3, 0.7
+-- The throttle that keeps the needle still on the green spot: what the bike keeps its speed on, and a little
+-- over. From a sanchez's rides (0.5.15, throttle on and off, the stick held back): shut, the bike loses 2 m/s2 at
+-- any speed; wide open it gains 6 to 7 up to 12 m/s and only 2.3 from there to 16. So its speed holds on a
+-- quarter of the throttle when slow and on a half from 12 m/s. The stick held back is worth 0.175 of throttle to
+-- the needle (LEAN_BACK / GAS), and nearly everyone holds it back, so the needle stands still on that much more:
+-- 0.46 up to 8 m/s, 0.72 from 15. (0.5.2 to 0.5.15 had 0.3 to 0.7 over 6 to 30 m/s: with the stick back the needle
+-- stood still on an eighth to a quarter of the throttle, less than the bike keeps its speed on, so a wheelie kept
+-- in the green lost speed all the way down to a crawl: "it seems to be slowing down my bike".)
+local HOLD_SLOW, HOLD_FAST = 0.46, 0.72
 local STOPPIE_GAS, STOPPIE_HOLD = 1.5, 0.3
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 100 % (1/s)
@@ -948,12 +953,13 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local stop = math.max(brake, pad and pad.a and CROSS_BRAKE or 0)
   local gas, lean, slow = throttle, sy, stop
   if stoppie then gas, lean, slow = stop, -sy, throttle end
-  -- The throttle that holds the needle still is about the one the bike keeps its speed on (a little over it when
-  -- slow, so a wheelie in the green gathers speed, the spot climbs and the nose with it): less of it and the bike
-  -- slows, the spot comes down and the needle with it; more and both go up. (0.4.0 held on a third at any speed:
-  -- the green was 40 km/h for good. 0.4.1 to 0.5.1 held on a half to four fifths by the gear: always gaining.)
+  -- The throttle that holds the needle still is about the one the bike keeps its speed on with the stick held
+  -- back (a little over it, so a wheelie in the green gathers speed gently, the spot climbs and the nose with
+  -- it): less of it and the bike slows, the spot comes down and the needle with it; more and both go up. (0.4.0
+  -- held on a third at any speed: the green was 40 km/h for good. 0.4.1 to 0.5.1 held on a half to four fifths
+  -- by the gear: always gaining. 0.5.2 to 0.5.15 on too little: always slowing.)
   local hold = stoppie and STOPPIE_HOLD or
-    (HOLD_SLOW + (HOLD_FAST - HOLD_SLOW) * clamp((S.speed - SPOT_V0) / (30 - SPOT_V0), 0, 1))
+    (HOLD_SLOW + (HOLD_FAST - HOLD_SLOW) * clamp((S.speed - 8) / (15 - 8), 0, 1))
   wh.hold = hold
   wh.leanAvg = wh.leanAvg or lean
   wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
