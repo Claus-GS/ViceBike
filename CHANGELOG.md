@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.9 (2026-12-21)
+
+- The balance meter is a **small round dial just right of the bike**, not a bar at the bottom of the screen: the
+  eyes stay on the wheelie. A dark disc with a faint rim like Vice Shift's panels, a dotted track round its edge
+  (DOWN at the lower left, over the top, OVER at the lower right, red at both ends), the green spot and the
+  needle as a bright dot on it, the metres in the middle. `meter_x` and `meter_y` in config.lua move it.
+- Lighter still: the disc and the track are drawn once into a layer, so a frame of the meter is four things
+  drawn where the bar was twelve.
+
 ## 0.5.8 (2026-12-21)
 
 - Lighter on the game. The balance meter itself costs next to nothing (a dozen rectangles), but the ride recorder

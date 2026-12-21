@@ -36,8 +36,43 @@ test("throttle and the stick pulled back bring the front up to the balance meter
   w.step(30)
   ok(upIntoWheelie(w), "a wheelie with the meter showing")
   w.step(1, 0.55, 0, 0, 0)
-  ok(w.has("WHEELIE"), "the meter's label")
   ok(w.pitch() > 20 and w.pitch() < 50, "the front up near the balance point: " .. w.pitch())
+end)
+
+test("the meter is a small round dial right of the bike: a layer, the green spot, the needle and the metres", function()
+  local w = H.sim({config = RAW})
+  w.step(30)
+  ok(upIntoWheelie(w), "a wheelie with the meter showing")
+  local function dial()
+    local layers, dots, metres = {}, {}, nil
+    for _, d in ipairs(fake.draws) do
+      if d.kind == "layer" then layers[#layers + 1] = d
+      elseif d.kind == "gradient" and d.radius > 0 and d.w < 0.03 then dots[#dots + 1] = d
+      elseif d.kind == "text" and tostring(d.text):find("^%d+ m$") then metres = d end
+    end
+    return layers, dots, metres
+  end
+  w.step(1, 0.55, 0, 0, 0)
+  local layers, dots, metres = dial()
+  eq(#layers, 1, "the disc and its track: one layer")
+  eq(#dots, 2, "the green spot and the needle")
+  ok(metres, "the metres in its middle")
+  local back = fake.layers[layers[1].layer]
+  ok(#back >= 20, "the layer holds the disc and the dotted track: " .. #back)
+  for _, d in ipairs(back) do
+    ok(d.x > 0.55 and d.x + d.w < 0.67, "right of the bike, small: " .. d.x)
+    ok(d.y > 0.45 and d.y + d.h < 0.7, "beside it, not at the bottom: " .. d.y)
+    ok(math.abs(d.w * 16 / 9 - d.h) < 1e-6, "round on a 16:9 screen")
+  end
+  local green, needle = dots[1], dots[2]
+  ok(green.w > needle.w, "the green spot is the bigger of the two")
+  local n1, x1 = state().needle, needle.x
+  local made = #fake.layers
+  for _ = 1, 25 do w.step(1, 1, 0, 0, 1) end       -- wide open, stick back: the needle runs to OVER
+  local _, dots2 = dial()
+  ok(state().needle > n1 + 0.1, "the needle moved: " .. n1 .. " to " .. state().needle)
+  ok(dots2[2].x > x1, "and its dot went round to the right with it")
+  eq(#fake.layers, made, "the layer is made once, not each frame")
 end)
 
 test("kept in the middle, a wheelie goes on, scores by the metre and keeps the combo", function()

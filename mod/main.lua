@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.8"
+local VERSION = "0.5.9"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -44,7 +44,7 @@ local DEFAULTS = {
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
-  score = true, hud = true, hud_scale = 1.0,
+  score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58,
   pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
   key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true,
@@ -56,7 +56,7 @@ local RANGES = {
   balance_assist = {0, 100},
   hop_height = {0.2, 2.5},
   hop_height_bicycle = {0.2, 2.5}, hop_height_quad = {0.2, 2.5}, flip_speed = {90, 720}, spin_speed = {90, 900},
-  roll_speed = {90, 720}, hud_scale = {0.5, 2},
+  roll_speed = {90, 720}, hud_scale = {0.5, 2}, meter_x = {0.05, 0.95}, meter_y = {0.05, 0.95},
 }
 local CHOICES = {units = {kmh = true, mph = true}}
 -- what the menu changes (kept in store.json's "menu")
@@ -259,6 +259,7 @@ local INPUT_BRAKE = vh.joaat("INPUT_VEH_BRAKE")
 local HAS = {
   draw = vh.has("draw.rect"), pad = vh.has("pad"), screen = vh.has("screen"), ui = vh.has("ui.window"),
   game_time = vh.has("game_time"), claim = vh.has("input_claim"),
+  gradient = vh.has("draw.gradient"), layers = vh.has("layer_begin"),
 }
 
 -- ---- maths ---------------------------------------------------------------------------------------------------------
@@ -1402,33 +1403,68 @@ local function drawGears(g, now)
   vh.draw.text(cfg.units == "mph" and "MPH" or "KM/H", X(220), Y(62), g.H(14), DIM, 2, 3)
 end
 
--- The balance meter: a bar across the bottom middle, the middle green, the ends red, and the needle.
+-- The balance meter: a small round dial beside the bike (to its right, so the eyes stay on the wheelie), in the
+-- look of Vice Shift's panels: a dark disc with a faint rim. Round its edge runs a dotted track, from DOWN at the
+-- lower left over the top to OVER at the lower right, red at both ends. On the track sit the green spot (where
+-- the bike balances just now) and the needle, a small bright dot: keep the dot in the green.
+-- It is kept light: the disc and the track are drawn once into a layer, so a frame is that layer, two dots and
+-- the metres (four things drawn; the bar it replaces was twelve).
+local DIAL = {R = 30, SWEEP = 135 * RAD}
+function DIAL.dot(g, x, y, d, c)
+  if HAS.gradient then
+    vh.draw.gradient(x - g.W(d / 2), y - g.H(d / 2), g.W(d), g.H(d), c, c, false, g.H(d / 2))
+  else
+    vh.draw.rect(x - g.W(d / 2), y - g.H(d / 2), g.W(d), g.H(d), c)
+  end
+end
+function DIAL.at(g, cx, cy, b)
+  local a = b * DIAL.SWEEP
+  return cx + g.W(DIAL.R) * math.sin(a), cy - g.H(DIAL.R) * math.cos(a)
+end
+function DIAL.back(g, cx, cy)
+  local d = (DIAL.R + 16) * 2
+  local x, y = cx - g.W(d / 2), cy - g.H(d / 2)
+  if HAS.gradient then
+    vh.draw.gradient(x, y, g.W(d), g.H(d), 0x0A0A0ED8, 0x0A0A0E80, false, g.H(d / 2))
+    vh.draw.gradient(x, y, g.W(d), g.H(d), 0xFFFFFF30, 0xFFFFFF10, false, g.H(d / 2), g.H(1.5))
+  else
+    vh.draw.rect(x, y, g.W(d), g.H(d), 0x0A0A0EB0)
+  end
+  for i = -12, 12 do
+    local b = i / 12
+    local tx, ty = DIAL.at(g, cx, cy, b)
+    DIAL.dot(g, tx, ty, 4, math.abs(b) >= 0.64 and 0xFF3B30D0 or 0xFFFFFF40)
+  end
+end
+
 local function drawBalance(g, now)
   local wh = S.wh
-  local w, h = 460, 16
-  local cx, y = 0.5, 0.80
-  local x = cx - g.W(w) / 2
-  local label = wh.kind == "stoppie" and "STOPPIE" or "WHEELIE"
-  vh.draw.text(string.format("%s  %d m", label, math.floor(wh.dist + 0.5)), cx, y - g.H(30), g.H(20), WHITE, 1, 2)
-  vh.draw.rect(x - g.W(4), y - g.H(4), g.W(w + 8), g.H(h + 8), 0x0A0A0EB8)
-  -- red at the two ends (they don't move: past them the wheelie is over), amber between, and the green spot where
-  -- the bike balances just now
-  vh.draw.rect(x, y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
-  vh.draw.rect(x + g.W(w * 0.18), y, g.W(w * 0.64), g.H(h), 0xFFB30050)
-  vh.draw.rect(x + g.W(w * 0.82), y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
-  local spot = clamp(wh.c or 0, -0.9, 0.9)
-  local sx = cx + g.W(w / 2) * spot
-  local half = greenHalf()
-  vh.draw.rect(sx - g.W(w / 2 * half), y, g.W(w * half), g.H(h), 0x6CF08AB0)
-  vh.draw.rect(sx - g.W(1), y - g.H(3), g.W(2), g.H(h + 6), 0xFFFFFF60)
-  if wh.b then
-    local b = clamp(wh.b, -1, 1)
-    local c = math.abs(b - spot) < half and GREEN or (math.abs(b) < 0.64 and AMBER or RED)
-    if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end
-    vh.draw.rect(cx + g.W(w / 2) * b - g.W(4), y - g.H(8), g.W(8), g.H(h + 16), c)
-    vh.draw.text(wh.kind == "stoppie" and "UP" or "DOWN", x - g.W(10), y - g.H(1), g.H(14), DIM, 2, 3)
-    vh.draw.text("OVER", x + g.W(w + 10), y - g.H(1), g.H(14), DIM, 0, 3)
+  local cx, cy = cfg.meter_x, cfg.meter_y
+  if HAS.layers then
+    local w1, h1 = g.W(1), g.H(1)
+    if not DIAL.layer or DIAL.w1 ~= w1 or DIAL.h1 ~= h1 or DIAL.x ~= cx or DIAL.y ~= cy then
+      local layer = vh.layer_begin(DIAL.layer)
+      if layer then
+        DIAL.back(g, cx, cy)
+        vh.layer_end()
+        DIAL.layer, DIAL.w1, DIAL.h1, DIAL.x, DIAL.y = layer, w1, h1, cx, cy
+      else
+        HAS.layers = false
+      end
+    end
   end
+  if HAS.layers then vh.draw.layer(DIAL.layer, 0, 0) else DIAL.back(g, cx, cy) end
+  local spot, half = clamp(wh.c or 0, -0.9, 0.9), greenHalf()
+  local x, y = DIAL.at(g, cx, cy, spot)
+  DIAL.dot(g, x, y, 2 * DIAL.R * math.sin(half * DIAL.SWEEP), 0x6CF08A90)
+  local b = clamp(wh.b, -1, 1)
+  local c = math.abs(b - spot) < half and WHITE or (math.abs(b) < 0.64 and AMBER or RED)
+  if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end
+  x, y = DIAL.at(g, cx, cy, b)
+  DIAL.dot(g, x, y, 10, c)
+  local m = math.floor(wh.dist + 0.5)
+  if DIAL.m ~= m then DIAL.m, DIAL.text = m, m .. " m" end
+  vh.draw.text(DIAL.text, cx, cy - g.H(9), g.H(18), WHITE, 1, 2)
 end
 
 local function drawHopCharge(g)
