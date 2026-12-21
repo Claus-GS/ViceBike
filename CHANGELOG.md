@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 (2026-12-21)
+
+- The green spot **goes with the speed**, like a gauge: faster and it moves up the meter (the nose rides higher),
+  slow down and it comes back down, at once when the bike starts to gain or lose speed. 0.5.1 had it the other
+  way round and wandering more than it followed the speed. The wander is small now.
+- The throttle that holds the needle still is about the one the bike keeps its speed on (0.3 slow to 0.7 fast), so
+  the mean throttle sets the speed: more and the wheelie gathers speed and climbs, less and it slows and comes
+  down.
+- The **stick** does more: a flick counts at once (about a third of the way to an end) and then fades, held back
+  it helps a little, and pushed forward it pulls the front down, within half a second.
+
 ## 0.5.1 (2026-12-21)
 
 - The **green spot moves**. Nobody rides a wheelie at one height: the spot, where the bike balances, sits to the

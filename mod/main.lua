@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.1"
+local VERSION = "0.5.2"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -726,16 +726,26 @@ end
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
 local SPAN = 16 * RAD        -- how far the bike's angle moves for a whole needle
 -- the needle a second: at full throttle, with it shut, at the full stick, on the brake
-local GAS, LEAN, BRAKE = 2.0, 0.45, 2.5
-local HOLD_LOW, HOLD_REV = 0.5, 0.3   -- the throttle that holds the balance point: low in the gear, and more by its top
+local GAS, BRAKE = 2.0, 2.5
+-- The rider's weight, the stick. Held back it helps a little; pushed forward it pulls the front down, and fast;
+-- and a move of it counts at once and then fades (a flick is the quick correction, a stick parked back is not
+-- a throttle): a full flick is worth about a third of the needle's way to an end.
+local LEAN_BACK, LEAN_DOWN, LEAN_KICK, LEAN_TAU = 0.35, 1.6, 0.75, 0.4
+-- The throttle that keeps the needle still on the green spot: more the faster the wheelie, about what the bike
+-- keeps that speed on (in the sanchez ride a fifth held 40 km/h; under it the bike lost 2 m/s2, at a half and over
+-- it gained 2.4). So the mean throttle sets the speed, and the spot goes with the speed.
+local HOLD_SLOW, HOLD_FAST = 0.3, 0.7
 local STOPPIE_GAS, STOPPIE_HOLD = 1.5, 0.3
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 100 % (1/s)
--- The green spot, where the bike balances, isn't in one place: nobody rides a wheelie at one height. A slow wheelie
--- balances high and a fast one low, and it wanders a little as the wheelie goes on (more at a higher difficulty).
--- The needle runs away from the spot, so the rider follows it along the meter and the bike's nose goes with it.
-local SPOT_SLOW, SPOT_FAST = 0.32, -0.32  -- where the spot is at SPOT_V0 and under, and at SPOT_V1 and over
-local SPOT_V0, SPOT_V1 = 6, 22            -- m/s
+-- The green spot, where the bike balances, isn't in one place: nobody rides a wheelie at one height. It goes with
+-- the speed, like a gauge: the faster the wheelie, the further up the meter it is and the higher the nose rides;
+-- slow down and it comes back down. (0.5.1 had it the other way round and wandering more than it followed the
+-- speed: Claus saw it "only moving up and down".) It wanders a little too, more at a higher difficulty. The needle
+-- runs away from the spot, so the rider follows it along the meter and the bike's nose goes with it.
+local SPOT_SLOW, SPOT_FAST = -0.4, 0.4    -- where the spot is at SPOT_V0 and under, and at SPOT_V1 and over
+local SPOT_V0, SPOT_V1 = 6, 26            -- m/s
+local SPOT_ACC = 0.05                     -- and so much further for each m/s2 the bike gains (or back, losing)
 local SPOT_MOST = 0.55                    -- never nearer the meter's ends than this
 local SPOT_RATE = 0.4                     -- and never faster than this (needles a second)
 local GREEN_HALF = 0.2                    -- the green is this far each side of the spot
@@ -774,9 +784,9 @@ local function spotGoal(wh, stoppie)
   local hard = clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 1)
   local bySpeed = stoppie and 0 or
     SPOT_SLOW + (SPOT_FAST - SPOT_SLOW) * clamp((S.speed - SPOT_V0) / (SPOT_V1 - SPOT_V0), 0, 1)
-  local wander = (0.08 + 0.2 * hard) *
+  local wander = (0.03 + 0.09 * hard) *
     (0.6 * math.sin(wh.tm * 1.1 + wh.seed * 1.9) + 0.4 * math.sin(wh.tm * 2.7 + wh.seed * 0.6))
-  return clamp(bySpeed + wander, -SPOT_MOST, SPOT_MOST)
+  return clamp(bySpeed + (stoppie and 0 or SPOT_ACC * clamp(wh.acc or 0, -4, 4)) + wander, -SPOT_MOST, SPOT_MOST)
 end
 
 local function wheelieStart(kind, now)
@@ -884,7 +894,11 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.tm = wh.tm + dt
   local ease = clamp(wh.tm / EASE_IN, 0.25, 1)
   local diff = cfg.balance_difficulty
-  -- the green spot on its way
+  -- the green spot on its way (how fast the bike is gaining or losing speed, smoothed over a third of a second)
+  if wh.vWas and dt > 0 then
+    wh.acc = (wh.acc or 0) + ((S.speed - wh.vWas) / dt - (wh.acc or 0)) * math.min(1, dt / 0.33)
+  end
+  wh.vWas = S.speed
   local goal = spotGoal(wh, stoppie)
   wh.c = wh.c + clamp(goal - wh.c, -SPOT_RATE * ease * dt, SPOT_RATE * ease * dt)
   local off = wh.b - wh.c  -- the needle from the spot
@@ -892,18 +906,22 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- What moves the needle is what moves a real wheelie. The engine carries it: the throttle lifts the front, and
   -- shut it drops. The brake
   -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
-  -- the stick, only trims. A stoppie the other way round: the brake carries it, the throttle lets it down.
+  -- the stick, trims it and takes it down. A stoppie the other way round: the brake carries it, the throttle lets
+  -- it down.
   local stop = math.max(brake, pad and pad.a and 1 or 0)
   local gas, lean, slow = throttle, sy, stop
   if stoppie then gas, lean, slow = stop, -sy, throttle end
-  -- The throttle that holds the needle still at the balance point is one the bike keeps its speed on, and more the
-  -- further up its gear it is: half the throttle low in the gear, four fifths at the limiter (time to shift up).
-  -- Under it the front comes down, over it the front goes up. (0.4.0 held on a third, and less with the stick held
-  -- back: in the 0.4.0 ride the green was a quarter throttle and 40 km/h in any gear. The stick counts for less now.)
-  local top = S.geared and S.tops and S.tops[S.gear] or 30
-  local hold = stoppie and STOPPIE_HOLD or (HOLD_LOW + HOLD_REV * clamp(S.speed / top, 0, 1))
+  -- The throttle that holds the needle still is about the one the bike keeps its speed on (a little over it when
+  -- slow, so a wheelie in the green gathers speed, the spot climbs and the nose with it): less of it and the bike
+  -- slows, the spot comes down and the needle with it; more and both go up. (0.4.0 held on a third at any speed:
+  -- the green was 40 km/h for good. 0.4.1 to 0.5.1 held on a half to four fifths by the gear: always gaining.)
+  local hold = stoppie and STOPPIE_HOLD or
+    (HOLD_SLOW + (HOLD_FAST - HOLD_SLOW) * clamp((S.speed - SPOT_V0) / (30 - SPOT_V0), 0, 1))
   wh.hold = hold
-  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + LEAN * lean - BRAKE * slow
+  wh.leanAvg = wh.leanAvg or lean
+  wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
+  wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean + LEAN_KICK * (lean - wh.leanAvg)
+  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + wh.weight - BRAKE * slow
   -- the wheelie assist: so much of the needle's running away is taken off and a pull to the green spot put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
   -- by itself; let go and the assist is off and the needle is on its way down.
@@ -1909,8 +1927,8 @@ vh.exports.state = function()
     wheelie = S.wh and S.wh.kind, needle = S.wh and S.wh.b, distance = S.wh and S.wh.dist,
     air = S.air ~= nil, hop = S.hop and S.hop.charge, gain = {p = S.gain.p, y = S.gain.y, r = S.gain.r},
     sign = {p = S.sign.p, y = S.sign.y, r = S.sign.r}, latch = S.air and S.air.latch or false,
-    target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, spot = S.wh and S.wh.c, hopGain = S.hopGain,
-    groundGain = GROUND_GAIN,
+    target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, spot = S.wh and S.wh.c,
+    weight = S.wh and S.wh.weight, hopGain = S.hopGain, groundGain = GROUND_GAIN,
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
     level = cfg.wheelie_difficulty, assist = cfg.balance_assist, difficulty = cfg.balance_difficulty,

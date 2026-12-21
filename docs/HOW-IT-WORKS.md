@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.1 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.2 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -73,11 +73,13 @@ Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs f
 (the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
 
     db/dt = (inst * (1 - help) - 3 * help) * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
-    spot  = 0.32 at 6 m/s and under to -0.32 at 22 m/s and over, plus a wander of 0.08 to 0.28 (by the difficulty),
-            starting where the needle starts and never moving faster than 0.4 a second
+    spot  = -0.4 at 6 m/s and under to +0.4 at 26 m/s and over, + 0.05 for each m/s2 the bike gains, plus a wander
+            of 0.03 to 0.12 (by the difficulty), starting where the needle starts, never faster than 0.4 a second
     inst  = (0.5 + 0.1 * seconds so far, up to 14) * (0.5 + 0.5 * balance_difficulty)
-    input = 2.0 * (throttle - hold) + 0.45 * stick (back +) - 2.5 * brake  (a stoppie: brake and throttle swapped)
-    hold  = 0.5 + 0.3 * speed / the gear's top speed                        (a stoppie: 0.3)
+    input = 2.0 * (throttle - hold) + weight - 2.5 * brake                 (a stoppie: brake and throttle swapped)
+    hold  = 0.3 at 6 m/s and under to 0.7 at 30 m/s and over                (a stoppie: 0.3)
+    weight = 0.35 * stick held back, 1.6 * stick pushed forward (it pulls the front down),
+             + 0.75 * (stick - its mean of the last 0.4 s): a flick counts at once and fades
     help  = balance_assist / 100 on the throttle or with the stick back, 0 otherwise
     ease  = the wheelie's first second, from a quarter up to 1
 

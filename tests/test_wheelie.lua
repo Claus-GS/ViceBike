@@ -203,7 +203,7 @@ function()
   local w = up()
   balance(w, 150)
   local hold = state().hold
-  ok(hold >= 0.5 and hold <= 0.8, "a throttle the bike keeps its speed on: " .. tostring(hold))
+  ok(hold >= 0.3 and hold <= 0.7, "a throttle the bike keeps its speed on: " .. tostring(hold))
   for _ = 1, 60 do w.step(1, state().hold, 0, 0, 0) end
   eq(state().wheelie, "wheelie", "the holding throttle holds it")
   ok(math.abs(state().needle - state().spot) < 0.35, "near the spot: " .. state().needle .. " / " .. state().spot)
@@ -242,7 +242,7 @@ function()
   ok(state().wheelie and state().needle < 0.5, "and so does Cross: " .. tostring(state().needle))
 end)
 
-test("the green spot moves: a slow wheelie balances high, a fast one low, and the bike goes with it", function()
+test("the green spot goes with the speed: up the meter when fast, back down when slow, and the bike with it", function()
   local function ride(speed)
     fake.reset()
     local w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})  -- (no gear's limiter in the way)
@@ -262,10 +262,10 @@ test("the green spot moves: a slow wheelie balances high, a fast one low, and th
   end
   local slowSpot, slowPitch, lo1, hi1 = ride(7)
   local fastSpot, fastPitch, lo2, hi2 = ride(24)
-  ok(slowSpot > 0.15, "slow: the spot is to the back of the meter: " .. slowSpot)
-  ok(fastSpot < -0.15, "fast: to the front: " .. fastSpot)
-  ok(slowPitch > fastPitch + 4, "and the nose rides higher slow than fast: " .. slowPitch .. " / " .. fastPitch)
-  ok(hi1 - lo1 > 0.1 and hi2 - lo2 > 0.1, "it wanders as the wheelie goes on")
+  ok(slowSpot < -0.25, "slow: the spot is down the meter: " .. slowSpot)
+  ok(fastSpot > 0.2, "fast: up the meter: " .. fastSpot)
+  ok(fastPitch > slowPitch + 6, "and the nose rides higher fast than slow: " .. fastPitch .. " / " .. slowPitch)
+  ok(hi1 - lo1 > 0.03 and hi2 - lo2 > 0.03, "it wanders a little as the wheelie goes on")
   ok(math.min(lo1, lo2) >= -0.56 and math.max(hi1, hi2) <= 0.56, "and stays clear of the ends")
 end)
 
@@ -286,4 +286,68 @@ test("the spot starts where the bike is, the needle runs away from it, and full 
   end
   eq(state().wheelie, "wheelie", "it holds")
   ok(worst < 0.2, "in the green all the way: " .. worst)
+end)
+
+test("the stick: a flick counts at once and fades, held back it helps a little, pushed forward it pulls the front down",
+function()
+  local function up()
+    fake.reset()
+    local w = H.sim({config = RAW})
+    w.step(30)
+    ok(upIntoWheelie(w))
+    balance(w, 150)
+    for _ = 1, 30 do w.step(1, state().hold, 0, 0, 0) end  -- the stick let go for a moment
+    return w
+  end
+  -- pulled back: at once it counts for a lot, held it counts for a little
+  local w = up()
+  w.step(2, state().hold, 0, 0, 1)
+  local flick = state().weight
+  ok(flick > 0.9, "the flick: " .. tostring(flick))
+  local guard = 0
+  while state().wheelie and guard < 90 do w.step(1, math.max(0, state().hold - 0.25), 0, 0, 1) guard = guard + 1 end
+  if state().wheelie then
+    ok(state().weight < 0.45 and state().weight > 0.25, "held back: " .. tostring(state().weight))
+  end
+  -- pushed forward on the holding throttle: the front comes down, within a second
+  w = up()
+  local was = state().needle
+  guard = 0
+  while state().wheelie and guard < 120 do
+    w.step(1, state().hold, 0, 0, -1)
+    guard = guard + 1
+    if guard == 12 and state().wheelie then
+      ok(state().needle < was - 0.25, "a fifth of a second on, the needle is well down: " .. state().needle)
+    end
+  end
+  ok(w.logged("ended: fall"), "the stick forward takes the wheelie down")
+  ok(guard <= 60, "within a second: " .. guard .. " frames")
+end)
+
+test("speeding up the spot climbs, slowing down it comes back down, and a rider who follows it stays up", function()
+  local w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  local v = 10
+  local function ride(frames, to)
+    for _ = 1, frames do
+      v = v + math.max(-2.5 / 60, math.min(2.5 / 60, to - v))  -- (gaining or losing 2.5 m/s2, as the game's bike)
+      w.st.s = v
+      balance(w, 1)
+    end
+    return state().spot
+  end
+  local slow = ride(300, 10)
+  local fast = ride(480, 22)
+  eq(state().wheelie, "wheelie", "still up after speeding up")
+  ok(fast > slow + 0.35, "the spot climbed with the speed: " .. slow .. " to " .. fast)
+  local back = ride(480, 10)
+  eq(state().wheelie, "wheelie", "still up after slowing down")
+  ok(back < fast - 0.35, "and came back down with it: " .. fast .. " to " .. back)
+  -- (and while the bike is gaining speed the spot is further up than the speed alone has it; losing, further down)
+  v = 16 ride(240, 16)
+  local at16 = state().spot
+  ride(60, 19)
+  local lead = state().spot - (at16 + 0.04 * (v - 16))
+  ok(lead > 0.04, "gaining speed the spot leads: " .. lead)
 end)
