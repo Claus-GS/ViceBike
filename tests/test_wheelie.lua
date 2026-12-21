@@ -68,7 +68,7 @@ test("the meter is a small round dial right of the bike: a layer, the green spot
   ok(green.w > needle.w, "the green spot is the bigger of the two")
   local n1, x1 = state().needle, needle.x
   local made = #fake.layers
-  for _ = 1, 25 do w.step(1, 1, 0, 0, 1) end       -- wide open, stick back: the needle runs to OVER
+  for _ = 1, 60 do w.step(1, 1, 0, 0, 1) end       -- wide open, stick back: the needle runs to OVER
   local _, dots2 = dial()
   ok(state().needle > n1 + 0.1, "the needle moved: " .. n1 .. " to " .. state().needle)
   ok(dots2[2].x > x1, "and its dot went round to the right with it")
@@ -305,11 +305,31 @@ test("the green spot goes with the speed: up the meter when fast, back down when
   ok(math.min(lo1, lo2) >= -0.56 and math.max(hi1, hi2) <= 0.56, "and stays clear of the ends")
 end)
 
-test("the spot starts where the bike is, the needle runs away from it, and full assist follows it", function()
+test("the spot starts where the speed has it, the needle runs away from it, and full assist follows it", function()
   local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
-  ok(math.abs(state().spot - state().needle) < 0.1, "they start together")
+  ok(math.abs(state().spot - state().needle) <= 0.36, "it starts near the bike: " .. state().spot)
+  -- fast, the spot is up the meter from the wheelie's first moment (not crept up there by the clock), and the
+  -- mod's help brings the front up nearer to it
+  fake.reset()
+  w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})
+  w.step(30)
+  w.rollTo(24)
+  local guard = 0
+  while not (state().wheelie and state().needle) and guard < 160 do
+    w.st.s = 24
+    w.step(1, 1, 0, 0, 1)
+    guard = guard + 1
+  end
+  ok(state().needle, "a wheelie at speed")
+  ok(state().spot > -0.1, "at 24 m/s the spot starts well up the meter: " .. tostring(state().spot))
+  ok(state().needle > -0.45, "and the front is brought up nearer to it: " .. tostring(state().needle))
+  for _ = 1, 50 do
+    w.st.s = 24
+    if state().wheelie then w.step(1, state().needle < state().spot and 1 or 0, 0, 0, 1) end
+  end
+  ok(state().wheelie and state().spot > 0.2, "within a second it is where 24 m/s has it: " .. tostring(state().spot))
   -- full assist: on the throttle the needle goes with the spot by itself
   fake.reset()
   w = H.sim({config = H.with({balance_assist = 100})})
@@ -444,7 +464,7 @@ function()
   end
   local _, easy = start(3)
   local w, hard = start(8)
-  ok(easy < -0.3, "even the easy one starts under the middle: " .. easy)
+  ok(easy < -0.15, "even the easy one starts under the middle: " .. easy)
   ok(hard < easy - 0.1, "the hard one lower still: " .. hard .. " / " .. easy)
   -- on the holding throttle only, the stick let go: the spot leaves and the wheelie falls back
   local guard = 0

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.17 (2026-12-21)
+
+- The wheelie rides lower, so the throttle keeps driving the bike. A ride's recording has the game giving a bike
+  at 10 to 15 m/s 5 m/s2 wide open with its nose under 35 degrees, 2.6 between 35 and 45 and 0.4 over 45: the
+  meter's 20 to 70 degrees about 45 had the bike where it has no drive, and that is what slowed it. A motorbike's
+  meter is now 14 to 50 degrees about 32 (a quad 30, a bicycle 32). A loop-out still carries the nose on up to
+  where the bike goes over.
+- The green spot is where the speed has it from the wheelie's first moment (no more than a third of the meter
+  from the bike), and the mod's help brings the front up to just under it at that speed. Up to now the spot
+  began at the bottom with the bike and crept up 0.4 needles a second, three seconds on its way at 100 km/h: it
+  was seen climbing by the clock, not going with the speed. It follows the speed faster (0.6 a second) and
+  jumps about less with the throttle (0.02 for each m/s2, was 0.05).
+
 ## 0.5.16 (2026-12-21)
 
 - A wheelie kept in the green no longer slows the bike. From 0.5.2 the needle stood still (stick held back) on

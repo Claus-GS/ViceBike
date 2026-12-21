@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.16"
+local VERSION = "0.5.17"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -36,8 +36,8 @@ local DEFAULTS = {
   gears_on = true, gears = 6, quad_gears = 5, top_speed = 61.0, spacing = 0.72, shift_time = 0.06,
   protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
   units = "kmh",
-  wheelie_assist = true, stoppie_assist = true, balance_point = 45, balance_point_bicycle = 34,
-  balance_point_quad = 36, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
+  wheelie_assist = true, stoppie_assist = true, balance_point = 32, balance_point_bicycle = 32,
+  balance_point_quad = 30, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
   soft_set_down = true,
   hop = true, hop_flick = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1,
   hop_height_bicycle = 1.0,
@@ -727,7 +727,7 @@ end
 
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
 -- How far the bike's angle moves for a whole needle: the meter is wide, from a low wheelie at its DOWN end to a
--- steep one at OVER (a motorbike: 20 to 70 degrees about the 45 in its middle), and where on it the bike rides is
+-- steep one at OVER (a motorbike: 14 to 50 degrees about the 32 in its middle), and where on it the bike rides is
 -- the green spot's doing, not a setting's. (Up to 0.5.3 it was 16 degrees each way about a "wheelie angle" slider.)
 local STOPPIE_MID = 0.6      -- a stoppie's meter is about this share of the wheelie's middle angle
 local function meterSpan(mid, stoppie)
@@ -765,9 +765,9 @@ local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 1
 -- runs away from the spot, so the rider follows it along the meter and the bike's nose goes with it.
 local SPOT_SLOW, SPOT_FAST = -0.4, 0.4    -- where the spot is at SPOT_V0 and under, and at SPOT_V1 and over
 local SPOT_V0, SPOT_V1 = 6, 26            -- m/s
-local SPOT_ACC = 0.05                     -- and so much further for each m/s2 the bike gains (or back, losing)
+local SPOT_ACC = 0.02                     -- and so much further for each m/s2 the bike gains (or back, losing)
 local SPOT_MOST = 0.55                    -- never nearer the meter's ends than this
-local SPOT_RATE = 0.4                     -- and never faster than this (needles a second)
+local SPOT_RATE = 0.6                     -- and never faster than this (needles a second)
 local GREEN_HALF = 0.2                    -- the green is this far each side of the spot (less when it is harder)
 -- A mistake costs more the harder the difficulty: the further the needle is from the spot the faster it runs
 -- (at the top difficulty three and a half times as fast a whole needle away), the needle gets lively sooner as the
@@ -807,20 +807,25 @@ end
 -- 0 at the easy difficulties (1 to 3) to 1 at the top one
 local function hardness() return clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 1) end
 
--- How far up the mod's help brings the front when a wheelie is asked for: well under the green spot, and lower the
--- harder the difficulty. From there it is the rider's throttle that carries it up to the spot, or it falls back.
-local function liftNeedle() return -0.45 - 0.3 * hardness() end
-
 local function greenHalf() return GREEN_HALF - GREEN_LESS * hardness() end
 
+-- (with no wheelie given: only where the speed has the spot)
 local function spotGoal(wh, stoppie)
   local hard = hardness()
   local bySpeed = stoppie and 0 or
     SPOT_SLOW + (SPOT_FAST - SPOT_SLOW) * clamp((S.speed - SPOT_V0) / (SPOT_V1 - SPOT_V0), 0, 1)
+  if not wh then return bySpeed end
   local wander = (0.03 + 0.09 * hard) *
     (0.6 * math.sin(wh.tm * 1.1 + wh.seed * 1.9) + 0.4 * math.sin(wh.tm * 2.7 + wh.seed * 0.6))
   return clamp(bySpeed + (stoppie and 0 or SPOT_ACC * clamp(wh.acc or 0, -4, 4)) + wander, -SPOT_MOST, SPOT_MOST)
 end
+
+-- How far up the mod's help brings the front when a wheelie is asked for: a little under where the green spot is
+-- at this speed, and further under it the harder the difficulty. From there it is the rider's throttle that
+-- carries it up to the spot, or it falls back. (Up to 0.5.16 it was one low place on the meter at any speed, and
+-- the spot began there too and crept up to its place at 0.4 needles a second: at 100 km/h three seconds on its
+-- way, most of a wheelie, so the spot was seen climbing by the clock and not going with the speed.)
+local function liftNeedle() return clamp(spotGoal() - 0.05 - 0.3 * hardness(), -0.85, 0.3) end
 
 local function wheelieStart(kind, now)
   S.wh = {kind = kind, since = now, b = nil, t = 0, tm = 0, dist = 0, scored = false, seed = (now % 997) / 97,
@@ -922,7 +927,8 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   if not wh.b then
     if a >= from - 3 * RAD or wh.t > 0.6 then
       wh.b = clamp((a - bpk) / span, -0.85, 0.3)
-      wh.c = wh.b  -- the green spot starts where the bike is, and goes from there to where the speed has it
+      -- the green spot starts where the speed has it (no further than a third of the meter from the bike)
+      wh.c = clamp(spotGoal(wh, stoppie), wh.b - 0.35, wh.b + 0.35)
     else
       -- still coming up: on the throttle (a stoppie: on the brake) the mod helps it up to the meter
       local going = stoppie and brake > 0.3 or (not stoppie and throttle > 0.3)
@@ -1008,12 +1014,13 @@ local function afterWheelie(now, dt, car)
   if lo then
     local a = S.pitch * lo.sign
     local mid = balancePoint() * (lo.sign < 0 and STOPPIE_MID or 1)
-    local past = mid + meterSpan(mid, lo.sign < 0) + LOOP_PAST
+    -- (a wheelie: on up to where the bike really goes over, whatever the meter's OVER end is)
+    local past = math.max(mid + meterSpan(mid, lo.sign < 0) + LOOP_PAST, lo.sign > 0 and 76 * RAD or 0)
     if now >= lo.untilAt or S.inAir or a > past then
       S.loopOut = nil
       S.quietUntil = now + QUIET_MS
     else
-      pitchRamp(car, lo.sign * 80 * RAD, LOOP_RATE, dt)
+      pitchRamp(car, lo.sign * 85 * RAD, LOOP_RATE, dt)
     end
     return true
   end
