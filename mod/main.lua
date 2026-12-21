@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.3"
+local VERSION = "0.9.4"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"

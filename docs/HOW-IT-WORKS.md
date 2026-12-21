@@ -214,7 +214,10 @@ back by itself when the states stop. It keeps buttons from the game by pointing 
 filter of its own. `ViceShift.asi` does the same and hooks again over whatever it finds there every two seconds, so
 two such filters over each other would call each other for ever: with `ViceShift.asi` loaded, `ViceBike.asi` never
 hooks over a jump, and if its own is hooked over (Vice Shift's plugin loaded after it) it stays in the chain behind
-it and doesn't hook again. The menu says when Vice Bike's buttons can't be kept from the game. (A plugin reload of
+it and doesn't hook again. With Vice Shift's filter on the jump first (since 0.9.4), `ViceBike.asi` joins it one
+step on: the jump leads to Vice Shift's relay (`jmp [rip+0]` and the address of its filter), and `ViceBike.asi`
+points that address at its own filter, which calls Vice Shift's. Vice Shift keeps and reuses its relay, so this
+lasts; unloading puts the address back. The menu says when Vice Bike's buttons can't be kept from the game. (A plugin reload of
 `ViceBike.asi` while `ViceShift.asi` is chained behind it is the one case not covered: restart the game instead.)
 
 Both Lua mods would otherwise send states for the same bike, so Vice Bike says `vicebike:alive` every half second,

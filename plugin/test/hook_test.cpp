@@ -16,6 +16,12 @@ static bool viceHookDetour(void*, int button) {  // ViceHook's detour: every but
     return button >= 0;
 }
 static bool otherDetour(void*, int) { return true; }
+static int g_vsCalls;
+static bool vsFilter(void* pad, int button) {  // ViceShift.asi's filter: keeps Circle (1) from the game
+    g_vsCalls++;
+    const bool down = viceHookDetour(pad, button);
+    return button == 1 ? false : down;
+}
 
 static int g_failed;
 #define CHECK(c, what)                                                    \
@@ -131,9 +137,34 @@ int main() {
     jumpTo(sdl, reinterpret_cast<void*>(&viceHookDetour));
     g_testViceShift = reinterpret_cast<HMODULE>(0x9999);
     memcpy(&before, sdl, 8);
-    CHECK(tryHook() == HOOK_NO, "with ViceShift.asi loaded it doesn't hook");
+    CHECK(tryHook() == HOOK_WAIT, "with ViceShift.asi loaded and its filter not on the jump yet, it waits");
     memcpy(&after, sdl, 8);
     CHECK(after == before, "and the jump is left as it was");
+
+    // ViceShift.asi's filter on the jump, through its relay: this plugin joins it in the relay
+    uint8_t* vsRelay = page + 512;
+    vsRelay[0] = 0xFF, vsRelay[1] = 0x25, memset(vsRelay + 2, 0, 4);
+    const uint64_t vsAbs = reinterpret_cast<uint64_t>(&vsFilter);
+    memcpy(vsRelay + 6, &vsAbs, 8);
+    jumpTo(sdl, vsRelay);
+    memcpy(&before, sdl, 8);
+    CHECK(tryHook() == HOOK_DONE, "joins ViceShift.asi's relay");
+    memcpy(&after, sdl, 8);
+    CHECK(after == before, "the jump itself untouched");
+    state("{\"hide\":256}");  // R3
+    g_vsCalls = 0;
+    CHECK(button(nullptr, 8) == false, "R3 kept from the game");
+    CHECK(button(nullptr, 1) == false, "ViceShift.asi still keeps its Circle");
+    CHECK(button(nullptr, 3) == true, "the rest read as they are");
+    CHECK(g_vsCalls == 3, "every read went through ViceShift.asi's filter too, once");
+    CHECK(stillHooked(), "still in");
+    jumpTo(sdl, vsRelay);  // ViceShift.asi hooking again, through the same relay
+    CHECK(stillHooked(), "still in after ViceShift.asi hooks again");
+    unhook();
+    uint64_t back;
+    memcpy(&back, vsRelay + 6, 8);
+    CHECK(back == vsAbs, "unhook gives ViceShift.asi its relay back");
+    CHECK(button(nullptr, 8) == true && button(nullptr, 1) == false, "and only its filter is left");
     g_testViceShift = nullptr;
     printf("%s: %d failed\n", g_failed ? "FAIL" : "PASS", g_failed);
     return g_failed ? 1 : 0;

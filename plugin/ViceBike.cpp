@@ -13,11 +13,7 @@
 //                                        back after 0.4 s. (A "cap" in it is ignored.)
 //   Lua -> plugin  "vicebike:hello"  {} : asks for the next message.
 //   plugin -> Lua  "vicebike:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
-#define PSAPI_VERSION 2
 #include <windows.h>
-#ifdef _WIN32
-#include <psapi.h>  // K32EnumProcessModules (in KERNEL32.dll; PSAPI_VERSION 2)
-#endif
 
 #include <atomic>
 #include <cstdarg>
@@ -237,97 +233,80 @@ bool viceShiftHere() { return GetModuleHandleW(L"ViceShift.asi") != nullptr; }
 
 enum HookResult { HOOK_DONE, HOOK_WAIT, HOOK_NO };
 
-// With ViceShift.asi there, the filter goes in the import tables instead (since 0.9.1). Each module that imports
-// SDL_GetGamepadButton from SDL3.dll calls it through a pointer in its import table; pointing that at hkButton,
-// which calls SDL_GetGamepadButton itself (so ViceHook's hook and ViceShift.asi's filter still run first), puts
-// this filter on its own, outside the jump the other two share. Without that the hop button R3 also worked the
-// game's look-back camera ("when you bunny hop, it's not looking backwards"). It finds nothing if the game looks
-// SDL_GetGamepadButton up by name instead: then reportReads says the game read no button through it.
-std::atomic<int> g_iatCount{0};
+// With ViceShift.asi there (since 0.9.4): its filter sits on the jump and hooks again over anything else put there,
+// so this plugin doesn't touch the jump. It joins the chain one step further on: ViceShift.asi's jump leads to its
+// relay, "jmp [rip+0]" and the address of its filter, and this plugin points that address at hkButton, with
+// ViceShift.asi's filter as hkButton's next. The game's read then goes jump, relay, this filter, ViceShift.asi's
+// filter, ViceHook's hook, SDL. ViceShift.asi keeps its relay for the life of the process and uses it again when it
+// hooks again, so the change stays. Without it the hop button R3 also worked the game's look-back camera ("when you
+// bunny hop, it's not looking backwards"; 0.9.1 tried the import tables, which the game doesn't use).
+uint8_t* g_vsRelay;  // ViceShift.asi's relay, once this plugin is in it
+uint64_t g_vsHk;     // the address that was there: ViceShift.asi's filter
+
+bool isRelay(const uint8_t* t) {
+    static const uint8_t jmp[6] = {0xFF, 0x25, 0, 0, 0, 0};
+    return memcmp(t, jmp, 6) == 0;
+}
+
+// Is A inside ViceShift.asi's own code? (only there is the relay's address its filter)
+bool inViceShift(uint64_t a) {
 #ifdef _WIN32
-struct IatSlot {
-    void** at;
-    void* was;
-};
-IatSlot g_iat[32];
-
-bool skipModule(HMODULE m) {
-    return m == g_module || m == GetModuleHandleW(L"SDL3.dll") || m == GetModuleHandleW(L"ViceHook.dll") ||
-           m == GetModuleHandleW(L"ViceShift.asi");
-}
-
-int patchImports(void* fn) {
-    HMODULE mods[1024];
-    DWORD need = 0;
-    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return 0;
-    const int n = static_cast<int>(need / sizeof(HMODULE));
-    int done = 0;
-    for (int i = 0; i < n && i < 1024; i++) {
-        if (skipModule(mods[i])) continue;
-        auto* base = reinterpret_cast<uint8_t*>(mods[i]);
-        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-        if (dos->e_magic != IMAGE_DOS_SIGNATURE) continue;
-        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-        if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) continue;
-        const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-        if (!dir.VirtualAddress || !dir.Size) continue;
-        for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; imp++) {
-            if (_stricmp(reinterpret_cast<const char*>(base + imp->Name), "SDL3.dll") != 0) continue;
-            for (auto* t = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + imp->FirstThunk); t->u1.Function; t++) {
-                void** slot = reinterpret_cast<void**>(&t->u1.Function);
-                if (*slot != fn || g_iatCount.load() >= 32) continue;
-                DWORD was;
-                if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &was)) continue;
-                g_iat[g_iatCount.load()] = {slot, fn};
-                InterlockedExchangePointer(slot, reinterpret_cast<void*>(&hkButton));
-                DWORD tmp;
-                VirtualProtect(slot, sizeof(void*), was, &tmp);
-                g_iatCount.fetch_add(1);
-                done++;
-            }
-        }
-    }
-    return done;
-}
-
-void unpatchImports() {
-    for (int i = 0; i < g_iatCount.load(); i++) {
-        DWORD was;
-        if (!VirtualProtect(g_iat[i].at, sizeof(void*), PAGE_READWRITE, &was)) continue;
-        if (*g_iat[i].at == reinterpret_cast<void*>(&hkButton)) InterlockedExchangePointer(g_iat[i].at, g_iat[i].was);
-        DWORD tmp;
-        VirtualProtect(g_iat[i].at, sizeof(void*), was, &tmp);
-    }
-    g_iatCount.store(0);
-}
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"ViceShift.asi"));
+    if (!base) return false;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    const uint64_t b = reinterpret_cast<uint64_t>(base);
+    return a >= b && a < b + nt->OptionalHeader.SizeOfImage;
 #else
-int patchImports(void*) { return 0; }  // (the Linux hook test has no import tables)
-void unpatchImports() {}
+    return viceShiftHere() && a != 0;  // (the Linux hook test has no module images)
 #endif
+}
 
-// The import-table way, with ViceShift.asi loaded.
-HookResult tryImports() {
+bool setRelay(uint8_t* t, uint64_t want, uint64_t have) {
+    DWORD was;
+    if (!VirtualProtect(t, 14, PAGE_EXECUTE_READWRITE, &was)) return false;
+    uint64_t now;
+    memcpy(&now, t + 6, 8);
+    const bool ok = now == have;
+    // (one 8-byte store, inside one cache line of the page's first 64 bytes: a thread on its way through sees the
+    // old address or the new one)
+    if (ok) *reinterpret_cast<volatile uint64_t*>(t + 6) = want;
+    DWORD tmp;
+    VirtualProtect(t, 14, was, &tmp);
+    FlushInstructionCache(GetCurrentProcess(), t, 14);
+    return ok;
+}
+
+HookResult tryRelay() {
     HMODULE sdl = GetModuleHandleW(L"SDL3.dll");
     if (!sdl) return HOOK_WAIT;
-    auto* fn = reinterpret_cast<void*>(GetProcAddress(sdl, "SDL_GetGamepadButton"));
+    auto* fn = reinterpret_cast<uint8_t*>(GetProcAddress(sdl, "SDL_GetGamepadButton"));
     if (!fn) return HOOK_NO;
-    g_next.store(reinterpret_cast<SdlButtonFn>(fn), std::memory_order_release);  // before any slot points here
-    const int n = patchImports(fn);
-    if (!n) {
-        log("ViceShift.asi filters SDL_GetGamepadButton's jump, and no module imports it by table: Vice Bike's "
-            "buttons can't be kept from the game");
-        return HOOK_NO;
+    if (fn[0] != 0xE9) return HOOK_WAIT;  // nobody has hooked it yet
+    int32_t rel;
+    memcpy(&rel, fn + 1, 4);
+    uint8_t* t = fn + 5 + rel;
+    if (!isRelay(t)) return HOOK_WAIT;  // ViceShift.asi hasn't put its filter on yet
+    uint64_t hk;
+    memcpy(&hk, t + 6, 8);
+    const uint64_t mine = reinterpret_cast<uint64_t>(&hkButton);
+    if (hk != mine && !inViceShift(hk)) return HOOK_WAIT;
+    if (hk != mine) {
+        g_next.store(reinterpret_cast<SdlButtonFn>(hk), std::memory_order_release);  // before the relay leads here
+        if (!setRelay(t, mine, hk)) return HOOK_WAIT;
+        g_vsHk = hk;
     }
-    g_sdl = sdl;
+    g_vsRelay = t, g_target = fn, g_sdl = sdl;
     g_hooked.store(true);
-    log("ViceShift.asi is loaded too: the mod's buttons are kept from the game through %d import table%s "
-        "(SDL_GetGamepadButton, after ViceShift.asi's filter)", n, n == 1 ? "" : "s");
+    log("ViceShift.asi is loaded too: the mod's buttons are kept from the game in line with its filter "
+        "(SDL_GetGamepadButton: ViceShift.asi's relay, then this plugin, then ViceShift.asi's filter)");
     return HOOK_DONE;
 }
 
 // Only over a 5-byte jump that is already there (ViceHook's hook), and only with one atomic 8-byte write.
 HookResult tryHook() {
-    if (viceShiftHere()) return tryImports();  // two filters on one jump would call each other
+    if (viceShiftHere()) return tryRelay();  // two filters on one jump would call each other
     HMODULE sdl = GetModuleHandleW(L"SDL3.dll");
     if (!sdl) return HOOK_WAIT;  // the runner hasn't loaded SDL 3 (yet)
     auto* fn = reinterpret_cast<uint8_t*>(GetProcAddress(sdl, "SDL_GetGamepadButton"));
@@ -367,7 +346,14 @@ HookResult tryHook() {
 // Is our jump still the one at SDL_GetGamepadButton?
 bool stillHooked() {
     if (GetModuleHandleW(L"SDL3.dll") != g_sdl) return false;
-    if (g_iatCount.load()) return true;  // the import-table way: nobody else moves those  // SDL3.dll was loaded again: ViceHook hooks the new one
+    if (g_vsRelay) {  // in ViceShift.asi's chain: its jump still leads to its relay, and the relay here
+        if (g_target[0] != 0xE9) return false;
+        int32_t rel;
+        memcpy(&rel, g_target + 1, 4);
+        uint64_t hk;
+        memcpy(&hk, g_vsRelay + 6, 8);
+        return g_target + 5 + rel == g_vsRelay && hk == reinterpret_cast<uint64_t>(&hkButton);
+    }  // SDL3.dll was loaded again: ViceHook hooks the new one
     uint64_t head;
     memcpy(&head, g_target, 8);
     return head == g_newHead;
@@ -375,7 +361,11 @@ bool stillHooked() {
 
 void unhook() {
     if (!g_hooked.exchange(false)) return;
-    if (g_iatCount.load()) return unpatchImports();
+    if (g_vsRelay) {  // ViceShift.asi's filter back in its own relay
+        setRelay(g_vsRelay, g_vsHk, reinterpret_cast<uint64_t>(&hkButton));
+        g_vsRelay = nullptr;
+        return;
+    }
     if (GetModuleHandleW(L"SDL3.dll") == g_sdl) swapHead(g_target, g_oldHead, g_newHead);  // only if it's still ours
     // The relay page stays, pointing at this module: a thread may be on its way through it. After an unload the
     // jump no longer leads there, as the swap above put ViceHook's own target back.
@@ -431,10 +421,12 @@ void scriptMain() {
         const ULONGLONG now = GetTickCount64();
         if (now >= nextLook) {
             nextLook = now + (g_hooked.load() ? 2000 : 500);
-            if (g_hooked.load() && !stillHooked() && viceShiftHere() && GetModuleHandleW(L"SDL3.dll") == g_sdl) {
+            if (g_hooked.load() && !g_vsRelay && !stillHooked() && viceShiftHere() &&
+                GetModuleHandleW(L"SDL3.dll") == g_sdl) {
                 // hooked over by ViceShift.asi: still in the chain, behind it. Nothing to do.
             } else if (g_hooked.load() && !stillHooked()) {
                 g_hooked.store(false);  // ViceHook moved its hook: ours went with it
+                g_vsRelay = nullptr;
                 gaveUp = false, waits = 0;
                 log("SDL_GetGamepadButton was hooked again by ViceHook: looking again");
             }

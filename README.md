@@ -41,23 +41,23 @@ Bicycles get everything but the kickstart.
   its buttons (the hop, the menu's) from the game. Without the plugin everything works, and R3 also does its
   usual job.
 - With [Vice Shift](https://github.com/Claus-GS/ViceShift) installed too: the two get on. Vice Bike leaves the gears to
-  Vice Shift, and the two say to each other which vehicles are whose. With `ViceShift.asi` loaded as well, only one plugin can keep buttons from the game; if it is
-  Vice Shift's, Vice Bike's buttons also do their usual job and the menu says so.
+  Vice Shift, and the two say to each other which vehicles are whose. With `ViceShift.asi` loaded as well, the two
+  plugins share the pad's button filter and both keep their own buttons from the game.
 
 ## Install
 
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.9.3.zip
+install.bat -Mod path\to\ViceBike-0.9.4.zip
 ```
 
 Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
 mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.9.3 loaded: hop on R3 (bicycles R3), F11 opens the menu
-Vice Bike: ViceBike.asi 0.9.3 is there: the mod's buttons are kept from the game
+Vice Bike 0.9.4 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Bike: ViceBike.asi 0.9.4 is there: the mod's buttons are kept from the game
 ```
 
 ## Controls

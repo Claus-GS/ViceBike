@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 (2026-12-21)
+
+- The hop on R3 no longer turns the camera to look behind, with `ViceShift.asi` loaded too (as on the author's
+  PC): `ViceBike.asi` now keeps R3 from the game by joining Vice Shift's plugin's filter, in its relay, instead of
+  the game's import tables (0.9.1), which this game doesn't use. No camera changes.
+
 ## 0.9.3 (2026-12-21)
 
 - Air control by momentum, to feel natural: the stick pushes the bike's turning, which builds up while it is held
