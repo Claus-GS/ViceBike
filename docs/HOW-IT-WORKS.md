@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.7.1 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.7.2 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -92,7 +92,7 @@ nose over 35 degrees half its drive at 10 to 15 m/s, and next to none over 45, s
     db/dt = run - 3 * help * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
     run   = inst * (1 - help) * (b - spot); under the spot never more than (0.5 + 0.25 * hard) of what the full
             throttle gives: more gas is more nose at any difficulty
-    spot  = -0.4 at 6 m/s and under to +0.4 at 26 m/s and over, + 0.02 for each m/s2 the bike gains, plus a wander
+    spot  = -0.4 at 6 m/s and under to +0.4 at 26 m/s and on to +0.55 at 40, + 0.02 for each m/s2 gained, plus a wander
             of 0.03 to 0.12 (by the difficulty), starting within 0.15 of the needle, never faster than 0.35 a
             second (a stoppie: -0.3 at 4 m/s to +0.3 at 20, and up with how hard the bike is slowing)
     inst  = (0.5 + 0.1 * (1 + 0.5 * hard) * seconds so far, up to 14) * (0.5 + 0.5 * balance_difficulty)
@@ -111,8 +111,14 @@ nose over 35 degrees half its drive at 10 to 15 m/s, and next to none over 45, s
 100/0.3, 70/0.3, 45/0.3, 35/0.6, 30/1.0 (5, the default), 20/1.2, 10/1.5, 5/1.8, 0/2.1, 0/2.5. config.lua can still
 write either of the two itself.
 
-The input is a real wheelie's: the engine carries it (`hold` of the throttle holds the needle at the balance point:
-half low in the gear, four fifths at its limiter, a throttle the bike keeps its speed or gains on; shut it drops), the brake is the save (Cross counts too), the rider's weight only trims.
+The input is a real wheelie's: the engine carries it (`hold` of the throttle holds the needle still; shut it
+drops), the brake is the save (Cross counts too), the rider's weight only trims. `hold` begins on about the
+throttle the bike keeps its speed on (0.46 up to 8 m/s, 0.72 from 15) and from the wheelie's second second goes
+to the rider's own: the mean of his throttle over the last second, the stick held back counted as the throttle
+it is worth, between 0.3 and 0.95. So a wheelie rides on a little throttle (and slows) or a lot (and gains), and
+the balance is kept with a little more or less than that. The full throttle always lifts (0.85 a second at
+least) and shut always drops (1.44 at least), whatever `hold` is. Up to 0.7.1 `hold` was fixed: a needle kept up
+was a bike gaining 1 to 3 m/s2, and a steady three quarters of the throttle took the needle on up and over.
 Up to 0.3.2 the stick was nearly all of it, and Claus found it "just balancing on the left joystick".
 
 `inst * b` is what makes it a balance: the needle runs away from the middle, faster the further out it is, and

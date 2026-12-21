@@ -197,7 +197,8 @@ test("a stoppie goes by the wheelie's rules: asked for with the stick, its spot 
   ok(math.abs(state().spot - state().needle) <= 0.16, "the spot starts within the needle's reach")
   local fast, vFast = state().spot, w.speed()
   -- kept on the spot with the brake, the spot is lower the slower the bike
-  balance(w, 150)
+  guard = 0
+  while w.speed() > 4 and guard < 150 do balance(w, 1) guard = guard + 1 end
   eq(state().wheelie, "stoppie", "it is still up at " .. w.speed())
   ok(w.speed() < vFast - 5, "the bike has slowed: " .. vFast .. " to " .. w.speed())
   ok(state().spot < fast - 0.05, "and the spot has come down with it: " .. fast .. " to " .. state().spot)
@@ -285,7 +286,7 @@ function()
   local w = up()
   balance(w, 150)
   local hold = state().hold
-  ok(hold >= 0.4 and hold <= 0.75, "a throttle the bike keeps its speed on: " .. tostring(hold))
+  ok(hold >= 0.3 and hold <= 0.95, "the throttle he has been riding on: " .. tostring(hold))
   local v = w.st.s
   for _ = 1, 30 do w.st.s = v w.step(1, state().hold, 0, 0, 0) end  -- (at a steady speed: the spot stays about put)
   eq(state().wheelie, "wheelie", "the holding throttle holds it")
@@ -409,7 +410,7 @@ test("more gas is more nose at any difficulty: under the spot the full throttle 
     guard = 0
     while state().wheelie and guard < 300 do
       w.st.s = 24
-      w.step(1, state().needle < state().spot and 1 or 0.3, 0, 0, 1)
+      w.step(1, state().needle < state().spot and 1 or 0, 0, 0, 1)
       guard = guard + 1
     end
     guard = 0
@@ -615,21 +616,82 @@ function()
     tostring(full - none))
 end)
 
-test("a wheelie kept in the green doesn't slow the bike: with the stick held back the needle stands still on " ..
-  "no less throttle than the bike keeps its speed on", function()
-  -- (a sanchez's rides in the game: shut it loses 2 m/s2; wide open it gains 6 to 7 up to 12 m/s, 2.3 from there:
-  -- the speed holds on a quarter of the throttle when slow, on about a half from 12 m/s)
+test("the rider chooses the speed: the needle is held by the throttle he has been riding on, a little or a lot",
+function()
+  -- (a sanchez's rides in the game: shut it loses 2 m/s2, on a third it keeps its speed, on three quarters it
+  -- gains 1 to 3. Up to 0.7.1 the needle stood still on one throttle, a half and more: always gaining, and a
+  -- steady three quarters took the needle up and over.)
+  -- a wheelie begins on a throttle the bike about keeps its speed on, the stick held back
   local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
-  balance(w, 60)
-  for _, at in ipairs({{5, 0.25}, {10, 0.28}, {14, 0.47}, {20, 0.47}, {28, 0.47}}) do
-    w.st.s = at[1]
-    w.step(1, 0.5, 0, 0, 1)
-    if not state().wheelie then break end
-    local still = state().hold - 0.35 / 2.0  -- (the stick held back is worth so much throttle to the needle)
-    ok(still >= at[2],
-      string.format("at %d m/s the needle stands still on %.2f, the speed on %.2f", at[1], still, at[2]))
-    ok(still <= at[2] + 0.15, string.format("and not far over it: %.2f at %d m/s", still, at[1]))
+  w.step(1, 0.5, 0, 0, 1)
+  local first = state().hold - 0.35 / 2.0  -- (the stick held back is worth so much throttle to the needle)
+  ok(first >= 0.25 and first <= 0.6, "it begins on about the throttle that keeps the speed: " .. first)
+  -- (with the full assist, so the needle stays by the spot whatever the throttle: this is about what holds it)
+  local function cruise(throttle, seconds)
+    fake.reset()
+    local sim = H.sim({config = H.with({balance_assist = 100})})
+    sim.step(30)
+    ok(upIntoWheelie(sim))
+    for _ = 1, seconds * 60 do
+      sim.st.s = 14
+      if state().wheelie then sim.step(1, throttle, 0, 0, 0) end
+    end
+    return sim
   end
+  cruise(0.35, 5)
+  eq(state().wheelie, "wheelie", "a wheelie rides on a third of the throttle")
+  ok(math.abs(state().hold - 0.35) < 0.04, "and that is what holds the needle by then: " .. tostring(state().hold))
+  cruise(0.8, 5)
+  eq(state().wheelie, "wheelie", "and on four fifths")
+  ok(math.abs(state().hold - 0.8) < 0.04, "which holds it then: " .. tostring(state().hold))
+  -- not in its first second: the full throttle that brought the front up isn't what he rides on
+  local sim = cruise(1, 0)
+  local at = state().hold
+  sim.step(30, 1, 0, 0, 0)
+  eq(state().hold, at, "the first half second on the full throttle moves nothing")
+  -- whatever he has been riding on, wide open the nose comes up and shut it drops as fast as it ever did
+  for _, throttle in ipairs({0.2, 0.8}) do
+    sim = cruise(throttle, 5)
+    local was = state().needle
+    for _ = 1, 12 do if state().wheelie then sim.step(1, 1, 0, 0, 0) end end
+    ok(not state().wheelie or state().needle > was + 0.05, "the full throttle lifts it after " .. throttle)
+    fake.reset()
+    sim = H.sim({config = RAW})
+    sim.step(30)
+    ok(upIntoWheelie(sim))
+    for _ = 1, 240 do
+      local st = state()
+      if st.wheelie then sim.step(1, st.needle < st.spot and throttle + 0.3 or throttle - 0.2, 0, 0, 1) end
+    end
+    if state().wheelie then
+      was = state().needle
+      sim.step(12, 0, 0, 0, 0)
+      ok(not state().wheelie or state().needle < was - 0.2, "shut it drops after " .. throttle .. ": " ..
+        tostring(state().needle and state().needle - was))
+    end
+  end
+end)
+
+test("the green spot goes on up with the speed over 94 km/h", function()
+  local w = H.sim({config = H.with({balance_assist = 100, gears_on = false})})
+  w.step(30)
+  w.rollTo(24)
+  local guard = 0
+  while not (state().wheelie and state().needle) and guard < 160 do
+    w.st.s = 24
+    w.step(1, 1, 0, 0, 1)
+    guard = guard + 1
+  end
+  local function spotAt(v)
+    for _ = 1, 300 do
+      w.st.s = v
+      if state().wheelie then w.step(1, state().hold, 0, 0, 0) end
+    end
+    return state().spot
+  end
+  local at26, at36 = spotAt(26), spotAt(36)
+  ok(at26 and at36 and at36 > at26 + 0.05,
+    "higher at 130 km/h than at 94: " .. tostring(at26) .. ", " .. tostring(at36))
 end)

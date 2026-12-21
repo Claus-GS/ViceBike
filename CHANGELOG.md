@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.2 (2026-12-21)
+
+The wheelie the mod carries (`wheelie_guide = false`):
+
+- The rider chooses the speed. The throttle that holds the needle still goes to the rider's own, the mean of the
+  last second (the stick held back counted in), between 0.3 and 0.95: a wheelie rides on a little throttle and
+  slows down, or on a lot and gains, and is balanced with a little more or less than that. A steady throttle no
+  longer takes the needle on up for good. The full throttle still lifts and shut still drops as before. (From
+  the rides' recordings: the needle held on a half and more while the speed holds on a third, so a wheelie kept
+  up always gained speed; and at 130 km/h on a steady three quarters the needle ran off the top.)
+- The green spot goes on up with the speed over 94 km/h, to 144.
+
 ## 0.7.1 (2026-12-21)
 
 - The kickstart asked for a kick on bikes got off and on again within seconds. Only the exit button held (0.4 s
