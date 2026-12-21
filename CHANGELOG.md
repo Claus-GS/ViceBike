@@ -14,4 +14,4 @@ in the game, so the feel will need tuning there.
 - A trick combo score with a multiplier, wheelies linking jumps, and the best kept.
 - A sequential gearbox for motorbikes and quads through Vice Shift's `ViceShift.asi`, with a clutch whose pop brings
   the front up.
-- An in-game menu (F11, or R1 + R3).
+- An in-game menu (F12, or L3 + R3).

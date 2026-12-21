@@ -43,8 +43,8 @@ local DEFAULTS = {
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
   score = true, hud = true, hud_scale = 1.0,
-  pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+rs",
-  key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
+  pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "ls+rs",
+  key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F12", invert_stick = false,
   skip_models = {}, debug = false,
 }
 local RANGES = {
@@ -122,8 +122,8 @@ local function loadConfig()
   local good = #combo >= 2
   for _, b in ipairs(combo) do good = good and b ~= false end
   if cfg.pad_menu ~= "" and not good then
-    vh.log(TAG .. ": pad_menu \"" .. cfg.pad_menu .. "\" isn't two or more pad buttons with + between them: R1 + R3")
-    cfg.pad_menu, combo = DEFAULTS.pad_menu, {"rb", "rs"}
+    vh.log(TAG .. ": pad_menu \"" .. cfg.pad_menu .. "\" isn't two or more pad buttons with + between them: L3 + R3")
+    cfg.pad_menu, combo = DEFAULTS.pad_menu, {"ls", "rs"}
   end
   cfg.menu_combo = cfg.pad_menu ~= "" and combo or nil
   if cfg.pad_up ~= "" and cfg.pad_up == cfg.pad_down then
@@ -1312,6 +1312,14 @@ end
 local function menu()
   local regear = false
   local open = vh.ui.window(MENU, 0.04, 0.02, 0.27, function()
+    -- ViceHook keeps a window's cursor where it was left; a row that can't be stood on moves it to the next that can.
+    -- So the first frame of each opening has only the top row and empty rows under it: the cursor is on the top row.
+    if S.menuTop then
+      S.menuTop = false
+      vh.ui.checkbox("Vice Bike (everything)", cfg.mod_on)
+      for _ = 1, 24 do vh.ui.label("") end
+      return
+    end
     local all = vh.ui.checkbox("Vice Bike (everything)", cfg.mod_on)
     if all ~= cfg.mod_on then
       keep("mod_on", all)
@@ -1369,9 +1377,13 @@ local function menu()
   end
 end
 
+-- F12 and L3 + R3 are Vice Shift's menu too. With Vice Shift there (it says so: "viceshift:yields"), this menu opens
+-- only on a bike this mod has, and Vice Shift's everywhere else, so one press never opens both.
 local function toggleMenu()
   if not HAS.ui then return vh.notify(TAG .. ": this ViceHook has no in-game windows (needs 0.12 or newer)") end
+  if not S.menuOpen and S.yields and not (S.car and S.ready and S.kind and not S.skip) then return end
   S.menuOpen = not S.menuOpen
+  S.menuTop = S.menuOpen  -- the cursor starts on the top row every time
   vh.ui.focus(S.menuOpen and MENU or nil)
 end
 

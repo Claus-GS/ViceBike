@@ -1,4 +1,4 @@
--- Vice Bike: starting values. The in-game menu (F11) changes most of these too, and what you change there is kept on
+-- Vice Bike: starting values. The in-game menu (F12) changes most of these too, and what you change there is kept on
 -- top of this file ("Reset to config.lua" in the menu goes back to it). Save this file while the game runs and the
 -- mod reloads. Leave a line out to get its default. Speeds are in metres per second (km/h divided by 3.6), heights in
 -- metres, angles in degrees.
@@ -68,11 +68,11 @@ return {
   pad_up = "b",               -- shift up: Circle (Xbox B), as in Vice Shift
   pad_down = "x",             -- shift down: Square (Xbox X). On a bicycle, Square is the hop
   pad_clutch = "lb",          -- L1
-  pad_menu = "rb+rs",         -- held together for half a second: the menu (R1 + R3)
+  pad_menu = "ls+rs",         -- held together for half a second: the menu (L3 + R3, as in Vice Shift)
   key_up = "PAGEUP",
   key_down = "PAGEDOWN",
   key_clutch = "",
-  key_menu = "F11",
+  key_menu = "F12",           -- as Vice Shift's: on a bike F12 opens this menu, anywhere else Vice Shift's
   invert_stick = false,       -- true if pulling the stick back pushes the front down instead (a pad read the other
                               -- way up)
   skip_models = {             -- these are left alone, by their spawn-list name (ViceHook.log names each bike)

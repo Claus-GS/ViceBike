@@ -24,7 +24,7 @@ and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift
 - **Gears** on motorbikes (6) and quads (5): a real limiter in each gear through the bike's own physics speed cap, a
   quick shift up, over-rev downshifts refused, short gears that pull harder, and a clutch on L1: rev it and let it
   out for a clutch-up wheelie. A small gear panel with a rev bar.
-- In-game menu (F11, or R1 + R3 held), kept between sessions.
+- In-game menu (F12, or L3 + R3 held), kept between sessions.
 
 Bicycles get everything but the gears (they keep the game's pedalling).
 
@@ -51,7 +51,7 @@ Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `sc
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.1.0 loaded: hop on Cross (bicycles Square), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.1.0 loaded: hop on Cross (bicycles Square), Circle up / Square down on motorbikes and quads, F12 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
@@ -67,7 +67,7 @@ Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the 
 | R1 + left stick left / right, in the air | | Barrel roll |
 | Circle / Square | Page Up / Page Down | Shift up / down (motorbikes and quads) |
 | L1, held | `key_clutch` | Clutch |
-| R1 + R3 held half a second | F11 | Menu |
+| L3 + R3 held half a second | F12 | Menu |
 
 Every button and key can be changed in `config.lua`. If pulling the stick back pushes the front down on your pad,
 set `invert_stick = true`.

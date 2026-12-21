@@ -15,7 +15,7 @@ https://github.com/Claus-GS/ViceBike
 | R1 + left stick left / right in the air | | Barrel roll |
 | Circle / Square | Page Up / Page Down | Shift up / down |
 | L1, held | `key_clutch` | Clutch: let it out with the revs up for a clutch-up wheelie |
-| R1 + R3 held half a second | F11 | Menu |
+| L3 + R3 held half a second | F12 | Menu |
 
 - **Wheelies and stoppies**: once the front is up a balance meter shows. Keep the needle in the middle with the
   stick (back = more), the throttle (more = further back) and the brake. It gets livelier the longer you hold it.

@@ -125,7 +125,7 @@ test("no native fails in a run of everything", function()
   w.step(30, 0.5, 0, 1, 1)
   w.launch(8)
   for _ = 1, 120 do w.step(1, 0.5, 0, 0.5, 0.5) end
-  fake.press("F11")
+  fake.press("F12")
   w.step(10)
   for _, l in ipairs(fake.logs) do ok(not l:find("failed", 1, true), l) ok(not l:find("stopped", 1, true), l) end
 end)
