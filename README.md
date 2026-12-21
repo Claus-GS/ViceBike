@@ -17,8 +17,9 @@ and a **kickstart**. No gears: those are [Vice Shift](https://github.com/Claus-G
 - **Bunny hop.** Hold R3 (the right stick pressed in) to preload, let go to pop: a tap is a little hop, a full preload
   about a metre. It works out of a wheelie, and just after leaving a ramp's lip for more air.
 - **Air tricks.** In the air the left stick flips the bike (back = backflip, forward = frontflip) and spins it
-  (left / right); hold R1 and left / right rolls it instead. Let go and the bike finishes the turn you were in and
-  lines itself up, wheels down, for the landing. The mod counts the turns: BACKFLIP, DOUBLE BACKFLIP, 360, 540,
+  (left / right); hold R1 and left / right rolls it instead. It works by momentum: hold the stick and the turn
+  builds up, let go and it carries on, push the other way to slow it. Near the ground the bike finishes the turn
+  and lines itself up, wheels down, for the landing. The mod counts the turns: BACKFLIP, DOUBLE BACKFLIP, 360, 540,
   BARREL ROLL, BIG AIR...
 - **Landings.** Clean, perfect (a bonus) or a bail. A clean landing is held steady for a moment, and the rider isn't
   thrown off by a hard one; a crooked landing still bails.
@@ -48,15 +49,15 @@ Bicycles get everything but the kickstart.
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.9.2.zip
+install.bat -Mod path\to\ViceBike-0.9.3.zip
 ```
 
 Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
 mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.9.2 loaded: hop on R3 (bicycles R3), F11 opens the menu
-Vice Bike: ViceBike.asi 0.9.2 is there: the mod's buttons are kept from the game
+Vice Bike 0.9.3 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Bike: ViceBike.asi 0.9.3 is there: the mod's buttons are kept from the game
 ```
 
 ## Controls

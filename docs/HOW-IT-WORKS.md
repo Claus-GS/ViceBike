@@ -170,10 +170,13 @@ A jump starts when the wheels leave the ground and counts once it lasts 0.25 s; 
 bump the game calls air mid-wheelie turns nothing. A stick held back when the bike leaves the ground out of a
 wheelie, a lift, a loop-out or a hop is the wheelie's pull, not a wish for a backflip: the pitch stick counts again
 once it is let go, or with over 1.2 s of air left (a ramp). With `air_control` the left stick
-asks for a turning speed: back / forward is a flip at up to `flip_speed` (330 degrees a second), left / right a spin
-at `spin_speed`, and with R1 held left / right is a roll at `roll_speed`. Let go and, with `air_assist`, the bike goes
-on to the nearest whole turn from where it will be in 0.3 s and stops there, so a let-go flip finishes upright;
-without the assist the turning just dies away.
+is a push on the bike's turning, by momentum (since 0.9.3): back / forward builds up a flip at 720 degrees a second
+each second, up to `flip_speed` (330 degrees a second), left / right a spin (900, up to `spin_speed`), and with R1
+held left / right a roll (720, up to `roll_speed`). Let go and the turn carries on, fading by a third a second; the
+stick the other way slows it. With `air_assist`, in the last 0.8 s before the ground a let-go turn is taken on (or
+back) to the nearest whole turn, smoothly, so a let-go flip finishes upright; without the assist it carries on.
+(Up to 0.9.2 the stick set the turning speed at once and the assist pulled a let-go turn to a whole one straight
+away.)
 
 With the stick let go and under 0.7 s to the ground (from the height and the falling speed), the assist lines the bike
 up: nose a little down along the way it is falling, no lean, nose along the way it travels.

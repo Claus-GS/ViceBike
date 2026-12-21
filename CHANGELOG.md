@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 (2026-12-21)
+
+- Air control by momentum, to feel natural: the stick pushes the bike's turning, which builds up while it is held
+  and carries on when it is let go (fading a little); the stick the other way slows it. The assist leaves a
+  let-go flip or spin alone while there is air for it, and only in the last 0.8 s before the ground eases it on
+  (or back) to the nearest whole turn. Up to 0.9.2 the stick set the turning speed at once, and a let-go turn was
+  pulled to the nearest whole one straight away.
+
 ## 0.9.2 (2026-12-21)
 
 - The kickstart every time you get on a motorbike or a quad: one kick on a bike you've been on before this run,

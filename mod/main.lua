@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.2"
+local VERSION = "0.9.3"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1131,6 +1131,14 @@ local AIR_MIN = 0.25      -- seconds off the ground for a jump to count
 local AIR_CTRL_MS = 150   -- the stick turns the bike only after this long off the ground (a bump is no jump)
 local LATCH_FREE = 1.2    -- seconds of air still to come that free a stick held back since a wheelie or a hop
 local LAND_STEADY_MS = 300
+-- The air control works by momentum since 0.9.3 ("rethink the aerials and the air control, more intuitive and
+-- natural feeling"). The stick is a push, not a speed: held, the bike's turning builds up (ACC, degrees a second
+-- each second, up to flip_speed, spin_speed or roll_speed); let go, it carries on and only fades a little (DRAG,
+-- a share a second); the stick the other way slows it. The assist no longer grabs a let-go turn at once: it leaves
+-- the bike spinning while there is air for it, and only in the last FINISH seconds before the ground takes it on,
+-- or back, to the nearest whole turn, as smoothly as the time left allows. Up to 0.9.2 the stick set the turning
+-- speed at once and a let-go turn was pulled to the nearest whole one straight away, which felt like a robot.
+local AIR = {ACC = {p = 720, y = 900, r = 720}, DRAG = 0.35, FINISH = 0.8, TRACK = 10}
 
 local function airStart(now, pad)
   local hopped = S.hopAt ~= nil and now - S.hopAt < 400
@@ -1247,24 +1255,35 @@ local function airTick(now, dt, car, pad, held)
   end
   local quadFlips = S.kind ~= KIND.quad or cfg.quad_flips
   local rollHeld = cfg.pad_roll ~= "" and held[cfg.pad_roll]
-  local want = {p = 0, y = 0, r = 0}
-  local quick = {p = 4, y = 4, r = 4}  -- let go: the turning dies away
-  if quadFlips and sy ~= 0 then want.p, quick.p = sy * cfg.flip_speed * RAD, 10 end
+  local top = {p = cfg.flip_speed * RAD, y = cfg.spin_speed * RAD, r = cfg.roll_speed * RAD}
+  -- the turning the rider has built up: from what the bike was doing when the control began
+  if not a.spin then a.spin = {p = S.w.p, y = S.w.y, r = S.w.r} end
+  local push = {p = 0, y = 0, r = 0}
+  if quadFlips and sy ~= 0 then push.p = sy end
   if sx ~= 0 then
-    if rollHeld and quadFlips then
-      want.r, quick.r = sx * cfg.roll_speed * RAD, 10
-    else
-      want.y, quick.y = -sx * cfg.spin_speed * RAD, 10
-    end
+    if rollHeld and quadFlips then push.r = sx else push.y = -sx end
   end
-  -- with the assist, a turn let go of goes on to the nearest whole turn (a flip, a 360, a roll) and stops there
+  local want, quick = {}, {}
+  for _, ax in ipairs({"p", "y", "r"}) do
+    local w = a.spin[ax]
+    if push[ax] ~= 0 then
+      w = w + push[ax] * AIR.ACC[ax] * RAD * dt
+    else
+      w = w * math.exp(-AIR.DRAG * dt)
+    end
+    a.spin[ax] = clamp(w, -top[ax], top[ax])
+    want[ax], quick[ax] = a.spin[ax], AIR.TRACK
+  end
+  -- with the assist, near the ground a let-go turn finishes on (or goes back to) the nearest whole turn
   if cfg.air_assist then
-    local top = {p = cfg.flip_speed * RAD, y = cfg.spin_speed * RAD, r = cfg.roll_speed * RAD}
+    local left = math.max(toGround, 0.2)
     for _, ax in ipairs({"p", "y", "r"}) do
-      if want[ax] == 0 and (math.abs(S.w[ax]) > 1 or math.abs(a[ax]) > 0.6) and (ax ~= "p" or quadFlips) then
-        local ahead = a[ax] + S.w[ax] * 0.3
+      if push[ax] == 0 and toGround < AIR.FINISH and (ax ~= "p" or quadFlips) then
+        local ahead = a[ax] + a.spin[ax] * math.min(left, 0.4)
         local whole = 2 * math.pi * math.floor(ahead / (2 * math.pi) + 0.5)
-        want[ax], quick[ax] = clamp((whole - a[ax]) * 4, -top[ax], top[ax]), 8
+        local need = clamp((whole - a[ax]) / left, -top[ax], top[ax])
+        a.spin[ax] = a.spin[ax] + (need - a.spin[ax]) * math.min(1, dt * 6)
+        want[ax] = a.spin[ax]
       end
     end
   end
