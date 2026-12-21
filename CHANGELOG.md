@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 (2026-12-21)
+
+- The bunny hop on R3 no longer turns the camera to look behind. With `ViceShift.asi` loaded too, `ViceBike.asi`
+  couldn't keep R3 from the game (the two can't share SDL_GetGamepadButton's jump); it now filters the game's
+  import table for that function instead, behind Vice Shift's filter. The Lua mod also blocks the game's
+  look-back control while the hop is on R3.
+
 ## 0.9.0 (2026-12-21)
 
 - No gears: the gearbox, the clutch, the limiter, the gear panel, their menu rows and their settings are gone

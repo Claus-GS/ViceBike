@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.0"
+local VERSION = "0.9.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -635,6 +635,7 @@ local WH = {HOLD_SLOW = 0.46, HOLD_FAST = 0.72, UP_FULL = 0.85, RUN_MOST = 0.5, 
   ST_HOLD = 0.5, ST_SLOW = -0.3, ST_FAST = 0.3, ST_V0 = 4, ST_V1 = 20,
   HOLD_TAU = 1.0, HOLD_AFTER = 1.0, HOLD_MIN = 0.3, HOLD_MAX = 0.95, DOWN = 1.44, ST_DOWN = 1.0,
   SPOT_TOP = 0.55, SPOT_VTOP = 40}
+WH.LOOK_BEHIND = vh.joaat("INPUT_VEH_LOOK_BEHIND")
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 100 % (1/s)
 -- The green spot, where the bike balances, isn't in one place: nobody rides a wheelie at one height. It goes with
@@ -2042,6 +2043,11 @@ local function tick(now, dt)
     return
   end
   local hopBtn = S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop
+  -- the hop on R3 is the game's look-back camera too: kept from it while the hop is on (also where ViceBike.asi
+  -- can't keep R3 from the game: "when you bunny hop, it's not looking backwards")
+  if cfg.hop and hopBtn == "rs" then
+    try("PAD::DISABLE_CONTROL_ACTION", 0, WH.LOOK_BEHIND, true)
+  end
   local hopDown = cfg.hop and ((hopBtn ~= "" and held[hopBtn]) or S.keyHop) or false
   local hopWas = S.hopWas or false
   S.hopWas = hopDown
