@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 (2026-12-20)
+
+- The turning pushes were aimed by the bike's own axes, but the game takes the place of a push along the world's:
+  the wheelie's push only pitched a bike that faced north. Facing east or west it rolled the bike ("flips side to
+  side"), facing south it pitched it the wrong way, and in the air a flip came out as a roll or a spin. Every push
+  is now placed by where the bike's nose and side point in the world.
+- A watch on the wheelie's pushes: if the bike rolls hard or runs from the angle asked for while pushed, the pushes
+  rest for three seconds and the log says so.
+- The recorder keeps the bike's heading and place (`hdg`, `x`, `y`) in place of the gains.
+
 ## 0.3.0 (2026-12-20)
 
 From the recording of the second ride (a quad): what the game really does with the stick and the pushes.

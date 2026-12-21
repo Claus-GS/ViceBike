@@ -73,8 +73,10 @@ function H.sim(opts)
   local kind = KINDS[opts.kind or "motorbike"]
   fake.models[KEY] = {name = opts.name or kind.name, kind = "vehicle"}
   local bike = fake.vehicle(KEY, {x = 0, y = 0, z = kind.ride}, 0)
+  local hdg = (opts.heading or 217) * RAD  -- the way it faces, degrees from north (south-west unless told)
   local st = {
-    kind = kind, v = {x = 0, y = 0, z = 0}, F = {x = 0, y = 1, z = 0}, R = {x = 1, y = 0, z = 0},
+    kind = kind, v = {x = 0, y = 0, z = 0}, F = {x = math.sin(hdg), y = math.cos(hdg), z = 0},
+    R = {x = math.cos(hdg), y = -math.sin(hdg), z = 0},
     U = {x = 0, y = 0, z = 1}, w = {p = 0, y = 0, r = 0}, air = false, pitch = 0, power = 1, cap = 0, hide = 0,
     states = 0, plugin = opts.plugin ~= false, driver = true, crashed = false, accel = opts.accel or 7, vmax = 75,
     turnPushes = 0, hops = 0, hopped = 0, knock = {}, timeScale = 1, landings = 0, natural = kind.natural * RAD,
@@ -112,7 +114,10 @@ function H.sim(opts)
     if e ~= bike or k ~= 1 or not rel or not relAt or not byMass then st.badPush = true return end
     st.turnPushes = st.turnPushes + 1
     st.mostPush = math.max(st.mostPush, math.abs(v.x), math.abs(v.z))
-    local t = cross(at, v)  -- the turning impulse about the bike's right (x), forward (y) and up (z) axes
+    -- where the push is made is along the world's axes, as the game takes it (rides' recordings); the push itself
+    -- is in the bike's
+    local atBody = opts.bodyOffsets and at or {x = dot(at, st.R), y = dot(at, st.F), z = dot(at, st.U)}
+    local t = cross(atBody, v)  -- the turning impulse about the bike's right (x), forward (y) and up (z) axes
     local gain = (opts.turnGain or 1) * (opts.flip and -1 or 1)  -- opts.flip: a game that turns it the other way
     -- on the ground the bike turns about the wheel that stands, 0.6 m from its middle: more to turn
     local ip = st.air and kind.inertia.p or kind.inertia.p + 0.36

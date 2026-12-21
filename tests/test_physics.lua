@@ -156,3 +156,49 @@ test("the hop is on R3, leaves Cross to the game, and can be turned off", functi
   off.step(30, 0.5)
   eq(off.st.airFrames, 0, "hop = false: no hop")
 end)
+
+-- In the game a push's place is given along the world's axes: 0.3.0 gave it in the bike's own, and the pitch push
+-- pitched a bike that faced north, rolled one that faced east and pitched one that faced south the other way.
+for _, heading in ipairs({0, 90, 180, 270, 37}) do
+  test("the wheelie holds and the backflip flips whichever way the bike faces: " .. heading .. " degrees", function()
+    local w = H.sim({kind = "quad", heading = heading})
+    w.step(30)
+    w.rollTo(8)
+    local top, lean = 0, 0
+    for _ = 1, 240 do
+      w.step(1, 1, 0, 0, 1)
+      top, lean = math.max(top, w.pitch()), math.max(lean, math.abs(w.st.w.r), math.abs(w.st.w.y))
+    end
+    eq(state().wheelie, "wheelie", "the wheelie holds")
+    ok(top < 50, "the front stays down: " .. top)
+    ok(lean < 0.3, "no roll or yaw from the pitch push: " .. lean)
+    fake.reset()
+    w = H.sim({heading = heading})
+    w.step(30)
+    w.rollTo(12)
+    w.launch(10)
+    local frames = 0
+    while w.st.air and frames < 300 do
+      w.step(1, 0.5, 0, 0, frames < 70 and 1 or 0)
+      frames = frames + 1
+    end
+    ok(w.st.driver, "landed on the wheels")
+    local c = state().combo
+    ok(c and c.tricks:find("BACKFLIP", 1, true), "a backflip: " .. tostring(c and c.tricks))
+  end)
+end
+
+test("pushes that roll the bike instead of holding it are rested, not turned round", function()
+  -- a game that takes the pushes some other way again (here: their place in the bike's own axes, facing east)
+  local w = H.sim({kind = "quad", heading = 90, bodyOffsets = true, gameLift = 6})
+  w.step(30)
+  w.rollTo(8)
+  local most = 0
+  for _ = 1, 240 do
+    w.step(1, 1, 0, 0, 1)
+    most = math.max(most, math.abs(w.st.w.r))
+  end
+  ok(w.logged("the pushes aren't holding the bike"), "the log says so")
+  eq(state().sign.p, 1, "nothing turned round")
+  ok(most < 6, "and the roll they gave stays small: " .. most)
+end)

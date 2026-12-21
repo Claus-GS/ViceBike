@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.3.0 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.3.1 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -32,6 +32,15 @@ and `IS_VEHICLE_ON_ALL_WHEELS` whether one end is up.
 axes, one 0.75 m ahead of the middle and one as far behind (0.55 m on a bicycle, 0.85 m on a quad) for pitch and yaw,
 one on each side for a roll. At most 0.45 m/s at each end in one frame in the air, 0.6 on the ground (where a weak
 push is the game's doing, not a wish for a hard one).
+
+**Where a push is made is along the world's axes.** `APPLY_FORCE_TO_ENTITY` takes the push itself in the bike's
+axes (as its flag says) but the place it is made as a world-axis offset from the bike's middle, whatever the second
+flag says. Up to 0.3.0 the place was given in the bike's axes (0.75 m "ahead" was 0.75 m north), so the pitch push
+pitched a bike that faced north, rolled one that faced east or west and pitched one that faced south the other way:
+the side-to-side flip of the first three rides, and why the turning "learnt" came out differently each time. Now the
+bike's nose and right side are given as they point in the world (`orient()`), and the recorder keeps the heading
+(`hdg`) so a ride shows it. If the pushes still don't hold the bike (it rolls hard, or runs from the angle asked
+for, a fifth of a second long), they rest for three seconds and the log says so; nothing is turned round.
 
 `steer()` asks for a turning speed about each axis it is given: the push is what takes the bike a share of the way
 there in this frame (`quick` per second), divided by the axis's **gain**, the turning speed a push of 1 m/s gives.

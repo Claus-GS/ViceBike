@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -378,18 +378,24 @@ local function rotPush(car, up, left, right, most)
   local k = S.kind
   up, left, right = clamp(up or 0, -most, most), clamp(left or 0, -most, most), clamp(right or 0, -most, most)
   local pu, pl, pr = up * S.sign.p, left * S.sign.y, right * S.sign.r
-  -- (entity, 1 = an impulse, the push, where, bone 0, push in the bike's axes, where in the bike's axes, scaled by
-  -- its mass, no sound, scaled with slow motion)
+  -- Where a push is made is given along the WORLD's axes, from the bike's middle: so the game takes it, whatever the
+  -- flag says (rides' recordings: with "where" in the bike's own axes the pitch push pitched the bike only when it
+  -- headed north, rolled it heading east or west, and pitched it the other way heading south). So the bike's nose
+  -- and its right side are given as they point in the world. The push itself is in the bike's axes.
+  -- (entity, 1 = an impulse, the push, where, bone 0, push in the bike's axes, -, scaled by its mass, no sound,
+  -- scaled with slow motion)
+  local o = S.prevO
+  if not o then return end
   if math.abs(pu) > 1e-4 or math.abs(pl) > 1e-4 then
-    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = -pl, y = 0.0, z = pu}, {x = 0.0, y = k.arm, z = 0.0}, 0,
-      true, true, true, false, true)
-    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = pl, y = 0.0, z = -pu}, {x = 0.0, y = -k.arm, z = 0.0}, 0,
+    local at = {x = o.F.x * k.arm, y = o.F.y * k.arm, z = o.F.z * k.arm}
+    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = -pl, y = 0.0, z = pu}, at, 0, true, true, true, false, true)
+    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = pl, y = 0.0, z = -pu}, {x = -at.x, y = -at.y, z = -at.z}, 0,
       true, true, true, false, true)
   end
   if math.abs(pr) > 1e-4 then
-    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = 0.0, y = 0.0, z = -pr}, {x = k.side, y = 0.0, z = 0.0}, 0,
-      true, true, true, false, true)
-    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = 0.0, y = 0.0, z = pr}, {x = -k.side, y = 0.0, z = 0.0}, 0,
+    local at = {x = o.R.x * k.side, y = o.R.y * k.side, z = o.R.z * k.side}
+    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = 0.0, y = 0.0, z = -pr}, at, 0, true, true, true, false, true)
+    try("ENTITY::APPLY_FORCE_TO_ENTITY", car, 1, {x = 0.0, y = 0.0, z = pr}, {x = -at.x, y = -at.y, z = -at.z}, 0,
       true, true, true, false, true)
   end
   local was = S.pushed or {p = 0, y = 0, r = 0}
@@ -435,7 +441,28 @@ local function pitchRamp(car, goal, rate, dt)
   pc.i = clamp(pc.i + PC.KI * e * dt, -PC.I_MOST, PC.I_MOST)
   local alpha = clamp(PC.KP * e - PC.KD * S.w.p + pc.i, -ALPHA_MOST, ALPHA_MOST)
   if math.abs(S.roll) > ROLL_MOST then return end
-  rotPush(car, alpha * dt / GROUND_GAIN, nil, nil, GROUND_MOST)
+  -- The watch on the pushes: pushed a fair amount for a fifth of a second and the bike rolls hard, or runs fast
+  -- away from the angle asked for: the pushes aren't doing what they are for (a game that takes them in some way
+  -- the mod doesn't know). They rest for three seconds and the bike is the game's, and the log says so. Nothing is
+  -- turned round or learnt from it.
+  S.restFor = math.max(0, (S.restFor or 0) - dt)
+  if S.restFor > 0 then return end
+  local u = clamp(alpha * dt / GROUND_GAIN, -GROUND_MOST, GROUND_MOST)
+  local hard = math.abs(pc.last or 0) > 0.1
+  local wrong = hard and (math.abs(S.w.r) > 1.5 or (e * S.w.p < 0 and math.abs(S.w.p) > 1.5 and math.abs(e) > 10 * RAD))
+  pc.bad = wrong and (pc.bad or 0) + dt or math.max(0, (pc.bad or 0) - dt * 0.5)
+  if pc.bad > 0.2 then
+    S.restFor, S.pc = 3, nil
+    if (S.restSaid or 0) < 20 then
+      S.restSaid = (S.restSaid or 0) + 1
+      vh.log(string.format("%s: the pushes aren't holding the bike (pitch %.0f, asked %.0f, turning %.1f / roll " ..
+        "%.1f rad/s, heading %.0f): resting them for 3 s", TAG, S.pitch / RAD, pc.target / RAD, S.w.p, S.w.r,
+        S.prevO and math.atan(S.prevO.F.x, S.prevO.F.y) / RAD or 0))
+    end
+    return
+  end
+  pc.last = u
+  rotPush(car, u, nil, nil, GROUND_MOST)
   S.pcUsed = true
 end
 
@@ -1071,7 +1098,7 @@ end
 local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -10000}
 local REC_MOST, REC_RING = 3000, 24
 local REC_HEAD = "t_ms,dt_ms,mode,z,hag,speed,vz,pitch,roll,wp,wy,wr,air,all,thr,brk,ly,lx,needle,target,up,uy,ur," ..
-  "gain_p,gain_y,gain_r,gain_ground,held,cap,gear"
+  "hdg,x,y,gain_ground,held,cap,gear"
 
 local function recMode()
   if S.loopOut then return "loop" end
@@ -1100,11 +1127,12 @@ local function recTick(now, dt, pad, throttle, brake, cap)
   local mode = recMode()
   local p = S.pushed or {p = 0, y = 0, r = 0}
   local row = string.format("%.0f,%.1f,%s,%.2f,%.2f,%.1f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f," ..
-    "%s,%s,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%d", now, dt * 1000, mode, S.pos and S.pos.z or 0, S.hag or -1,
+    "%s,%s,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%d", now, dt * 1000, mode, S.pos and S.pos.z or 0, S.hag or -1,
     S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r, S.inAir and 1 or 0, S.onAll and 1 or 0,
     throttle, brake, pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
     S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "", S.pc and string.format("%.1f", S.pc.target / RAD) or "",
-    p.p, p.y, p.r, S.gain.p, S.gain.y, S.gain.r, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear)
+    p.p, p.y, p.r, S.prevO and math.atan(S.prevO.F.x, S.prevO.F.y) / RAD or 0, S.pos and S.pos.x or 0,
+    S.pos and S.pos.y or 0, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear)
   if mode ~= "ride" then REC.hot = now + 500 end
   if now <= REC.hot then
     for _, r in ipairs(REC.ring) do REC.rows[#REC.rows + 1] = r end
