@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.2"
+local VERSION = "0.5.3"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -1585,12 +1585,14 @@ local function pausedNow(now)
 end
 
 local function leave(now)
+  -- (first of all: with no bike the mod keeps no button from the game, the open menu's neither. Up to 0.5.2 the
+  -- mod turned off in its menu left the D-pad and the face buttons kept from the game until it was turned on again)
+  S.ready, S.geared = false, false
   release(S.car, now)
   if S.combo then comboBank(now) end
   S.wh, S.air, S.lift, S.setDown, S.hop, S.hopPush, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
   S.pc, S.pushed = nil, nil
   recWrite(now)
-  S.ready = false
 end
 
 local function tick(now, dt)

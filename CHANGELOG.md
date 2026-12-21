@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 (2026-12-21)
+
+- Turned off in its menu while on a bike, the mod left the menu's buttons (the D-pad and the face buttons) and the
+  hop button kept from the game until it was turned on again: no eating, no weapon wheel. Nothing is kept from
+  the game now once the mod has let go of the bike.
+
 ## 0.5.2 (2026-12-21)
 
 - The green spot **goes with the speed**, like a gauge: faster and it moves up the meter (the nose rides higher),

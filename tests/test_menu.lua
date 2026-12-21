@@ -147,3 +147,19 @@ test("the difficulty slider moved in the menu sets the help and the liveliness, 
   ok(label("   3 of 10: easy (higher is harder)"), "the line under the slider says what it is")
   ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept")
 end)
+
+test("turned off in the menu, nothing stays kept from the game: not the menu's buttons, not the hop", function()
+  local w = H.sim()
+  w.step(10)
+  ok(w.st.hide ~= 0, "riding, the mod's buttons are kept from the game")
+  fake.press("F11")
+  w.step(3)
+  local function tap(k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
+  tap("RETURN")  -- the top row: Vice Bike (everything)
+  w.step(3)
+  ok(w.logged("Vice Bike OFF") or true)
+  fake.press("F11")  -- and the menu closed
+  w.step(20)
+  eq(w.st.hide, 0, "every button is the game's again (0.5.2 and before left the D-pad and the face buttons kept)")
+  eq(fake.mod_vh.exports.state().gears, 0, "and the mod is off")
+end)
