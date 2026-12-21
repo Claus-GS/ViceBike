@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 (2026-12-21)
+
+- The menu has its own colours, as Vice Shift's has since its new look (plum and hot pink): the same window in
+  sea green, so the two aren't taken for each other. (`vh.ui.push_color`, where ViceHook has it.)
+
 ## 0.7.2 (2026-12-21)
 
 The wheelie the mod carries (`wheelie_guide = false`):

@@ -180,3 +180,25 @@ test("turned off in the menu, nothing stays kept from the game: not the menu's b
   eq(w.st.hide, 0, "every button is the game's again (0.5.2 and before left the D-pad and the face buttons kept)")
   eq(fake.mod_vh.exports.state().gears, 0, "and the mod is off")
 end)
+
+test("the menu is the same window as Vice Shift's in its own colour: sea green, not plum", function()
+  local w = H.sim()
+  w.step(10)
+  fake.press("F11")
+  w.step(2)
+  local green, plum = false, false
+  for _, d in ipairs(fake.draws) do
+    for _, c in ipairs({d.color, d.c, d.a, d.b}) do
+      if c == 0x062420EC or c == 0x0C4F45FF then green = true end
+      if c == 0x1C0B26EC or c == 0x4A1640FF then plum = true end
+    end
+  end
+  ok(green, "the window and its title bar are sea green")
+  ok(not plum, "and not Vice Shift's plum")
+  -- the colours are the menu's only: what is drawn once it is shut is as it was
+  fake.press("F11")
+  w.step(3)
+  for _, d in ipairs(fake.draws) do
+    ok(d.color ~= 0x062420EC and d.color ~= 0x0C4F45FF, "nothing of the menu's colours is left on the screen")
+  end
+end)

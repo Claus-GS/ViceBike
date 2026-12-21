@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.7.2"
+local VERSION = "0.7.3"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -260,7 +260,7 @@ local INPUT_BRAKE = vh.joaat("INPUT_VEH_BRAKE")
 local HAS = {
   draw = vh.has("draw.rect"), pad = vh.has("pad"), screen = vh.has("screen"), ui = vh.has("ui.window"),
   game_time = vh.has("game_time"), claim = vh.has("input_claim"),
-  gradient = vh.has("draw.gradient"), layers = vh.has("layer_begin"),
+  gradient = vh.has("draw.gradient"), layers = vh.has("layer_begin"), tint = vh.has("ui.push_color"),
 }
 
 -- ---- maths ---------------------------------------------------------------------------------------------------------
@@ -1565,6 +1565,11 @@ end
 -- It is kept light: the track (and the disc) is drawn once into a layer, so a frame is that layer, two dots and
 -- the metres (four things drawn; the bar it replaces was twelve).
 local DIAL = {R = 30, SWEEP = 135 * RAD}
+-- The menu window's own colours, as Vice Shift's menu has its own since its Dec 21 look (plum and hot pink): the
+-- same window in sea green, the dial's green, so one menu isn't taken for the other ("take inspiration from Vice
+-- Shift, but change the colour so there's a known difference between one and the other").
+DIAL.MENU = {bg = 0x062420EC, bar = 0x0C4F45FF, accent = 0x1FCF96FF, hot = 0x6CF08A38, box = 0x1F5E55FF,
+  dim = 0xC2ECDFFF}
 function DIAL.dot(g, x, y, d, c)
   if HAS.gradient then
     vh.draw.gradient(x - g.W(d / 2), y - g.H(d / 2), g.W(d), g.H(d), c, c, false, g.H(d / 2))
@@ -2271,7 +2276,13 @@ local function statusLine()
 end
 
 local function menu()
-  local regear = false
+  local regear, tinted = false, 0
+  if HAS.tint then
+    for name, c in pairs(DIAL.MENU) do
+      vh.ui.push_color(name, c)
+      tinted = tinted + 1
+    end
+  end
   local open = vh.ui.window(MENU, 0.04, 0.02, 0.27, function()
     -- ViceHook keeps a window's cursor where it was left; a row that can't be stood on moves it to the next that can.
     -- So the first frame of each opening has only the top row and empty rows under it: the cursor is on the top row.
@@ -2341,6 +2352,7 @@ local function menu()
     end
     if vh.ui.button("Close (" .. (cfg.key_menu ~= "" and cfg.key_menu or "Esc") .. ")") then S.closeMenu = true end
   end)
+  if tinted > 0 then vh.ui.pop_color(tinted) end
   if regear then S.ready = false end
   if not open or S.closeMenu then
     S.menuOpen, S.closeMenu = false, false
