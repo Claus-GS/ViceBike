@@ -15,8 +15,8 @@ local function balance(w, frames)
       -- a stoppie is carried on the brake
       w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
     elseif b then
-      -- the throttle carries it (a third holds the balance point), the brake saves it, the stick trims
-      w.step(1, math.max(0, math.min(1, 0.3 - 1.2 * b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
+      -- the throttle carries it (state().hold holds the balance point), the brake saves it, the stick trims
+      w.step(1, math.max(0, math.min(1, (s.hold or 0.6) - b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
     else
       w.step(1, 0.6, 0, 0, 0)
     end
@@ -189,7 +189,7 @@ for _, kind in ipairs({"motorbike", "quad", "bicycle"}) do
   end)
 end
 
-test("the throttle carries the wheelie: wide open it goes over, a third holds it, shut it drops, the brake saves it",
+test("the throttle carries the wheelie: wide open it goes over, held it holds, shut it drops, the brake saves it",
 function()
   local function up()
     local w = H.sim({config = RAW})
@@ -198,10 +198,12 @@ function()
     balance(w, 90)
     return w
   end
-  -- a third of the throttle, stick let go: near the balance point for two seconds
+  -- the holding throttle, stick let go: near the balance point for two seconds
   local w = up()
-  w.step(120, 0.3, 0, 0, 0)
-  eq(state().wheelie, "wheelie", "a third of the throttle holds it")
+  local hold = state().hold
+  ok(hold >= 0.5 and hold <= 0.8, "a throttle the bike keeps its speed on: " .. tostring(hold))
+  for _ = 1, 120 do w.step(1, state().hold, 0, 0, 0) end
+  eq(state().wheelie, "wheelie", "the holding throttle holds it")
   -- wide open, stick let go: over the back
   local guard = 0
   while state().wheelie and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
@@ -214,6 +216,12 @@ function()
   guard = 0
   while state().wheelie and guard < 240 do w.step(1, 0, 0, 0, 0) guard = guard + 1 end
   ok(w.logged("ended: fall"), "throttle shut, the front comes down")
+  -- a quarter of the throttle is too little, even with the stick held right back (the 0.4.0 ride: 40 km/h in the green)
+  fake.reset()
+  w = up()
+  guard = 0
+  while state().wheelie and guard < 360 do w.step(1, 0.25, 0, 0, 1) guard = guard + 1 end
+  ok(w.logged("ended: fall"), "a quarter throttle and the stick back: the front comes down")
   -- going over, the brake brings it back
   fake.reset()
   w = up()

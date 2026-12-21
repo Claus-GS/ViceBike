@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 (2026-12-20)
+
+- The green of the balance meter is no longer a crawl. In the 0.4.0 ride it was a quarter of the throttle and
+  40 km/h in any gear. The throttle that holds the balance point is now one the bike keeps its speed or gains on,
+  and it rises with the speed: half the throttle low in a gear, four fifths at its limiter, where it is time to
+  shift up.
+- The stick trims less (a stick held right back no longer makes up for a shut throttle).
+- A bike the game's own wheelie carries far over the angle asked for comes back to it without sinking through.
+
 ## 0.4.0 (2026-12-20)
 
 First version that rides right in the game, on motorbikes and a quad (wheelies of 20 seconds in the log).

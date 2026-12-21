@@ -10,8 +10,8 @@ local function balance(w, frames)
       -- a stoppie is carried on the brake
       w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
     elseif b then
-      -- the throttle carries it (a third holds the balance point), the brake saves it, the stick trims
-      w.step(1, math.max(0, math.min(1, 0.3 - 1.2 * b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
+      -- the throttle carries it (state().hold holds the balance point), the brake saves it, the stick trims
+      w.step(1, math.max(0, math.min(1, (s.hold or 0.6) - b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
     else
       w.step(1, 0.6, 0, 0, 0)
     end

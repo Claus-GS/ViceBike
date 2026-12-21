@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.4.0"
+local VERSION = "0.4.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -449,7 +449,13 @@ local function pitchRamp(car, goal, rate, dt)
   local lead = math.abs(S.pitch) > math.abs(goal) and PC.LEAD_DOWN or PC.LEAD
   pc.target = clamp(pc.target, S.pitch - lead, S.pitch + lead)
   local e = pc.target - S.pitch
-  pc.i = clamp(pc.i + PC.KI * e * dt, -PC.I_MOST, PC.I_MOST)
+  -- (the share that builds up builds a third as fast while the bike is far over the angle asked for, as when the
+  -- game's own wheelie carries it up: it would be wound up by the time the bike is back, and take it on down
+  -- through. Back at the angle, some of it is let go.)
+  local carried = math.abs(S.pitch) > math.abs(pc.target) and math.abs(e) > 10 * RAD  -- (far over the angle)
+  pc.i = clamp(pc.i + PC.KI * (carried and 0.35 or 1) * e * dt, -PC.I_MOST, PC.I_MOST)
+  if pc.eWas and pc.eWas * e < 0 then pc.i = pc.i * 0.6 end  -- (back at the angle: some of it is let go)
+  pc.eWas = e
   local alpha = clamp(PC.KP * e - PC.KD * S.w.p + pc.i, -ALPHA_MOST, ALPHA_MOST)
   if math.abs(S.roll) > ROLL_MOST then return end
   -- The watch on the pushes: pushed a fair amount for a fifth of a second and the bike rolls hard, or runs fast
@@ -665,7 +671,9 @@ end
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
 local SPAN = 16 * RAD        -- how far the bike's angle moves for a whole needle
 -- the needle a second: at full throttle, with it shut, at the full stick, on the brake
-local GAS, DROP, LEAN, BRAKE = 1.5, 0.45, 0.7, 2.5
+local GAS, LEAN, BRAKE = 2.0, 0.45, 2.5
+local HOLD_LOW, HOLD_REV = 0.5, 0.3   -- the throttle that holds the balance point: low in the gear, and more by its top
+local STOPPIE_GAS, STOPPIE_HOLD = 1.5, 0.3
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the middle at 100 % (1/s)
 local EASE_IN = 1.0          -- seconds over which the needle comes alive
@@ -805,13 +813,20 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local diff = cfg.balance_difficulty
   local inst = (INST0 + INST_GROW * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease
   -- What moves the needle is what moves a real wheelie. The engine carries it: the throttle lifts the front, and
-  -- shut it drops (a third of the throttle holds it at the balance point, lower down it takes more). The brake
+  -- shut it drops. The brake
   -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
   -- the stick, only trims. A stoppie the other way round: the brake carries it, the throttle lets it down.
   local stop = math.max(brake, pad and pad.a and 1 or 0)
   local gas, lean, off = throttle, sy, stop
   if stoppie then gas, lean, off = stop, -sy, throttle end
-  local input = GAS * gas - DROP + LEAN * lean - BRAKE * off
+  -- The throttle that holds the needle still at the balance point is one the bike keeps its speed on, and more the
+  -- further up its gear it is: half the throttle low in the gear, four fifths at the limiter (time to shift up).
+  -- Under it the front comes down, over it the front goes up. (0.4.0 held on a third, and less with the stick held
+  -- back: in the 0.4.0 ride the green was a quarter throttle and 40 km/h in any gear. The stick counts for less now.)
+  local top = S.geared and S.tops and S.tops[S.gear] or 30
+  local hold = stoppie and STOPPIE_HOLD or (HOLD_LOW + HOLD_REV * clamp(S.speed / top, 0, 1))
+  wh.hold = hold
+  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + LEAN * lean - BRAKE * off
   -- the wheelie assist: so much of the needle's running away is taken off and a pull to the middle put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
   -- by itself; let go and the assist is off and the needle is on its way down.
@@ -1785,7 +1800,7 @@ vh.exports.state = function()
     wheelie = S.wh and S.wh.kind, needle = S.wh and S.wh.b, distance = S.wh and S.wh.dist,
     air = S.air ~= nil, hop = S.hop and S.hop.charge, gain = {p = S.gain.p, y = S.gain.y, r = S.gain.r},
     sign = {p = S.sign.p, y = S.sign.y, r = S.sign.r}, latch = S.air and S.air.latch or false,
-    target = S.pc and S.pc.target, hopGain = S.hopGain, groundGain = GROUND_GAIN,
+    target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, hopGain = S.hopGain, groundGain = GROUND_GAIN,
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
   }
