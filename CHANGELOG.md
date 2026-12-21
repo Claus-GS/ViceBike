@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8 (2026-12-21)
+
+- Lighter on the game. The balance meter itself costs next to nothing (a dozen rectangles), but the ride recorder
+  saved its whole file, half a megabyte by then, half a second after every wheelie: a possible hitch just as the
+  meter went away. It now keeps a row every 30 ms and the newest thousand, and saves at most every 20 seconds,
+  only while just riding. A save that takes 4 ms or more is said in `ViceHook.log`.
+- "Record rides (for tuning)" in the menu turns the recorder off and on.
+
 ## 0.5.7 (2026-12-21)
 
 - The bunny hop by a **flick of the left stick**: a quick pull back and at once a push forward, as a rider hops a

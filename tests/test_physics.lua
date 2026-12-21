@@ -120,6 +120,34 @@ test("the ride recorder writes what the bike did to bikelog-<model>.csv", functi
   ok(w.logged("Vice Bike: wheelie "), "and a line in the log for the wheelie")
 end)
 
+test("the recorder stays light: the file is saved at most every 20 seconds and keeps about a thousand rows", function()
+  local w = H.sim({config = H.with({balance_assist = 100})})
+  local vh, saves, biggest = fake.mod_vh, {}, 0
+  local write = vh.write_file
+  vh.write_file = function(name, text)
+    if name:find("^bikelog") then
+      saves[#saves + 1] = fake.now
+      local _, rows = text:gsub("\n", "\n")
+      biggest = math.max(biggest, rows)
+    end
+    return write(name, text)
+  end
+  w.step(30)
+  w.rollTo(8)
+  for _ = 1, 12 do                       -- a dozen wheelies, each put down again: two minutes of riding
+    for _ = 1, 40 do w.step(1, 1, 0, 0, 1) end
+    w.step(360, 0.6, 0, 0, 1)
+    local guard = 0
+    while state().wheelie and guard < 300 do w.step(1, 0, 0, 0, -1) guard = guard + 1 end
+    w.step(200, 0.3)
+  end
+  ok(#saves >= 2, "it does save: " .. #saves)
+  for i = 2, #saves do
+    ok(saves[i] - saves[i - 1] >= 20000, "saves " .. (saves[i] - saves[i - 1]) .. " ms apart")
+  end
+  ok(biggest > 300 and biggest <= 1202, "rows in the file: " .. biggest)
+end)
+
 test("record = false keeps no file", function()
   local w = H.sim({config = H.with({record = false})})
   w.step(30)

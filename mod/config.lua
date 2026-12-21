@@ -96,7 +96,7 @@ return {
   bike_models = {             -- motorbikes the mod doesn't know by name are found by the way they lean into turns
     -- "newbike",              -- (a few corners); name one here to have it from the first metre
   },
-  record = true,              -- every tick of a wheelie, a hop or a jump goes to bikelog-<model>.csv beside this file
-                              -- (the newest 3000): what the bike did and what the mod pushed, for tuning it
+  record = true,              -- each wheelie, hop and jump goes to bikelog-<model>.csv beside this file (the newest
+                              -- thousand rows, saved at most every 20 s): what the bike did and what the mod pushed
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
 }

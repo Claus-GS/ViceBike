@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.7"
+local VERSION = "0.5.8"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -67,7 +67,7 @@ local MENU_KEYS = {
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
-  trick_slowmo = true, score = true, hud = true,
+  trick_slowmo = true, score = true, hud = true, record = true,
 }
 
 -- SDL_GamepadButton numbers (what ViceShift.asi's "hide" bits are), the buttons vh.pad() reads, and their names
@@ -1285,11 +1285,14 @@ end
 -- ---- the ride recorder ---------------------------------------------------------------------------------------------
 -- With record on, every tick of a wheelie, a hop, a jump or a landing (and half a second before and after) goes to
 -- bikelog-<model>.csv beside config.lua: what the bike did, what the pad asked and what the mod pushed. That is what
--- shows how the game takes the pushes. The newest 3000 ticks are kept; the file is written when the bike is back
--- to plain riding, at most every five seconds.
+-- shows how the game takes the pushes. The newest thousand rows are kept; the file is written when the bike is back
+-- to plain riding, at most every twenty seconds. "Record rides" in the menu (record in config.lua) turns it off.
 
-local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -10000}
-local REC_MOST, REC_RING = 3000, 24
+local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -10000,
+  MOST = 1000, RING = 12, EVERY_MS = 30, SAVE_MS = 20000}
+-- (kept light: a row every 30 ms at most, the last thousand rows, and the file, some 170 KB, saved no more than
+-- every 20 seconds and only while just riding. Up to 0.5.7 it was every tick, 3000 rows and half a megabyte saved
+-- half a second after every wheelie, which could be felt as a hitch as the meter went away.)
 local REC_HEAD = "t_ms,dt_ms,mode,z,hag,speed,vz,pitch,roll,wp,wy,wr,air,all,thr,brk,ly,lx,needle,target,up,uy,ur," ..
   "hdg,x,y,gain_ground,held,cap,gear,spot"
 
@@ -1308,7 +1311,14 @@ local function recWrite(now)
   if not (REC.dirty and S.name) then return end
   REC.dirty, REC.wroteAt = false, now
   local name = "bikelog-" .. S.name:gsub("[^%w_%-]", "") .. ".csv"
+  local t0 = vh.ticks()
   local good, err = pcall(vh.write_file, name, REC_HEAD .. "\n" .. table.concat(REC.rows, "\n") .. "\n")
+  local took = vh.ticks() - t0
+  if took >= 4 and (REC.slowSaid or 0) < 5 then
+    REC.slowSaid = (REC.slowSaid or 0) + 1
+    vh.log(string.format("%s: saving the ride recording took %d ms (%d rows): \"Record rides\" in the menu " ..
+      "turns it off", TAG, took, #REC.rows))
+  end
   if not good and not REC.failed then
     REC.failed = true
     vh.log(TAG .. ": can't write " .. name .. ": " .. tostring(err))
@@ -1317,6 +1327,8 @@ end
 
 local function recTick(now, dt, pad, throttle, brake, cap)
   if not cfg.record or REC.failed then return end
+  if now - (REC.rowAt or -1000) < REC.EVERY_MS then return end
+  REC.rowAt = now
   local mode = recMode()
   local p = S.pushed or {p = 0, y = 0, r = 0}
   local row = string.format("%.0f,%.1f,%s,%.2f,%.2f,%.1f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f," ..
@@ -1334,15 +1346,15 @@ local function recTick(now, dt, pad, throttle, brake, cap)
     REC.ring = {}
     REC.rows[#REC.rows + 1] = row
     REC.dirty = true
-    if #REC.rows > REC_MOST + 500 then
-      local keepFrom, rows = #REC.rows - REC_MOST, {}
+    if #REC.rows > REC.MOST + 200 then
+      local keepFrom, rows = #REC.rows - REC.MOST, {}
       for i = keepFrom + 1, #REC.rows do rows[#rows + 1] = REC.rows[i] end
       REC.rows = rows
     end
   else
     REC.ring[#REC.ring + 1] = row
-    if #REC.ring > REC_RING then table.remove(REC.ring, 1) end
-    if REC.dirty and now - REC.wroteAt >= 5000 then recWrite(now) end
+    if #REC.ring > REC.RING then table.remove(REC.ring, 1) end
+    if REC.dirty and now - REC.wroteAt >= REC.SAVE_MS then recWrite(now) end
   end
 end
 
@@ -1875,6 +1887,7 @@ local function menu()
     vh.ui.separator()
     checkbox("score", "Show trick score")
     checkbox("hud", "Show gear and balance meter")
+    checkbox("record", "Record rides (for tuning)")
     if vh.ui.button("Reset all settings") then
       vh.store.delete("menu")
       cfg = loadConfig()

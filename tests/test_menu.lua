@@ -23,7 +23,7 @@ test("F11 opens it, with everything on one page that fits the screen", function(
     "   5 of 10: normal (higher is harder)",
     "Too far back flips you off", "HOPS AND AIR TRICKS", "Bunny hop (stick flick or R3)", "Hop height (m)",
     "Flips and spins in the air", "GEARS", "Manual gears (Circle / Square)", "Clutch on L1",
-    "Show trick score", "Reset all settings", "Close (F11)"}) do
+    "Show trick score", "Record rides (for tuning)", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   ok(not label("Wheelie angle (degrees)"), "no angle to set: it is the green spot's")
