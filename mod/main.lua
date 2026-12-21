@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.12"
+local VERSION = "0.5.13"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -1491,9 +1491,9 @@ local function drawHopCharge(g)
   vh.draw.rect(x, y, g.W(w * (S.hop.charge or 0)), g.H(h), (S.hop.charge or 0) >= 1 and GREEN or WHITE)
 end
 
--- The trick score: a small panel in the look of the dial and Vice Shift's panels, under the dial (right of the
--- bike, not across it): the points in white, the multiplier in green, the time left to land the next trick as a
--- thin green line, and the tricks' names in one dim line under it.
+-- The trick score: small, under the dial (right of the bike, not across it), on no background of its own: the
+-- points in white, the multiplier in green beside them, the time left to land the next trick as a thin green
+-- line, and the tricks' names in one dim line under it.
 local function drawCombo(g, now)
   local c = S.combo
   local live = c and c.mult > 0
@@ -1501,18 +1501,12 @@ local function drawCombo(g, now)
   if not live and not sh then return end
   local w, h = 190, 40
   local cx, y = cfg.meter_x, cfg.meter_y + g.H(DIAL.R + 24)
-  local x = cx - g.W(w / 2)
-  if HAS.gradient then
-    vh.draw.gradient(x, y, g.W(w), g.H(h), 0x0A0A0ED8, 0x0A0A0E80, true, g.H(10))
-    vh.draw.gradient(x, y, g.W(w), g.H(h), 0xFFFFFF30, 0xFFFFFF10, true, g.H(10), g.H(1.5))
-  else
-    vh.draw.rect(x, y, g.W(w), g.H(h), 0x0A0A0EB0)
-  end
   if live then
-    vh.draw.text(tostring(math.floor(c.pts + 0.5)), x + g.W(14), y + g.H(7), g.H(26), WHITE, 0, 2)
-    vh.draw.text("x" .. c.mult, x + g.W(w - 14), y + g.H(9), g.H(22), GREEN, 2, 2)
+    vh.draw.text(tostring(math.floor(c.pts + 0.5)), cx - g.W(5), y + g.H(7), g.H(26), WHITE, 2, 2)
+    vh.draw.text("x" .. c.mult, cx + g.W(5), y + g.H(10), g.H(22), GREEN, 0, 2)
     if not S.wh and not S.air and c.grace < COMBO_GRACE then
-      vh.draw.rect(x + g.W(12), y + g.H(h - 5), g.W((w - 24) * c.grace / COMBO_GRACE), g.H(2), GREEN)
+      local lw = w * c.grace / COMBO_GRACE
+      vh.draw.rect(cx - g.W(lw / 2), y + g.H(h - 4), g.W(lw), g.H(2), GREEN)
     end
     local from = math.max(1, #c.list - 2)
     vh.draw.text((from > 1 and "... + " or "") .. table.concat(c.list, " + ", from), cx, y + g.H(h + 5), g.H(14),

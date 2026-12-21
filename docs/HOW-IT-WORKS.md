@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.12 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.13 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 

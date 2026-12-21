@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.13 (2026-12-21)
+
+- The trick score has no dark panel behind it: the numbers and the names stand on the game's picture.
+
 ## 0.5.12 (2026-12-21)
 
 - The trick score in the look of the dial: a small dark panel under it, right of the bike (it was big text
