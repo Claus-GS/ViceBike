@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -37,20 +37,21 @@ local DEFAULTS = {
   protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
   units = "kmh",
   wheelie_assist = true, stoppie_assist = true, balance_point = 34, balance_point_bicycle = 28,
-  balance_point_quad = 24, balance_difficulty = 1.0, loop_out = true, soft_set_down = true,
-  pad_hop = "a", pad_hop_bicycle = "x", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
+  balance_point_quad = 24, balance_difficulty = 1.0, balance_assist = 70, loop_out = true, soft_set_down = true,
+  hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
   score = true, hud = true, hud_scale = 1.0,
   pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
   key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
-  skip_models = {}, debug = false, record = true,
+  skip_models = {}, quad_models = {}, debug = false, record = true,
 }
 local RANGES = {
   gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
   low_gear_pull = {1, 2.5}, clutch_kick = {0, 3}, balance_point = {12, 60}, balance_point_bicycle = {12, 60},
-  balance_point_quad = {10, 50}, balance_difficulty = {0.3, 2.5}, hop_height = {0.2, 2.5},
+  balance_point_quad = {10, 50}, balance_difficulty = {0.3, 2.5}, balance_assist = {0, 100},
+  hop_height = {0.2, 2.5},
   hop_height_bicycle = {0.2, 2.5}, hop_height_quad = {0.2, 2.5}, flip_speed = {90, 720}, spin_speed = {90, 900},
   roll_speed = {90, 720}, hud_scale = {0.5, 2},
 }
@@ -60,7 +61,8 @@ local MENU_KEYS = {
   mod_on = true, gears_on = true, gears = true, quad_gears = true, spacing = true, shift_time = true,
   protect_downshift = true, low_gear_pull = true, clutch = true, clutch_kick = true, limiter_buzz = true,
   wheelie_assist = true, stoppie_assist = true, balance_point = true, balance_point_bicycle = true,
-  balance_point_quad = true, balance_difficulty = true, loop_out = true, soft_set_down = true, hop_height = true,
+  balance_point_quad = true, balance_difficulty = true, balance_assist = true, loop_out = true, soft_set_down = true,
+  hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
   trick_slowmo = true, score = true, hud = true,
@@ -153,7 +155,10 @@ end
 local BICYCLES = set({"aphid", "bmx", "cruiser", "crusher", "eboost", "erode", "lombike", "nimbe", "scorcher",
   "tribike"})
 local NOT_BIKES = set({"mobilityscooter", "wheelchair"})
-local QUADS = set({"blast", "blazer4", "verus"})
+local QUADS = set({"blast", "blazer", "blazer2", "blazer3", "blazer4", "blazer5", "verus"})
+for _, n in ipairs(type(cfg.quad_models) == "table" and cfg.quad_models or {}) do
+  if type(n) == "string" then QUADS[n:lower()] = true end
+end
 local SKIP = set(type(cfg.skip_models) == "table" and cfg.skip_models or {})
 
 -- What each kind of bike is like. arm: how far ahead of and behind its middle a turning push is made (metres).
@@ -263,9 +268,9 @@ local function hideMask()
   if not S.ready or S.skip then return 0 end
   local m = 0
   if S.kind == KIND.bicycle then
-    m = m | bit(cfg.pad_hop_bicycle)
+    if cfg.hop then m = m | bit(cfg.pad_hop_bicycle) end
   else
-    m = m | bit(cfg.pad_hop)
+    if cfg.hop then m = m | bit(cfg.pad_hop) end
     if S.geared then
       m = m | bit(cfg.pad_up) | bit(cfg.pad_down)
       if cfg.clutch then m = m | bit(cfg.pad_clutch) end
@@ -353,18 +358,19 @@ end
 -- ---- the turning pushes --------------------------------------------------------------------------------------------
 -- Two equal and opposite pushes, one at each end of the bike (or each side, for a roll), turn it about its middle
 -- without moving it. Each is an impulse in the bike's own axes, scaled by its mass. S.gain[axis] is how much turning
--- speed a push of 1 m/s at the arm gives, and S.sign[axis] which way the game takes it: both are learnt in the air,
--- where nothing else turns the bike, and kept for each model. In the air the mod asks for a turning speed (steer).
--- On the ground, where the ground pushes back and a hard push would throw the bike up, it asks for an angle instead
--- (pitchRamp): a small push each frame that takes the nose to an angle and holds it there, never more than
--- GROUND_MOST in one frame.
+-- speed a push of 1 m/s at the arm gives: about 3 rad/s in the air, and on the ground, where the bike turns about
+-- the wheel that stands, about GROUND_GAIN (a quad in the game: 1.2 to 2.5, from a ride's recording). Neither the
+-- gains nor which way a push turns the bike are learnt as it goes any more: in the game the bike's own lean, the
+-- rider and the ground turn it too, at the same moments as the pushes, and what was "learnt" from that turned the
+-- pitch push round and threw the bike over (0.2.0). In the air the mod asks for a turning speed (steer). On the
+-- ground it asks for an angle (pitchRamp): a small push each frame that takes the nose to an angle and holds it
+-- there, never more than GROUND_MOST in one frame.
 
 local ROT_MOST = 0.45       -- m/s at each end in one frame, in the air
-local GROUND_MOST = 0.6     -- and on the ground at the very most (the push for ALPHA_MOST is usually far less)
-local ALPHA_MOST = 26       -- rad/s2: the most turning acceleration asked for on the ground
-local GROUND_GAIN = 0.45    -- on the ground a push turns the bike about the wheel that stands, not about its middle:
-                            -- about this share of what it does in the air, until groundLearn knows better
-local GAIN_MIN, GAIN_MAX = 0.4, 25
+local GROUND_MOST = 0.4     -- and on the ground
+local ALPHA_MOST = 22       -- rad/s2: the most turning acceleration asked for on the ground
+local GROUND_GAIN = 1.5     -- rad/s for a push of 1 m/s on the ground
+local ROLL_MOST = 30 * RAD  -- leaning further than this no pitch push is given: on one wheel it would only twist
 
 local function rotPush(car, up, left, right, most)
   if S.noRot then return end
@@ -412,78 +418,24 @@ end
 -- less for the turning speed there is already, and a share that builds up while the bike hangs short of the angle
 -- (what gravity takes: learnt in half a second, and forgotten when the wheelie is over). That holds a bike steady
 -- whether the game makes two or three times more or less of a push than the mod thinks.
-local PC = {KP = 30, KD = 9, KI = 55, I_MOST = 16, LEAD = 12 * RAD}
-
--- How much turning speed a push gives on the ground (rad/s for each m/s), learnt while the mod holds the nose up.
--- There gravity turns the bike too, so both are fitted at once to what the bike did after each push: the change in
--- its turning speed is so much for the push and so much for the time (recursive least squares, forgetting slowly).
--- Used once thirty pushes have been seen, and never taken for more than four times more or less than the guess. A
--- push that turns the bike the other way is taken the other way round from then on.
-local WRONG_FROM, WRONG_WAY, WRONG_GIVEN = 6 * RAD, 4 * RAD, 0.1
-local GL = {U = 0.1, T = 0.02, FORGET = 0.99, MIN = 30}
-local function groundGain()
-  local guess = S.gain.p * GROUND_GAIN
-  local g = S.gl
-  if not g or g.n < GL.MIN or g.a <= 0 then return guess end
-  return clamp(g.a / GL.U, guess * 0.25, guess * 4)
-end
-
--- The pitch push turned the bike the other way: from now on it is given the other way round.
-local function wrongWay()
-  S.sign.p, S.gl, S.pc, S.learnt = -S.sign.p, nil, nil, true
-  vh.log(TAG .. ": on the ground the game turns the bike the other way for a push about its pitch axis: " ..
-    "pushed the other way from now on")
-end
-
-local function groundLearn(u, dw, dt)
-  local g = S.gl
-  if not g then
-    g = {a = (S.glStart or S.gain.p * GROUND_GAIN) * GL.U, c = -0.1, p11 = 1, p12 = 0, p22 = 1, n = 0}
-    S.gl = g
-  end
-  local x1, x2 = u / GL.U, dt / GL.T
-  local k1, k2 = g.p11 * x1 + g.p12 * x2, g.p12 * x1 + g.p22 * x2
-  local den = GL.FORGET + x1 * k1 + x2 * k2
-  local err = clamp(dw - (g.a * x1 + g.c * x2), -0.5, 0.5)  -- (a knock is no push's doing)
-  g.a, g.c = g.a + k1 / den * err, g.c + k2 / den * err
-  local p11 = math.min((g.p11 - k1 * k1 / den) / GL.FORGET, 2)
-  local p22 = math.min((g.p22 - k2 * k2 / den) / GL.FORGET, 2)
-  local p12 = (g.p12 - k1 * k2 / den) / GL.FORGET
-  local lim = math.sqrt(math.max(p11 * p22, 0)) * 0.999
-  g.p11, g.p22, g.p12 = p11, p22, clamp(p12, -lim, lim)
-  g.n = g.n + 1
-  if g.n >= 20 and g.a < -0.3 * GL.U and not S.signSure then
-    wrongWay()
-  elseif g.n >= 60 and g.a > 0.3 * GL.U then
-    S.signSure = true
-  end
-end
+local PC = {KP = 30, KD = 9, KI = 55, I_MOST = 16, LEAD = 12 * RAD, LEAD_DOWN = 30 * RAD}
 
 local function pitchRamp(car, goal, rate, dt)
   local pc = S.pc
   if not pc then
-    pc = {i = 0, target = S.pitch, from = S.pitch, given = 0}
+    pc = {i = 0, target = S.pitch}
     S.pc = pc
   end
   local step = rate * dt
   pc.target = pc.target + clamp(goal - pc.target, -step, step)
-  pc.target = clamp(pc.target, S.pitch - PC.LEAD, S.pitch + PC.LEAD)
+  -- (a bike steeper than asked, as when the game's own wheelie runs on up, is brought back harder than one is lifted)
+  local lead = math.abs(S.pitch) > math.abs(goal) and PC.LEAD_DOWN or PC.LEAD
+  pc.target = clamp(pc.target, S.pitch - lead, S.pitch + lead)
   local e = pc.target - S.pitch
   pc.i = clamp(pc.i + PC.KI * e * dt, -PC.I_MOST, PC.I_MOST)
   local alpha = clamp(PC.KP * e - PC.KD * S.w.p + pc.i, -ALPHA_MOST, ALPHA_MOST)
-  local u = alpha * dt / groundGain()
-  -- The wrong-way guard: started from level, where gravity can't tip the bike further, pushed towards the goal and
-  -- gone WRONG_WAY the other way instead: the game takes the push the other way round. Found in a quarter of a
-  -- second, before the bike is thrown on its nose.
-  if not S.signSure and math.abs(pc.from) < WRONG_FROM then
-    local dir = goal >= pc.from and 1 or -1
-    pc.given = pc.given + u * dir
-    if pc.given > WRONG_GIVEN and (S.pitch - pc.from) * dir < -WRONG_WAY then
-      wrongWay()
-      return
-    end
-  end
-  rotPush(car, u, nil, nil, GROUND_MOST)
+  if math.abs(S.roll) > ROLL_MOST then return end
+  rotPush(car, alpha * dt / GROUND_GAIN, nil, nil, GROUND_MOST)
   S.pcUsed = true
 end
 
@@ -491,30 +443,14 @@ end
 -- is what a push gives: the gain moves a little towards it, and a push that turned the bike the other way five
 -- times is taken the other way round from then on. A change far beyond any push, with nothing hit, twice in a
 -- second, turns the pushes off until the mod is loaded again (a game that takes them wrongly).
-local function pushCheck(car, wWas, now, dt)
+local function pushCheck(car, wWas, now)
   local p = S.pushed
   S.pushed = nil
   S.lastPush = p
   if not p or not wWas then return end
-  if S.pcWas and not S.inAir and not S.airWas and not S.noRot then groundLearn(p.p, S.w.p - wWas.p, dt) end
   for _, a in ipairs({"p", "y", "r"}) do
     local u = p[a]
     local dw = S.w[a] - wWas[a]
-    if S.inAir and S.air and math.abs(u) > 0.03 and (S.airFrames or 0) > 2 then
-      local seen = dw / u
-      if seen > 0 then
-        S.gain[a] = clamp(S.gain[a] + (clamp(seen, GAIN_MIN, GAIN_MAX) - S.gain[a]) * 0.12, GAIN_MIN, GAIN_MAX)
-        S.neg[a] = 0
-        S.learnt = true
-      elseif math.abs(u) > 0.06 and seen < -GAIN_MIN then
-        S.neg[a] = (S.neg[a] or 0) + 1
-        if S.neg[a] >= 5 then
-          S.sign[a], S.neg[a], S.learnt = -S.sign[a], 0, true
-          vh.log(string.format("%s: the game turns the bike the other way for a push about its %s axis: pushed " ..
-            "the other way from now on", TAG, a == "p" and "pitch" or (a == "y" and "yaw" or "roll")))
-        end
-      end
-    end
     if math.abs(dw) > 25 and math.abs(u) > 0 and try("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING", car) ~= true then
       if S.rotStrikeAt and now - S.rotStrikeAt <= 1000 then
         S.noRot = true
@@ -691,6 +627,7 @@ end
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
 local SPAN = 16 * RAD        -- how far the bike's angle moves for a whole needle
 local INST0, INST_GROW = 0.45, 0.13  -- the needle's drift away from the middle (1/s), and its growth each second
+local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the middle at 100 % (1/s)
 local CONTROL = 1.2          -- how hard the stick pushes the needle (needle per second at the full stick)
 local EASE_IN = 1.0          -- seconds over which the needle comes alive
 local SET_DOWN_RATE = 70 * RAD
@@ -704,7 +641,9 @@ local BLIP_MS = 250          -- a wheelie lasts through this long off the ground
 local QUIET_MS = 1500        -- after a loop-out the mod pushes nothing for this long
 
 local function stickY(pad)
-  local ly = pad and type(pad.ly) == "number" and pad.ly or 0
+  -- (ViceHook's pad.ly is under zero with the stick pulled back: in a ride's recording the game's own wheelie came
+  -- up with ly at -1. Up to 0.2.0 the mod read it the other way up, and fought the rider's pull.)
+  local ly = pad and type(pad.ly) == "number" and -pad.ly or 0
   if cfg.invert_stick then ly = -ly end
   if math.abs(ly) < 0.15 then return 0 end
   return ly  -- > 0: pulled back
@@ -732,7 +671,7 @@ local function wheelieEnd(now, how)
   S.wh = nil
   if not wh then return end
   S.whEndAt = now
-  if S.gl and S.gl.n >= GL.MIN then S.learnt = true end
+  S.comingDown = true
   local sign = wh.kind == "wheelie" and 1 or -1
   if (S.whSaid or 0) < 40 then
     S.whSaid = (S.whSaid or 0) + 1
@@ -765,7 +704,9 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
       S.lift = nil
       return
     end
-    if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD then
+    -- (a wheelie that has just ended isn't caught again on its way down, unless the stick is pulled back for one)
+    if S.onAll or math.abs(pitch) < 3 * RAD then S.comingDown = nil end
+    if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD and (not S.comingDown or sy > 0.3) then
       if pitch > WH_MIN then wheelieStart("wheelie", now)
       elseif pitch < -WH_MIN and S.speed > 3 and brake > 0.15 then wheelieStart("stoppie", now) end
     end
@@ -804,7 +745,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.airMs = 0
   if S.onAll and a < WH_MIN * 0.6 then wheelieEnd(now, "down") return end
   if S.speed < (stoppie and 1.2 or 0.8) then wheelieEnd(now, "slow") return end
-  if math.abs(S.roll) > 55 * RAD then wheelieEnd(now, "over") return end
+  if math.abs(S.roll) > 45 * RAD then wheelieEnd(now, "over") return end
   wh.t = wh.t + dt
   wh.dist = wh.dist + S.speed * dt
   wh.top = math.max(wh.top, a)
@@ -830,8 +771,18 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   else
     input = sy + (throttle - 0.5) * 0.3 - brake * 1.2
   end
-  local drift = inst * wh.b + 0.28 * diff * ease * wobble(wh.t, wh.seed)
-  wh.b = wh.b + (drift + CONTROL * ease * input) * dt
+  -- the wheelie assist: so much of the needle's running away is taken off and a pull to the middle put in its
+  -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
+  -- by itself; let go and the assist is off and the needle is on its way down.
+  local help = cfg.balance_assist / 100
+  local held = (stoppie and brake > 0.15) or (not stoppie and (throttle > 0.15 or sy > 0.2))
+  if not held then
+    help = 0
+    input = input - 0.6
+  end
+  local drift = (inst * (1 - help) - ASSIST_PULL * help) * wh.b +
+    0.28 * diff * ease * (1 - help) * wobble(wh.t, wh.seed)
+  wh.b = wh.b + (drift + CONTROL * ease * (1 - 0.75 * help) * input) * dt
   if wh.b >= 1 then wheelieEnd(now, "loop") return end
   if wh.b <= -1 then wheelieEnd(now, "fall") return end
   -- hold the bike where the needle says
@@ -989,18 +940,6 @@ local function landTricks(a, airTime)
   return list
 end
 
--- What the air taught about this model's pushes is kept (store.json, "tune").
-local function keepTune()
-  if not (S.learnt and S.name) then return end
-  S.learnt = false
-  local t = vh.store.get("tune", {})
-  if type(t) ~= "table" then t = {} end
-  local function r(x) return math.floor(x * 100 + 0.5) / 100 end
-  t[S.name] = {p = r(S.gain.p), y = r(S.gain.y), r = r(S.gain.r), sp = S.sign.p, sy = S.sign.y, sr = S.sign.r,
-    g = S.gl and S.gl.n >= GL.MIN and r(groundGain()) or S.glStart}
-  vh.store.set("tune", t)
-end
-
 local function airLand(now)
   local a = S.air
   S.air = nil
@@ -1010,7 +949,6 @@ local function airLand(now)
     S.knockUntil = now + 300
     return
   end
-  keepTune()
   -- how it landed: the bike's lean from upright, and how far its nose is from the way it goes
   local tilt = math.acos(clamp(S.U.z, -1, 1))
   local hv = math.sqrt(S.vx * S.vx + S.vy * S.vy)
@@ -1166,7 +1104,7 @@ local function recTick(now, dt, pad, throttle, brake, cap)
     S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r, S.inAir and 1 or 0, S.onAll and 1 or 0,
     throttle, brake, pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
     S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "", S.pc and string.format("%.1f", S.pc.target / RAD) or "",
-    p.p, p.y, p.r, S.gain.p, S.gain.y, S.gain.r, groundGain(), S.pc and S.pc.i or 0, cap or 0, S.gear)
+    p.p, p.y, p.r, S.gain.p, S.gain.y, S.gain.r, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear)
   if mode ~= "ride" then REC.hot = now + 500 end
   if now <= REC.hot then
     for _, r in ipairs(REC.ring) do REC.rows[#REC.rows + 1] = r end
@@ -1304,10 +1242,13 @@ local function setUp(car, me)
   local name = key and vh.model_name and vh.model_name(key)
   S.name = name
   local bike = try("PED::IS_PED_ON_ANY_BIKE", me) == true
+  -- Whatever the game calls a bike is one here: every motorbike, and a quad the lists don't know rides as a
+  -- motorbike (the game has no native that tells them apart; quad_models in config.lua adds a name).
   local kind
-  if name and QUADS[name] then kind = KIND.quad
+  if name and NOT_BIKES[name] then kind = nil
+  elseif name and QUADS[name] then kind = KIND.quad
   elseif name and BICYCLES[name] then kind = KIND.bicycle
-  elseif bike and not (name and NOT_BIKES[name]) then kind = KIND.motorbike end
+  elseif bike then kind = KIND.motorbike end
   S.kind = kind
   S.skip = kind == nil or (name and SKIP[name]) == true
   S.n = kind == KIND.quad and cfg.quad_gears or cfg.gears
@@ -1316,19 +1257,10 @@ local function setUp(car, me)
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.air, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
   S.prevO, S.w, S.vz, S.airSince = nil, {p = 0, y = 0, r = 0}, 0, nil
   S.gain, S.sign, S.neg, S.learnt = {p = 3.0, y = 3.0, r = 3.0}, {p = 1, y = 1, r = 1}, {}, false
-  S.gl, S.glStart, S.pcWas = nil, nil, false
-  local tune = vh.store.get("tune", {})
-  local tn = type(tune) == "table" and name and tune[name]
-  if type(tn) == "table" then
-    for _, a in ipairs({"p", "y", "r"}) do
-      if type(tn[a]) == "number" then S.gain[a] = clamp(tn[a], GAIN_MIN, GAIN_MAX) end
-      if tn["s" .. a] == -1 then S.sign[a] = -1 end
-    end
-    S.glStart = type(tn.g) == "number" and tn.g > 0 and tn.g or nil
-  end
+  S.pcWas = false
   S.pc, S.pcUsed, S.hag, S.restHag, S.quietUntil, S.whEndAt, S.hopAt = nil, false, nil, nil, 0, nil, nil
   local hg = vh.store.get("hop", {})
-  S.hopGain = type(hg) == "table" and name and type(hg[name]) == "number" and clamp(hg[name], 0.25, 4) or 1.0
+  S.hopGain = type(hg) == "table" and name and type(hg[name]) == "number" and clamp(hg[name], 0.6, 1.6) or 1.0
   S.ready = true
   if S.skip then
     if kind then vh.log(string.format("%s: %s, left alone (skip_models)", TAG, name or "unknown model")) end
@@ -1405,7 +1337,7 @@ local function motion(car, now, dt)
   if not air and S.inAir then S.groundSince = now end
   S.airWas = S.inAir
   S.inAir = air == true
-  pushCheck(car, wWas, now, dt)
+  pushCheck(car, wWas, now)
   return true
 end
 
@@ -1489,7 +1421,7 @@ local function tick(now, dt)
   local throttle, brake = pedals(pad)
   S.throttle = throttle
   local hopBtn = S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop
-  local hopDown = (hopBtn ~= "" and held[hopBtn]) or S.keyHop
+  local hopDown = cfg.hop and ((hopBtn ~= "" and held[hopBtn]) or S.keyHop) or false
   local hopWas = S.hopWas or false
   S.hopWas = hopDown
 
@@ -1502,7 +1434,12 @@ local function tick(now, dt)
   end
   -- In the air, in a hop and while the bike rises or falls fast there is no cap: it is on the bike's whole speed,
   -- up and down too, so a bike on its limiter would hang in the air and a hop would be squashed
-  if cap > 0 and (S.inAir or S.hopPush or now - S.lastHopAt < 500 or math.abs(S.vz) > 2.5) then cap = 0 end
+  -- (off for a moment longer, and not for one frame of "air" on a bump: a cap that comes and goes jerks the bike)
+  if (S.inAir and S.airSince and now - S.airSince >= 100) or S.hopPush or now - S.lastHopAt < 500 or
+     math.abs(S.vz) > 2.5 then
+    S.capFreeUntil = now + 250
+  end
+  if cap > 0 and now < (S.capFreeUntil or 0) then cap = 0 end
   if S.plugin then sendState(now, cap, hideMask()) end
 
   -- the air: a jump starts on leaving the ground, and lands on touching it again
@@ -1543,7 +1480,8 @@ end
 
 local STEPS = {
   gears = 1, quad_gears = 1, spacing = 0.04, shift_time = 0.02, low_gear_pull = 0.05, clutch_kick = 0.1,
-  balance_point = 1, balance_point_bicycle = 1, balance_point_quad = 1, balance_difficulty = 0.1, hop_height = 0.1,
+  balance_point = 1, balance_point_bicycle = 1, balance_point_quad = 1, balance_difficulty = 0.1, balance_assist = 5,
+  hop_height = 0.1,
   hop_height_bicycle = 0.1, hop_height_quad = 0.1, flip_speed = 10, spin_speed = 10, roll_speed = 10,
 }
 local DIMC = 0xB0B0B8FF
@@ -1602,12 +1540,15 @@ local function menu()
     vh.ui.label(statusLine(), DIMC)
     checkbox("wheelie_assist", "Wheelie on throttle + stick back")
     checkbox("stoppie_assist", "Stoppie on brake + stick forward")
+    slider("balance_assist", "Wheelie assist: balance help (%)")
     slider("balance_difficulty", "Balance difficulty")
     if S.kind == KIND.bicycle then slider("balance_point_bicycle", "Balance point (degrees)")
     elseif S.kind == KIND.quad then slider("balance_point_quad", "Balance point (degrees)")
     else slider("balance_point", "Balance point (degrees)") end
     checkbox("loop_out", "Loop out off the back end")
     vh.ui.separator()
+    checkbox("hop", "Bunny hop (" .. (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or
+      "no button") .. ")")
     if S.kind == KIND.bicycle then slider("hop_height_bicycle", "Hop height (m)")
     elseif S.kind == KIND.quad then slider("hop_height_quad", "Hop height (m)")
     else slider("hop_height", "Hop height (m)") end
@@ -1622,10 +1563,9 @@ local function menu()
     vh.ui.separator()
     checkbox("gears_on", "Manual gears (motorbikes and quads)")
     if cfg.gears_on then
-      regear = slider("gears", "Motorbike gears") or regear
-      regear = slider("quad_gears", "Quad gears") or regear
+      if S.kind == KIND.quad then regear = slider("quad_gears", "Quad gears") or regear
+      else regear = slider("gears", "Motorbike gears") or regear end
       regear = slider("spacing", "Gear spread") or regear
-      slider("low_gear_pull", "Low-gear pull")
       checkbox("clutch", "Clutch on " .. (PAD_NAME[cfg.pad_clutch] or "no button"))
       if cfg.clutch then slider("clutch_kick", "Clutch kick") end
     end
@@ -1757,7 +1697,7 @@ vh.exports.state = function()
     wheelie = S.wh and S.wh.kind, needle = S.wh and S.wh.b, distance = S.wh and S.wh.dist,
     air = S.air ~= nil, hop = S.hop and S.hop.charge, gain = {p = S.gain.p, y = S.gain.y, r = S.gain.r},
     sign = {p = S.sign.p, y = S.sign.y, r = S.sign.r}, latch = S.air and S.air.latch or false,
-    target = S.pc and S.pc.target, hopGain = S.hopGain, groundGain = S.kind and groundGain() or nil,
+    target = S.pc and S.pc.target, hopGain = S.hopGain, groundGain = GROUND_GAIN,
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
   }

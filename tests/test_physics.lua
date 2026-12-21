@@ -57,9 +57,9 @@ test("a hop with the stick still held back stays level, a ramp with the stick ba
   w.step(30)
   w.rollTo(10)
   fake.pad_state = fake.pad_state or {}
-  fake.pad_state.a = true
+  fake.pad_state.rs = true
   w.step(30, 0.5, 0, 0, 1)
-  fake.pad_state.a = false
+  fake.pad_state.rs = false
   local top = 0
   for _ = 1, 150 do
     w.step(1, 0.5, 0, 0, 1)
@@ -94,21 +94,8 @@ test("no speed cap while the bike is in the air or hopping, so nothing floats", 
   ok(w.st.cap > 0, "the gear's cap is back on the ground")
 end)
 
-test("a game that turns the bike the other way is found out, and the wheelie still holds", function()
-  local w = H.sim({flip = true})
-  w.step(30)
-  w.rollTo(8)
-  local guard = 0
-  while not (state().wheelie and state().needle) and guard < 240 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
-  ok(state().needle ~= nil, "up into the wheelie after " .. guard .. " frames")
-  balance(w, 240)
-  eq(state().wheelie, "wheelie", "held")
-  eq(state().sign.p, -1, "the pitch push turned round")
-  eq(w.st.airFrames, 0, "never off the ground")
-end)
-
 test("the ride recorder writes what the bike did to bikelog-<model>.csv", function()
-  local w = H.sim()
+  local w = H.sim({config = H.with({balance_assist = 0})})
   w.step(30)
   w.rollTo(8)
   for _ = 1, 50 do w.step(1, 1, 0, 0, 1) end
@@ -132,4 +119,40 @@ test("record = false keeps no file", function()
   balance(w, 120)
   w.step(600, 0.3)
   eq(fake.files["bikelog-akuma.csv"], nil)
+end)
+
+test("nothing is learnt about which way a push turns the bike: the pitch push never turns round", function()
+  -- 0.2.0 took the game's own lean for its push's doing, turned the push round and threw the quad over
+  local w = H.sim({kind = "quad", store = '{"tune":{"blazer4":{"sp":-1,"sy":-1,"sr":-1,"p":0.85,"y":0.79,"r":7.09}}}'})
+  w.step(30)
+  w.rollTo(8)
+  local top = 0
+  for _ = 1, 240 do
+    w.step(1, 1, 0, 0, 1)
+    top = math.max(top, w.pitch())
+  end
+  local s = state()
+  eq(s.sign.p, 1, "the pitch push as it is")
+  eq(s.gain.p, 3, "and its strength")
+  eq(s.wheelie, "wheelie", "the wheelie holds")
+  ok(top < 55, "and the front never shoots up: " .. top)
+end)
+
+test("the hop is on R3, leaves Cross to the game, and can be turned off", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(10)
+  w.press("a", 20, 0.5)
+  w.step(30, 0.5)
+  eq(w.st.airFrames, 0, "Cross doesn't hop")
+  w.press("rs", 20, 0.5)
+  w.step(30, 0.5)
+  ok(w.st.airFrames > 5, "R3 does")
+  fake.reset()
+  local off = H.sim({config = H.with({hop = false})})
+  off.step(30)
+  off.rollTo(10)
+  off.press("rs", 20, 0.5)
+  off.step(30, 0.5)
+  eq(off.st.airFrames, 0, "hop = false: no hop")
 end)

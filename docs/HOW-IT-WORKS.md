@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.2.0 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.3.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -35,18 +35,14 @@ push is the game's doing, not a wish for a hard one).
 
 `steer()` asks for a turning speed about each axis it is given: the push is what takes the bike a share of the way
 there in this frame (`quick` per second), divided by the axis's **gain**, the turning speed a push of 1 m/s gives.
-The gains start at 3 rad/s per m/s and are learnt in the air, where nothing else turns the bike: each frame after a
-push, the change in turning speed over the push moves the gain an eighth of the way. So the mod fits each bike's
-inertia and whatever the game makes of the numbers; in the stand-in it finds a gain three times too strong or too weak
-within one jump. A push that turns the bike the other way five times in the air is given the other way round from
-then on (`sign`), and gains and signs are kept for each model in `store.json` (`tune`).
-
-On the ground a wheel is in the way and the bike turns about it, so the push gives less: `groundGain()` starts at
-0.45 of the air's gain and `groundLearn()` fits it while a wheelie is held, a two-number least-squares fit of the
-change in turning speed to the push given and to gravity's share (so a push that only holds the bike up isn't taken
-for a push that does nothing). The stand-in holds a wheelie with the game taking the pushes from five times weaker to
-eight times stronger than guessed. If the bike goes four degrees the wrong way from level under a push
-(`WRONG_WAY`), the push is turned round at once: found in a quarter of a second, before the bike is on its nose.
+The gain is 3 rad/s per m/s in the air and 1.5 on the ground, where a wheel is in the way and the bike turns about
+it. Neither is learnt as the bike is ridden, and nor is which way a push turns it. 0.1.0 and 0.2.0 did learn them,
+from the change in turning speed after each push; but in the game the bike's own lean (the stick pulled back brings
+a quad's front up at about 0.4 rad/s by itself), the rider and the ground turn the bike at the same moments, and the
+fit took their doing for the push's. On the second ride it turned the pitch push round before the first wheelie, the
+controller then pushed the front up to hold it down, and the quad went to 82 degrees at 6 rad/s. That ride's
+recording (`bikelog-blazer4.csv`) gives the real numbers: the push as written turns the nose up, 1.2 to 2.5 rad/s
+for each m/s on the ground. The controller is built to hold with the game making half or twice as much of a push.
 
 `pushCheck()` turns the pushes off until the mod is loaded again if a push was followed, twice within a second, by a
 jump of over 25 rad/s in the bike's turning with nothing hit (a game that takes them in some other way).
@@ -67,13 +63,19 @@ no push is over 0.1 m/s at the game's guessed gain, and the bike never leaves th
 Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs from -1 (falling back down) through 0
 (the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
 
-    db/dt = inst * b + wobble + 1.2 * ease * input
+    db/dt = (inst * (1 - help) - 3 * help) * b + (1 - help) * wobble + 1.2 * ease * (1 - 0.75 * help) * input
+    help  = balance_assist / 100 on the throttle (a stoppie: the brake), 0 off it, where input is 0.6 less too
     inst  = (0.45 + 0.13 * seconds so far, up to 14) * balance_difficulty
     input = stick (back +) + 0.3 * (throttle - 0.5) - 1.2 * brake     (a stoppie: forward +, brake +)
     ease  = the wheelie's first second, from a quarter up to 1
 
 `inst * b` is what makes it a balance: the needle runs away from the middle, faster the further out it is, and
-faster as the wheelie goes on. `wobble` is three slow sines, so it never rests. The needle starts where the bike is (a little
+faster as the wheelie goes on. `wobble` is three slow sines, so it never rests. `help` is the wheelie assist: at the default 70 the needle is pulled to the middle
+instead of running away, so a wheelie holds by itself on the throttle with the stick only leaning it (full back
+settles near +0.4), and comes down when the throttle is let go. A wheelie that has ended isn't caught again on its way
+down unless the stick is pulled back. `pad.ly` is under zero with the stick pulled back (the recording again: the
+game's own wheelie came up at -1); up to 0.2.0 the mod read it the other way up and worked against the rider's pull.
+The needle starts where the bike is (a little
 short of the middle), and `ease` is there because the pull that starts a wheelie is the same stick held back: in
 0.1.0 that pull alone ran the needle off the end in half a second. The mod holds the bike at the balance point plus
 16 degrees for each whole needle. Past +1 the bike loops out: it is led on gently, 25 degrees past the balance point
@@ -154,7 +156,7 @@ seconds (and answers `viceshift:yields`).
 
 ## What's left
 
-- Everything is untried in the game: the gains and the hop are learnt, but the balance point, the needle's speed and
+- Two rides in the game so far, both on one quad: the hop is learnt, but the balance point, the needle's speed and
   the assists' strengths are guesses to tune.
 - The rider's own pose (a no-hander, a superman) would need the game's animations, which nobody has mapped for GTA VI
   bikes yet.

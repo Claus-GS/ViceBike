@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+From the recording of the second ride (a quad): what the game really does with the stick and the pushes.
+
+- The stick was read the wrong way up: pulled back is under zero on ViceHook's pad. The mod took the pull that starts
+  a wheelie for a push forward, ran the needle down and set the front down against the rider.
+- Nothing is learnt about the pushes any more. 0.2.0 took the game's own lean for its push's doing, turned the pitch
+  push round and threw the quad over (82 degrees at 6 rad/s); in the air it kept turning the pushes round. The gains
+  are fixed from the recording, and what an older version kept in `store.json` (`tune`) is ignored.
+- **Wheelie assist** (`balance_assist`, 70 % by default, a slider in the menu): the wheelie holds by itself while
+  you stay on the throttle and the stick only leans it; let go and it comes down. 0 % is the balance as it was.
+- The side-to-side twitch: no pitch push with the bike leaning over 30 degrees (a quad on one wheel only twists), a
+  ground push is at most 0.4 m/s, a wheelie ends at 45 degrees of lean, and the speed cap no longer comes and goes
+  with one frame of "air".
+- A bike steeper than asked is brought back harder than one is lifted, so the game's own wheelie can't run on over.
+- The hop is on **R3** (Cross is the brake), for bicycles too, and `hop = false` or the menu's "Bunny hop" turns it
+  off and gives the button back to the game.
+- Quads: every Blazer by name, and `quad_models` in `config.lua` for others (an unknown quad rides as a motorbike;
+  the game has no native that tells them apart). The menu shows the gears of the bike you are on.
+
 ## 0.2.0 (2026-12-20)
 
 The wheelie after its first ride in the game, where it popped the bike up, floated it and threw the rider.

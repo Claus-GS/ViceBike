@@ -1,6 +1,9 @@
 -- Wheelies and stoppies, and the balance meter that keeps them going.
 local H = dofile("tests/support/bikesim.lua")
 
+-- the needle as it is with no assist: these tests are about the balance itself
+local RAW = H.with({balance_assist = 0})
+
 local function state() return fake.mod_vh.exports.state() end
 
 -- a rider who keeps the needle in the middle with the stick
@@ -23,7 +26,7 @@ local function upIntoWheelie(w)
 end
 
 test("throttle and the stick pulled back bring the front up to the balance meter", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w), "a wheelie with the meter showing")
   w.step(1, 0.55, 0, 0, 0)
@@ -32,7 +35,7 @@ test("throttle and the stick pulled back bring the front up to the balance meter
 end)
 
 test("kept in the middle, a wheelie goes on, scores by the metre and keeps the combo", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
   balance(w, 60 * 8)
@@ -45,7 +48,7 @@ test("kept in the middle, a wheelie goes on, scores by the metre and keeps the c
 end)
 
 test("left alone, the needle runs off within a few seconds and it gets livelier with time", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
   local frames = 0
@@ -54,7 +57,7 @@ test("left alone, the needle runs off within a few seconds and it gets livelier 
 end)
 
 test("the needle off the front end sets the front down gently: no crash, the combo banks", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
   balance(w, 90)
@@ -69,7 +72,7 @@ test("the needle off the front end sets the front down gently: no crash, the com
 end)
 
 test("the needle off the back end loops the bike out, a bail", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
   balance(w, 30)
@@ -89,7 +92,7 @@ test("the needle off the back end loops the bike out, a bail", function()
 end)
 
 test("with loop_out off the needle off the back only brings the front down", function()
-  local w = H.sim({config = H.with({loop_out = false})})
+  local w = H.sim({config = H.with({loop_out = false, balance_assist = 0})})
   w.step(30)
   ok(upIntoWheelie(w))
   local guard = 0
@@ -99,7 +102,7 @@ test("with loop_out off the needle off the back only brings the front down", fun
 end)
 
 test("a hard brake with the stick forward lifts the back: a stoppie with its own meter", function()
-  local w = H.sim()
+  local w = H.sim({config = RAW})
   w.step(30)
   w.rollTo(16)
   local guard = 0
@@ -119,7 +122,7 @@ end)
 test("the difficulty makes the needle livelier", function()
   local function lasts(diff)
     fake.reset()
-    local w = H.sim({config = H.with({balance_difficulty = diff})})
+    local w = H.sim({config = H.with({balance_difficulty = diff, balance_assist = 0})})
     w.step(30)
     ok(upIntoWheelie(w))
     local frames = 0
@@ -132,7 +135,7 @@ end)
 test("quads and bicycles wheelie too, at their own balance point", function()
   for _, k in ipairs({"quad", "bicycle"}) do
     fake.reset()
-    local w = H.sim({kind = k})
+    local w = H.sim({kind = k, config = RAW})
     w.step(30)
     ok(upIntoWheelie(w), k .. " wheelie")
     balance(w, 60 * 3)
@@ -143,10 +146,39 @@ end)
 test("a game that takes the pushes weaker or stronger still holds the wheelie", function()
   for _, k in ipairs({0.4, 2.5}) do
     fake.reset()
-    local w = H.sim({turnGain = k, gameLift = 4})
+    local w = H.sim({turnGain = k, gameLift = 4, config = RAW})
     w.step(30)
     ok(upIntoWheelie(w), "up, at " .. k)
     balance(w, 60 * 5)
     eq(state().wheelie, "wheelie", "still up at " .. k)
   end
 end)
+
+for _, kind in ipairs({"motorbike", "quad", "bicycle"}) do
+  test("the wheelie assist holds a wheelie by itself on the throttle, and lets it down when you let go: " .. kind,
+  function()
+    local w = H.sim({kind = kind})
+    w.step(30)
+    w.rollTo(8)
+    -- the stick held back and full throttle for three seconds: what a rider who wants a wheelie does
+    local top = 0
+    for _ = 1, 180 do
+      w.step(1, 1, 0, 0, 1)
+      top = math.max(top, w.pitch())
+    end
+    eq(state().wheelie, "wheelie", "still up after three seconds of stick back and full throttle")
+    ok(top < 60, "never near going over: " .. top)
+    -- the stick let go, some throttle: ten seconds with nobody balancing
+    w.step(600, 0.6, 0, 0, 0)
+    eq(state().wheelie, "wheelie", "held for ten seconds with the stick let go")
+    ok(math.abs(state().needle) < 0.5, "near the middle: " .. tostring(state().needle))
+    eq(w.st.airFrames, 0, "never off the ground")
+    -- off the throttle: the front comes down by itself, gently
+    local guard = 0
+    while state().wheelie and guard < 300 do w.step(1, 0, 0, 0, 0) guard = guard + 1 end
+    eq(state().wheelie, nil, "down within five seconds of letting go (" .. guard .. " frames)")
+    w.step(90, 0.3)
+    ok(w.st.driver, "still on")
+    ok(math.abs(w.pitch()) < 2, "both wheels down")
+  end)
+end

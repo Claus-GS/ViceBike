@@ -10,7 +10,7 @@ and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift
   screen. The needle drifts away from the middle by itself, faster the further out it is and the longer the wheelie
   lasts; the stick (back = more wheelie), the throttle and the brake push it back. The mod holds the bike at the
   angle the needle says. Off the back end you loop out, off the front end the front comes down gently.
-- **Bunny hop.** Hold Cross (Square on a bicycle) to preload, let go to pop: a tap is a little hop, a full preload
+- **Bunny hop.** Hold R3 (the right stick pressed in) to preload, let go to pop: a tap is a little hop, a full preload
   about a metre. It works out of a wheelie, and just after leaving a ramp's lip for more air.
 - **Air tricks.** In the air the left stick flips the bike (back = backflip, forward = frontflip) and spins it
   (left / right); hold R1 and left / right rolls it instead. Let go and the bike finishes the turn you were in and
@@ -44,14 +44,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.2.0.zip
+install.bat -Mod path\to\ViceBike-0.3.0.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.2.0 loaded: hop on Cross (bicycles Square), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.3.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
@@ -62,7 +62,7 @@ Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the 
 | Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
 | Left stick, throttle, brake | | Keep the balance meter's needle in the middle |
-| Cross (Xbox A), hold and let go | `key_hop` | Bunny hop (Square / Xbox X on a bicycle) |
+| R3 (right stick pressed in), hold and let go | `key_hop` | Bunny hop (the menu turns it off) |
 | Left stick, in the air | | Flip (back / forward), spin (left / right) |
 | R1 + left stick left / right, in the air | | Barrel roll |
 | Circle / Square | Page Up / Page Down | Shift up / down (motorbikes and quads) |
@@ -84,15 +84,15 @@ GTA VI gives a script no natives for a bike's wheelie or its rider's lean, and s
 fights the physics. So Vice Bike moves the bike the way a hand would: with small impulses
 (`APPLY_FORCE_TO_ENTITY`), two equal and opposite ones at either end of the bike, which turn it about its middle
 without moving it. It measures how fast the bike turns about each of its own axes from frame to frame and pushes it
-towards the turning speed it wants, and it learns in the air how much turn a push gives, so it suits every bike. A hop
+towards the turning speed it wants. A hop
 is one push straight up, and how high it went is learnt for each model. The gears are Vice Shift's: the plugin sets
 the bike's own speed cap. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the details.
 
 ## Status: first version, help wanted
 
-0.2.0 has had one ride in the game (a quad on VODKA 0.5.5); 0.1.0's wheelie threw the bike about there and 0.2.0 is
-the rework, tested offline against a stand-in bike (`tests/support/bikesim.lua`). What the game makes of the pushes is
-learnt at run time, but the feel (balance point, needle speed, hop height) will want tuning on real bikes. Reports are
+0.3.0 follows two rides in the game (a quad on VODKA 0.5.5) and the second one's recording: the stick was read the
+wrong way up, and 0.2.0 "learnt" its wheelie push backwards. It is tested offline against a stand-in bike
+(`tests/support/bikesim.lua`), and the feel (balance point, needle speed, hop height) will want tuning on real bikes. Reports are
 welcome: [open an issue](../../issues/new/choose) with the bike, your runner, the `Vice Bike` lines from
 `ViceHook.log` and the ride recorder's file, `bikelog-<model>.csv` in the mod's folder (`record = true`, the default:
 every frame of each wheelie, hop and jump, the newest 3000).

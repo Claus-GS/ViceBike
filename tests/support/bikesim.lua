@@ -189,7 +189,7 @@ function H.sim(opts)
       local pad = fake.pad_state or {}
       pad.rt, pad.lt = throttle or 0, brake or 0
       if lx then pad.lx = lx end
-      if ly then pad.ly = ly end
+      if ly then pad.ly = -ly end  -- (the game's pad: pulled back is under zero, as a ride's recording showed)
       fake.pad_state = pad
       local dt = H.DT
       local t, b = throttle or 0, brake or 0
@@ -226,7 +226,7 @@ function H.sim(opts)
           local pitch = st.pitch
           local wp = st.w.p
           if pitch > 0 or wp > 0 then
-            local alpha = -G / 1.1 * math.sin(st.natural - pitch) + st.gameLift * t * ((pad.ly or 0) + 0.3)
+            local alpha = -G / 1.1 * math.sin(st.natural - pitch) + st.gameLift * t * (-(pad.ly or 0) + 0.3)
             if b > 0 then alpha = alpha - 9 * b * 0.6 end
             wp = wp + alpha * dt
           elseif pitch < 0 or wp < 0 then

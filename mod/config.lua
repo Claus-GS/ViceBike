@@ -31,6 +31,9 @@ return {
   balance_point = 34,         -- the wheelie's balance point on a motorbike (degrees nose up)
   balance_point_bicycle = 28,
   balance_point_quad = 24,
+  balance_assist = 70,        -- the wheelie assist, 0 to 100 %: how much of the balancing the mod does. At 70 a
+                              -- wheelie holds by itself while you stay on the throttle and the stick only leans it;
+                              -- at 0 it is all yours (the needle runs away by itself)
   balance_difficulty = 1.0,   -- how lively the needle is (0.3 easy to 2.5 very hard)
   loop_out = true,            -- the needle off the back end loops the bike out over its back wheel (a bail).
                               -- false: it only drops the front back down
@@ -38,8 +41,10 @@ return {
 
   -- Bunny hop: hold the hop button to preload, let go to pop. A longer preload hops higher. Works from a wheelie too,
   -- and just after leaving a ramp's lip, for a higher jump.
-  pad_hop = "a",              -- Cross (Xbox A) on motorbikes and quads
-  pad_hop_bicycle = "x",      -- Square (Xbox X) on bicycles, where Cross pedals
+  hop = true,                 -- false: no bunny hop, and its button is the game's again
+  pad_hop = "rs",             -- R3, the right stick pressed in (Cross is the brake). The game doesn't get this
+                              -- button on a bike while the hop is on
+  pad_hop_bicycle = "rs",     -- and on bicycles
   key_hop = "",               -- a keyboard key too, e.g. "X"
   hop_height = 1.1,           -- the highest hop on a motorbike (metres, 0.2 to 2.5)
   hop_height_bicycle = 1.0,
@@ -78,6 +83,9 @@ return {
                               -- way up)
   skip_models = {             -- these are left alone, by their spawn-list name (ViceHook.log names each bike)
     -- "faggio",
+  },
+  quad_models = {             -- quads the mod doesn't know by name ride as motorbikes: name them here for a quad's
+    -- "newquad",              -- balance point, hop and gears
   },
   record = true,              -- every tick of a wheelie, a hop or a jump goes to bikelog-<model>.csv beside this file
                               -- (the newest 3000): what the bike did and what the mod pushed, for tuning it

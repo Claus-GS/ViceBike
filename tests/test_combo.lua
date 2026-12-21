@@ -24,7 +24,7 @@ test("a flip, a wheelie between and another jump make one combo, banked with the
   -- into a wheelie before the combo runs out (a manual links it)
   balance(w, 60 * 3)
   eq(state().wheelie, "wheelie")
-  w.press("a", 20, 0.55)  -- a hop out of the wheelie
+  w.press("rs", 20, 0.55)  -- a hop out of the wheelie
   jump(w, 0, 1, 8)
   local c = state().combo
   ok(c, "still one combo")
