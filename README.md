@@ -39,26 +39,27 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 
 - GTA VI (PC build 1.0.2.1) under a runner that ViceHook supports, and
   [ViceHook](https://github.com/0x000NULL/vicehook/releases) **0.24.0 or newer** with `ViceLua.asi` or ViceMenu.
-- For the gears and for keeping the mod's buttons from the game: **`ViceShift.asi`** from
-  [Vice Shift](https://github.com/Claus-GS/ViceShift) **1.5.0 or newer** in the mods folder. Vice Bike has no plugin
-  of its own; it uses Vice Shift's. Without it the wheelies, hops and tricks all work, there are no gears, and the hop
-  button also does its usual job in the game.
-- With Vice Shift's Lua mod installed too, it needs to be 1.5.0 or newer: that one leaves bikes, quads and bicycles
-  to Vice Bike. (An older one would run its own gears on them at the same time.)
+- Nothing else: Vice Bike is a mod of its own, with its own native plugin, `ViceBike.asi` (in the zip), for the
+  gears' limiter and for keeping its buttons from the game. Without the plugin the wheelies, hops and tricks all
+  work and there are no gears.
+- With [Vice Shift](https://github.com/Claus-GS/ViceShift) installed too: the two get on. Vice Shift leaves bikes,
+  quads and bicycles alone while Vice Bike runs (from Vice Shift 1.5.0; an older one would run its own gears on them
+  at the same time). With `ViceShift.asi` loaded as well, only one plugin can keep buttons from the game; if it is
+  Vice Shift's, Vice Bike's buttons also do their usual job and the menu says so.
 
 ## Install
 
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.7.4.zip
+install.bat -Mod path\to\ViceBike-0.8.0.zip
 ```
 
-Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
-`mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
+Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
+mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.7.4 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.8.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 

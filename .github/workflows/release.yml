@@ -16,7 +16,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q lua5.4 lua-check zip
+          sudo apt-get install -y -q lua5.4 lua-check g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 zip
       - name: Build, lint and test
         run: scripts/build.sh
       - name: The version, and the tag matches it
@@ -34,8 +34,8 @@ jobs:
           {
             echo
             echo "**Install:** close the game, then \`install.bat -Mod ViceBike-$v.zip\` from ViceHook's folder."
-            echo "Or by hand: \`scripts\\vice-bike\` into the \`scripts\` folder of the mods folder (the one with"
-            echo "\`ViceHook.dll\`). Needs ViceHook 0.24.0 or newer; the gears need Vice Shift 1.5.0's \`ViceShift.asi\`."
+            echo "Or by hand: \`asi\\ViceBike.asi\` and \`scripts\\vice-bike\` into the mods folder (the one with"
+            echo "\`ViceHook.dll\`). Needs ViceHook 0.24.0 or newer, and nothing of Vice Shift's."
           } >> build/notes.md
       - name: Publish
         env:

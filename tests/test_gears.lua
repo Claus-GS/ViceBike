@@ -1,4 +1,4 @@
--- The gearbox on motorbikes and quads, through ViceShift.asi's speed cap, and the buttons kept from the game.
+-- The gearbox on motorbikes and quads, through ViceBike.asi's speed cap, and the buttons kept from the game.
 local H = dofile("tests/support/bikesim.lua")
 local function state() return fake.mod_vh.exports.state() end
 local function tops(n, vmax, spacing)
@@ -82,7 +82,7 @@ test("off the bike the cap and the buttons go back to the game, once", function(
   eq(w.st.states, n, "nothing more is sent on foot")
 end)
 
-test("without ViceShift.asi there are no gears, and the rest still works", function()
+test("without ViceBike.asi there are no gears, and the rest still works", function()
   local w = H.sim({plugin = false})
   w.step(60 * 32)
   eq(state().gears, 0)

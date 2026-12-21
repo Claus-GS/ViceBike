@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+
+- Vice Bike stands alone: its own native plugin, `ViceBike.asi`, in the zip, holds the gears' limiter and keeps
+  the mod's buttons from the game. It needs nothing of Vice Shift's any more (up to 0.7.4 its gears used
+  `ViceShift.asi`). The plugin began as a copy of Vice Shift's, with its own names on the event bus
+  (`vicebike:hello`, `vicebike:plugin`, `vicebike:state`, `vicebike:cap_refused`).
+- With `ViceShift.asi` loaded too, the two plugins don't both filter the pad's buttons (each over the other they
+  would call each other for ever): Vice Bike's never hooks over another, and stays in line behind Vice Shift's if
+  that one hooks over it. When it can't keep the buttons from the game, the menu says so.
+
 ## 0.7.4 (2026-12-21)
 
 - Vice Shift's lettering: the dial, the trick score, the kickstart and the gear panel in Impact with a thin

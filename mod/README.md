@@ -1,8 +1,8 @@
-# Vice Bike 0.7.4
+# Vice Bike 0.8.0
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
-quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
-Shift 1.5.0 or newer in the mods folder beside `ViceHook.dll`; the rest works without it.
+quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. The gears need its own
+`ViceBike.asi` in the mods folder beside `ViceHook.dll`; the rest works without it.
 https://github.com/Claus-GS/ViceBike
 
 | Pad | Keyboard | |
@@ -57,7 +57,7 @@ https://github.com/Claus-GS/ViceBike
   kickstart up and says so in `ViceHook.log`.
 - **Gears** on motorbikes (6) and quads (5): a real limiter in each gear, a quick shift, refused over-rev downshifts,
   short gears that pull harder, a clutch.
-- The hop button and, with gears, the shift buttons and L1 are kept from the game (needs `ViceShift.asi`).
+- The hop button and, with gears, the shift buttons and L1 are kept from the game (needs `ViceBike.asi`).
 
 The menu's changes are kept, also through updates. `config.lua` has the starting values and what the menu doesn't
 (buttons, keys, `skip_models`). Save it while the game runs and the mod reloads. With Vice Shift installed too, it

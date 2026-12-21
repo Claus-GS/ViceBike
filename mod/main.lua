@@ -1,9 +1,11 @@
 -- Vice Bike: wheelies, bunny hops, air tricks and a manual gearbox for motorbikes, quads and bicycles in GTA VI story
 -- mode. https://github.com/Claus-GS/ViceBike (MIT licence)
 --
--- A ViceHook Lua mod (it runs under ViceLua or ViceMenu). For the gears it uses Vice Shift's native plugin,
--- ViceShift.asi: the gearbox's limiter is the bike's own physics speed cap, which only a plugin can set, and the
--- plugin also keeps the mod's buttons from the game. Everything else works without it.
+-- A ViceHook Lua mod (it runs under ViceLua or ViceMenu), with a native plugin of its own, ViceBike.asi: the
+-- gearbox's limiter is the bike's own physics speed cap, which only a plugin can set, and the plugin also keeps the
+-- mod's buttons from the game. Everything else works without it. It needs nothing of Vice Shift's (since 0.8.0;
+-- up to 0.7.4 it used ViceShift.asi): with Vice Shift installed too, the two only say to each other which vehicles
+-- are whose ("vicebike:alive").
 --
 -- What it does:
 --   * Wheelies and stoppies with a balance meter, as in a skating game's manual. Once the front is up the mod holds
@@ -24,10 +26,10 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.7.4"
+local VERSION = "0.8.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
-local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
+local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
 
 -- ---- settings ----------------------------------------------------------------------------------------------------
 
@@ -71,7 +73,7 @@ local MENU_KEYS = {
   trick_slowmo = true, score = true, hud = true, record = true, kickstart = true, wheelie_guide = true,
 }
 
--- SDL_GamepadButton numbers (what ViceShift.asi's "hide" bits are), the buttons vh.pad() reads, and their names
+-- SDL_GamepadButton numbers (what ViceBike.asi's "hide" bits are), the buttons vh.pad() reads, and their names
 local SDL_BUTTON = {a = 0, b = 1, x = 2, y = 3, back = 4, start = 6, ls = 7, rs = 8, lb = 9, rb = 10, up = 11,
   down = 12, left = 13, right = 14}
 local PAD_READ = {a = true, b = true, x = true, y = true, lb = true, rb = true, ls = true, rs = true, up = true,
@@ -295,9 +297,9 @@ local S = {
   gear = 1, n = 6, tops = {}, rpm = 0.15, cutUntil = 0, clutchIn = false, clutchCap = nil, kickUntil = 0,
   kickPower = 1, kickMs = 400, power = 1, powered = false, flash = nil, flashUntil = 0, limiting = false,
   buzzing = false, buzzOff = nil, wantUp = false, wantDown = false,
-  -- the event bus: ViceShift.asi, and Vice Shift standing aside for bikes
+  -- the event bus: ViceBike.asi, and "vicebike:alive" for Vice Shift (it leaves bikes alone while it hears it)
   plugin = nil, hooked = false, capRefused = false, sentCap = -1, sentHide = -1, sentAt = 0, sending = false,
-  yields = nil, aliveAt = -10000, helloAt = 0, hellos = 0, gearsSaid = false,
+  aliveAt = -10000, helloAt = 0, hellos = 0, gearsSaid = false,
   -- buttons: last frame's, for presses and releases
   btn = {}, keyHop = false, keyHopWas = false,
   -- the wheelie (or stoppie) and its balance meter, the hop, the air
@@ -324,7 +326,7 @@ local function toUnits(ms) return ms * (cfg.units == "mph" and 2.23694 or 3.6) e
 local function sendState(now, cap, hide, force)
   cap = cap or 0
   if force or math.abs(cap - S.sentCap) > 0.01 or hide ~= S.sentHide or now - S.sentAt >= 200 then
-    vh.emit("viceshift:state", {cap = cap + 0.0, hide = hide})
+    vh.emit("vicebike:state", {cap = cap + 0.0, hide = hide})
     S.sentCap, S.sentHide, S.sentAt = cap, hide, now
   end
   S.sending = true
@@ -614,7 +616,7 @@ local function comboLose(now, why, anyway)
 end
 
 -- ---- the gearbox ---------------------------------------------------------------------------------------------------
--- As Vice Shift's, smaller: each gear's top speed is the bike's speed cap (its rev limiter), set by ViceShift.asi.
+-- As Vice Shift's, smaller: each gear's top speed is the bike's speed cap (its rev limiter), set by ViceBike.asi.
 -- A shift up has a short gap in drive; a downshift past the lower gear's top is refused. A short gear pulls harder
 -- than the game's automatic would (the power multiplier, which works above 1), which lifts the front in first and
 -- second. With the clutch held there is no drive and the revs follow the throttle; let out with the revs up, it
@@ -2117,10 +2119,10 @@ end
 local function hello(now)
   if S.plugin ~= nil or now - S.helloAt <= 2000 then return end
   S.hellos, S.helloAt = S.hellos + 1, now
-  vh.emit("viceshift:hello", {})
+  vh.emit("vicebike:hello", {})
   if S.hellos >= 15 then
     S.plugin = false
-    vh.log(TAG .. ": ViceShift.asi didn't answer: no gears this run (it holds their limiter), and the hop and " ..
+    vh.log(TAG .. ": ViceBike.asi didn't answer: no gears this run (it holds their limiter), and the hop and " ..
       "shift buttons still do their usual job too. Wheelies, hops and tricks work without it.")
   end
 end
@@ -2202,7 +2204,7 @@ local function tick(now, dt)
   S.geared = S.kind.gears and cfg.gears_on and S.plugin == true and not S.capRefused
   if S.kind.gears and cfg.gears_on and S.plugin == false and not S.gearsSaid then
     S.gearsSaid = true
-    vh.notify(TAG .. ": no gears (ViceShift.asi isn't in the mods folder). Wheelies, hops and tricks work.")
+    vh.notify(TAG .. ": no gears (ViceBike.asi isn't in the mods folder). Wheelies, hops and tricks work.")
   end
 
   local pad, held, pressed = readPad()
@@ -2311,9 +2313,9 @@ end
 
 local function statusLine()
   if not S.kind and not S.car then return "Get on a bike, a quad or a bicycle" end
-  if S.plugin == false then return "No ViceShift.asi: no gears, and the buttons still do their usual job" end
+  if S.plugin == false then return "No ViceBike.asi: no gears, and the buttons still do their usual job" end
   if S.capRefused then return "This bike's speed cap can't be set: no gears on it" end
-  if S.yields == nil and S.plugin then return "Using ViceShift.asi for the gears" end
+  if S.plugin and not S.hooked then return "ViceBike.asi: gears on, the buttons do their usual job too" end
   return "Best combo: " .. S.best
 end
 
@@ -2466,21 +2468,19 @@ end
 
 vh.on("menu_opened", function() S.viceMenu = true end)
 vh.on("menu_closed", function() S.viceMenu = false end)
-vh.on("viceshift:plugin", function(_, v)
+vh.on("vicebike:plugin", function(_, v)
   local info = type(v) == "table" and v or {}
   local first = S.plugin ~= true
   S.plugin, S.hooked = true, info.hooked == true
   if first then
-    vh.log(TAG .. ": ViceShift.asi" .. (type(info.build) == "string" and " " .. info.build or "") ..
+    vh.log(TAG .. ": ViceBike.asi" .. (type(info.build) == "string" and " " .. info.build or "") ..
       " is there: gears on motorbikes and quads" .. (S.hooked and ", and the mod's buttons kept from the game" or ""))
     if (tonumber(info.version) or 1) < PLUGIN_PROTOCOL then
-      vh.log(TAG .. ": ViceShift.asi is older than this mod knows: update Vice Shift")
+      vh.log(TAG .. ": ViceBike.asi is older than this mod knows: install the whole of this Vice Bike")
     end
   end
 end)
-vh.on("viceshift:cap_refused", function() S.capRefused = true end)
--- Vice Shift (1.5.0 and newer) says it leaves bikes, quads and bicycles to this mod
-vh.on("viceshift:yields", function() S.yields = true end)
+vh.on("vicebike:cap_refused", function() S.capRefused = true end)
 
 vh.on_frame(function()
   if S.failed then return end
@@ -2524,7 +2524,7 @@ vh.exports.state = function()
 end
 
 S.helloAt = vh.ticks()
-vh.emit("viceshift:hello", {})
+vh.emit("vicebike:hello", {})
 vh.emit("vicebike:alive", {version = VERSION, on = cfg.mod_on})
 vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), %s up / %s down on motorbikes and quads, %s opens the " ..
   "menu", TAG, VERSION, PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",

@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.7.4 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.8.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -11,7 +11,7 @@ been measured on a bike in the game yet.
   speed, a rotation or an angular velocity.
 - An impulse works: `APPLY_FORCE_TO_ENTITY` and `APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS` with kind 1, scaled by the
   vehicle's mass, are a change of velocity. Vice Shift's engine braking and handbrake assist push a car that way.
-- The vehicle's own physics speed cap, which ViceHook can set and `ViceShift.asi` does: a vehicle at its cap gains no
+- The vehicle's own physics speed cap, which ViceHook can set and `ViceBike.asi` does: a vehicle at its cap gains no
   more speed, and nothing else about it changes. That is the gears' limiter.
 
 ## Reading the bike
@@ -217,15 +217,20 @@ follow the throttle. Let out with the revs more than a quarter above the road sp
 
 ## Vice Bike and Vice Shift
 
-Vice Bike has no plugin. It talks to `ViceShift.asi` over ViceHook's event bus as Vice Shift's Lua mod does:
-`viceshift:hello`, answered by `viceshift:plugin`, then `viceshift:state` `{"cap": m/s or 0, "hide": SDL button
-bits}` on every change and at least every 200 ms while riding. The plugin drops the cap and the hidden buttons by
-itself when the states stop. A second plugin hooking the same pad function as `ViceShift.asi` would fight it, which is
-why there isn't one.
+Vice Bike has its own plugin, `ViceBike.asi` (`plugin/`; it began as a copy of `ViceShift.asi`, the same author's,
+MIT), and needs nothing of Vice Shift's. The Lua mod talks to it over ViceHook's event bus: `vicebike:hello`,
+answered by `vicebike:plugin`, then `vicebike:state` `{"cap": m/s or 0, "hide": SDL button bits}` on every change
+and at least every 200 ms while riding. The plugin drops the cap and the hidden buttons by itself when the states
+stop. It keeps buttons from the game by pointing the jump ViceHook's hook leaves at `SDL_GetGamepadButton` at a
+filter of its own. `ViceShift.asi` does the same and hooks again over whatever it finds there every two seconds, so
+two such filters over each other would call each other for ever: with `ViceShift.asi` loaded, `ViceBike.asi` never
+hooks over a jump, and if its own is hooked over (Vice Shift's plugin loaded after it) it stays in the chain behind
+it and doesn't hook again. The menu says when Vice Bike's buttons can't be kept from the game. (A plugin reload of
+`ViceBike.asi` while `ViceShift.asi` is chained behind it is the one case not covered: restart the game instead.)
 
 Both Lua mods would otherwise send states for the same bike, so Vice Bike says `vicebike:alive` every half second,
 and Vice Shift 1.5.0 and newer leaves motorbikes, quads and bicycles alone while it has heard that in the last two
-seconds (and answers `viceshift:yields`).
+seconds.
 
 ## What's left
 

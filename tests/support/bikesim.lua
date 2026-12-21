@@ -149,13 +149,13 @@ function H.sim(opts)
 
   fake.load(opts.dir or "mod")
   fake.enter(bike)
-  if st.plugin then fake.event("viceshift:plugin", opts.pluginJson or '{"version":2,"build":"1.5.0","hooked":true}') end
+  if st.plugin then fake.event("vicebike:plugin", opts.pluginJson or '{"version":2,"build":"0.8.0","hooked":true}') end
 
   local seen = 0
   local function plugin()
     for i = seen + 1, #fake.emitted do
       local e = fake.emitted[i]
-      if e.name == "viceshift:state" and st.plugin then
+      if e.name == "vicebike:state" and st.plugin then
         st.cap = tonumber(e.json:match('"cap":([%d%.e%-]+)')) or 0
         st.hide = tonumber(e.json:match('"hide":(%d+)')) or 0
         st.states = st.states + 1

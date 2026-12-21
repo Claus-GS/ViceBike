@@ -16,7 +16,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q lua5.4 lua-check zip
+          sudo apt-get install -y -q lua5.4 lua-check g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 zip
       - name: Build, lint and test
         run: scripts/build.sh
       - uses: actions/upload-artifact@v4

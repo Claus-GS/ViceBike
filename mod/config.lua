@@ -5,7 +5,7 @@
 return {
   mod_on = true,              -- the whole mod: false is the game as it comes (the menu's top switch)
 
-  -- Gears (motorbikes and quads; bicycles keep the game's pedalling). They need ViceShift.asi, Vice Shift's plugin,
+  -- Gears (motorbikes and quads; bicycles keep the game's pedalling). They need ViceBike.asi, this mod's own plugin,
   -- in the mods folder: it is what holds each gear's limiter. Without it the gears are off and the rest works.
   gears_on = true,
   gears = 6,                  -- motorbikes (2 to 8)
