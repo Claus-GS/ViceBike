@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.5"
+local VERSION = "0.9.6"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1141,6 +1141,17 @@ local LAND_STEADY_MS = 300
 local AIR = {ACC = {p = 720, y = 900, r = 720}, BRAKE = 2, DRAG = 0.35, FINISH = 0.8, EARLY = 0.1, MOST = 450,
   TRACK = 10}
 
+-- The stick pulled back is seldom straight back: in his recorded backflips it sat 0.35 to 0.4 to one side all the
+-- way, which twisted every flip at 80 degrees a second. So the smaller of the two only counts from SIDE of the larger,
+-- and from there comes in smoothly: a true diagonal still flips and spins.
+AIR.SIDE = 0.5
+function AIR.straight(sy, sx)
+  local y, x = math.abs(sy), math.abs(sx)
+  local function less(small, large) return math.max(0, small - AIR.SIDE * large) / (1 - AIR.SIDE) end
+  if x < y then x = less(x, y) else y = less(y, x) end
+  return sy < 0 and -y or y, sx < 0 and -x or x
+end
+
 -- The turning speeds (about the bike's own axes) that bring it from how it is now to its landing, wheels down and
 -- nose along the way it flies, in LEFT seconds and at most MOST rad/s; and how far that is (radians). It is one turn
 -- about one axis, worked out from the way the bike really points: up to 0.9.4 each axis went to its own nearest
@@ -1281,9 +1292,9 @@ local function airTick(now, dt, car, pad, held)
   end
   local airTime = (now - a.since) / 1000
   local toGround = airLeft(a)
-  local sy, sx = stickY(pad), stickX(pad)
+  local sy, sx = AIR.straight(stickY(pad), stickX(pad))
   if a.latch then
-    if sy == 0 or toGround > LATCH_FREE then a.latch = false else sy = 0 end
+    if stickY(pad) == 0 or toGround > LATCH_FREE then a.latch = false else sy = 0 end
   end
   local quadFlips = S.kind ~= KIND.quad or cfg.quad_flips
   local rollHeld = cfg.pad_roll ~= "" and held[cfg.pad_roll]

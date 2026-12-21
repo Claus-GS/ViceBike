@@ -251,3 +251,36 @@ test("a quad that doesn't flip still lands with its nose the way it goes", funct
   while w.st.air and f < 300 do w.step(1, 0.4, 0, f < 30 and 1 or 0, 0) f = f + 1 end
   ok(w.st.driver and math.deg(w.st.lastYawErr) < 25, "off its way: " .. math.deg(w.st.lastYawErr or 9))
 end)
+
+test("a flip with the stick a little to one side stays straight, and a diagonal still does both", function()
+  local function spinOf(x, y)
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(15)
+    w.launch(14)
+    w.step(12, 0.4, 0, 0, 0)
+    w.step(20, 0.4, 0, x, y)
+    return math.deg(math.abs(w.st.w.y)), math.deg(math.abs(w.st.w.p))
+  end
+  local yaw, flip = spinOf(0.4, 1)
+  ok(yaw < 5 and flip > 150, "straight: spin " .. yaw .. ", flip " .. flip)
+  yaw, flip = spinOf(1, 0.4)
+  ok(flip < 5 and yaw > 150, "a flat stick only spins: spin " .. yaw .. ", flip " .. flip)
+  yaw, flip = spinOf(0.8, 0.8)
+  ok(yaw > 100 and flip > 100, "a diagonal does both: spin " .. yaw .. ", flip " .. flip)
+end)
+
+test("the stick held back since a hop stays ignored while it is also pushed to one side", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(10)
+  w.hold("rs", true)
+  w.step(20, 0.5, 0, 0, 1)
+  w.hold("rs", false)
+  w.step(16, 0.5, 0, 0, 1)
+  w.step(6, 0.5, 0, 1, 0.4)
+  local top = 0
+  for _ = 1, 12 do w.step(1, 0.5, 0, 0, 1) top = math.max(top, math.abs(w.st.w.p)) end
+  ok(math.deg(top) < 60, "no flip from the hop's own pull: " .. math.deg(top))
+end)

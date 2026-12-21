@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.6 (2026-12-21)
+
+- Straight flips: with the stick mostly back or forward, a little to one side no longer twists the flip (and a spin
+  isn't tipped by a stick a little back). The smaller of the two counts from half the larger on, so a real diagonal
+  still flips and spins at once. In recorded jumps the stick sat 0.35 to 0.4 to one side through every backflip.
+
 ## 0.9.5 (2026-12-21)
 
 - Let go of the stick and the bike lands. The assist now works the landing out from the way the bike really points

@@ -176,6 +176,9 @@ held left / right a roll (720, up to `roll_speed`). Let go and the turn carries 
 stick the other way slows it, twice as hard as it builds up. (Up to 0.9.2 the stick set the turning speed at once
 and the assist pulled a let-go turn to a whole one straight away.)
 
+The stick's smaller direction counts only from half the larger one (`AIR.straight`, since 0.9.6): pulled back and a
+third to one side is a straight flip, and a diagonal is both.
+
 With `air_assist`, the stick let go and under 0.8 s to the ground (from the height and the falling speed), the bike
 turns to its landing: no lean, nose along the way it travels and a little down along the way it falls. That is one
 turn about one axis (`AIR.toLanding`), from the way the bike really points, timed to end 0.1 s before the wheels touch
