@@ -1,4 +1,4 @@
-# Vice Bike 0.6.0
+# Vice Bike 0.6.1
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
@@ -7,7 +7,7 @@ https://github.com/Claus-GS/ViceBike
 
 | Pad | Keyboard | |
 |---|---|---|
-| Throttle, then right stick up and down in one quick stroke | | Kickstart, on a bike you have just got on |
+| Throttle, then left stick up and down in one quick stroke | | Kickstart, on a bike whose engine is off |
 | Throttle + left stick back | | Wheelie (first or second gear on a motorbike) |
 | Brake + left stick forward | | Stoppie |
 | Left stick back / forward, throttle, brake | | Keep the balance meter's needle in the middle |
@@ -31,7 +31,8 @@ https://github.com/Claus-GS/ViceBike
   `loop_out = false` only drops the front); off the front end the front comes down gently. The **wheelie difficulty**
   slider in the menu (1 to 10, 5 by default) is how hard it is to keep: at 1 a wheelie holds by itself on the
   throttle, at 10 it is all yours and the needle is lively.
-- **Bunny hop**: flick the left stick back and at once forward (the quicker, the higher), or hold R3 to preload
+- **Bunny hop**: (`hop_flick = true` in `config.lua`: a flick of the left stick back and at once forward hops
+  too, the quicker the higher.) Hold R3 to preload
   (a bar shows) and let go to pop. Works from a wheelie, and just after a ramp's lip for
   a bigger jump.
 - **Air tricks**: flips, spins and barrel rolls. Let go of the stick and the bike finishes the turn and lines itself
@@ -40,10 +41,12 @@ https://github.com/Claus-GS/ViceBike
 - **Combo score**: every trick adds points and one to the multiplier; the same trick again is worth less. A wheelie
   between jumps keeps the combo going. On the ground it banks after a moment; a bail loses it. Your best is kept.
 - **Kickstart**: a motorbike or quad you get on has its engine off, whatever you press. Touch the throttle and a
-  small dial shows where the balance meter is; the right stick is the kick lever: up, then down in one quick
+  small dial shows where the balance meter is; the left stick is the kick lever: up, then down in one quick
   stroke is a kick (a slow push is none). How many it takes isn't shown: one or two on a bike in good shape, up
-  to four on a wreck, always one on a bike that was running in the last minute and a half (after a fall). The
-  camera nods with the stick meanwhile: the mod can't take the right stick from the game. `kickstart = false`
+  to four on a wreck, always one on a bike you switched off in the last minute and a half. A bike left running
+  needs none: one you got off with the exit button (Triangle, `pad_exit`) pressed twice, one you were thrown
+  off, one you took from its rider. (`kick_stick = "right"` puts the kick on the right stick, where it moves the
+  camera too.) `kickstart = false`
   (or the menu) leaves the game's own start. If the game doesn't keep the engine off, the mod gives the
   kickstart up and says so in `ViceHook.log`.
 - **Gears** on motorbikes (6) and quads (5): a real limiter in each gear, a quick shift, refused over-rev downshifts,

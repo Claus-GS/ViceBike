@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1 (2026-12-21)
+
+- The kickstart knows when it is needed. A bike left running wants no kick: one got off with the exit button
+  pressed twice (the game's way of leaving the engine on), one the rider was thrown off, one taken from its
+  rider. Got off with one press it was switched off and wants a kick again. (0.6.0 asked for a kick on every
+  bike got on.)
+- The kick is on the left stick: the right one moved the camera with every kick. `kick_stick = "right"` has it
+  back.
+- The hop is on R3 only. The flick of the left stick that hopped too is off (`hop_flick = true` has it back).
+- The game gives a bike's health from 0 to 1, not to 1000 as the mod took it: 0.6.0 read every bike as a wreck
+  and asked for up to four kicks. A bike in good shape is one or two again.
+
 ## 0.6.0 (2026-12-21)
 
 - The kickstart. A motorbike or quad you get on has its engine off whatever is pressed. The throttle brings up a

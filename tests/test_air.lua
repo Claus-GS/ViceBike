@@ -148,10 +148,11 @@ test("stay_on keeps the rider on through the air, and lets go after", function()
   eq(w.st.knockNow, 0, "the game's own again")
 end)
 
-test("a flick of the stick hops: a quick pull back and at once forward, higher the quicker it is", function()
+test("with hop_flick a flick of the stick hops: a quick pull back and at once forward, higher the quicker",
+function()
   local function flick(pull, push)
     fake.reset()
-    local w = H.sim()
+    local w = H.sim({config = H.with({hop_flick = true})})
     w.step(30)
     w.rollTo(10)
     w.step(pull, 0.5, 0, 0, 1)     -- pulled back
@@ -170,7 +171,7 @@ test("a flick of the stick hops: a quick pull back and at once forward, higher t
   eq(none, 0, "a stick held back and then pushed forward is no hop")
   -- pushed forward alone, or pulled back alone: no hop
   fake.reset()
-  local w = H.sim()
+  local w = H.sim({config = H.with({hop_flick = true})})
   w.step(30)
   w.rollTo(10)
   w.step(10, 0.5, 0, 0, -1)
@@ -178,9 +179,9 @@ test("a flick of the stick hops: a quick pull back and at once forward, higher t
   w.step(4, 0.5, 0, 0, 1)
   w.step(20, 0.5, 0, 0, 0)
   eq(w.st.hops, 0, "half a flick is none")
-  -- and with hop_flick off the stick doesn't hop
+  -- and as the mod comes (hop_flick off) the stick doesn't hop: only R3 does
   fake.reset()
-  w = H.sim({config = H.with({hop_flick = false})})
+  w = H.sim()
   w.step(30)
   w.rollTo(10)
   w.step(3, 0.5, 0, 0, 1)
@@ -189,7 +190,7 @@ test("a flick of the stick hops: a quick pull back and at once forward, higher t
 end)
 
 test("the stick still forward from a flick doesn't front-flip the bike in the air", function()
-  local w = H.sim()
+  local w = H.sim({config = H.with({hop_flick = true})})
   w.step(30)
   w.rollTo(10)
   w.step(3, 0.5, 0, 0, 1)

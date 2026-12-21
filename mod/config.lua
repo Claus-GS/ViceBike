@@ -48,8 +48,8 @@ return {
   -- (a longer preload hops higher). Works from a wheelie too,
   -- and just after leaving a ramp's lip, for a higher jump.
   hop = true,                 -- false: no bunny hop, and its button is the game's again
-  hop_flick = true,           -- the hop by a flick of the left stick: a quick pull back and at once a push forward
-                              -- (the quicker the flick, the higher). false: only the button below hops
+  hop_flick = false,          -- true: a flick of the left stick hops too (a quick pull back and at once a push
+                              -- forward; the quicker the flick, the higher). false: only the button below hops
   pad_hop = "rs",             -- R3, the right stick pressed in (Cross is the brake). The game doesn't get this
                               -- button on a bike while the hop is on
   pad_hop_bicycle = "rs",     -- and on bicycles
@@ -102,8 +102,12 @@ return {
     -- "newbike",              -- (a few corners); name one here to have it from the first metre
   },
   kickstart = true,           -- getting on a motorbike or a quad its engine is off: the throttle brings up a dial,
-                              -- and the right stick up then down in one quick stroke kicks it over (one to four
-                              -- kicks, by the bike's condition; one on a bike that was running a moment ago)
+                              -- and the left stick up then down in one quick stroke kicks it over (one to four
+                              -- kicks, by the bike's condition; one on a bike that was running a moment ago). A
+                              -- bike left running (the exit button twice, or thrown off it) needs no kick
+  kick_stick = "left",        -- "right": the kick on the right stick (it moves the camera too)
+  pad_exit = "y",             -- the button that gets off the bike (Triangle): pressed twice the game leaves the
+                              -- engine running, and the mod then asks for no kick when you get back on
   record = true,              -- each wheelie, hop and jump goes to bikelog-<model>.csv beside this file (the newest
                               -- thousand rows, saved at most once a minute): what the bike did and what the mod pushed
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
