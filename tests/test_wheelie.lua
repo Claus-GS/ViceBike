@@ -344,6 +344,44 @@ test("the spot starts where the speed has it, the needle runs away from it, and 
   ok(worst < 0.2, "in the green all the way: " .. worst)
 end)
 
+test("more gas is more nose at any difficulty: under the spot the full throttle always lifts the needle", function()
+  for _, level in ipairs({3, 8, 10}) do
+    fake.reset()
+    local w = H.sim({config = H.with({wheelie_difficulty = level, gears_on = false})})
+    w.step(30)
+    w.rollTo(24)
+    local guard = 0
+    while not (state().wheelie and state().needle) and guard < 160 do
+      w.st.s = 24
+      w.step(1, 1, 0, 0, 1)
+      guard = guard + 1
+    end
+    ok(state().needle, "a wheelie at speed, level " .. level)
+    ok(math.abs(state().spot - state().needle) <= 0.16, "the spot starts within the needle's reach: " .. state().spot)
+    -- kept near the spot for a few seconds (the needle is livelier by then), then let drop well under it
+    guard = 0
+    while state().wheelie and guard < 300 do
+      w.st.s = 24
+      w.step(1, state().needle < state().spot and 1 or 0.3, 0, 0, 1)
+      guard = guard + 1
+    end
+    guard = 0
+    while state().wheelie and state().needle - state().spot > -0.4 and guard < 120 do
+      w.st.s = 24
+      w.step(1, 0, 0, 0, 0)
+      guard = guard + 1
+    end
+    ok(state().wheelie and state().needle - state().spot <= -0.4, "well under the spot, level " .. level)
+    local was = state().needle
+    for _ = 1, 30 do
+      w.st.s = 24
+      if state().wheelie then w.step(1, 1, 0, 0, 1) end
+    end
+    ok(state().wheelie and state().needle > was + 0.1,
+      "level " .. level .. ": wide open it comes back up: " .. was .. " to " .. tostring(state().needle))
+  end
+end)
+
 test("the stick: a flick counts at once and fades, held back it helps a little, pushed forward it pulls the front down",
 function()
   local function up()

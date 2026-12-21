@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.18 (2026-12-21)
+
+- More gas is more nose, at any difficulty. Under the green spot the needle's running away is now never more than
+  a share of what the full throttle gives (half at the easy levels, three quarters at the top one), and the full
+  throttle lifts the needle by no less than 0.85 a second at any speed (at speed it was down to 0.56). A ride on
+  0.5.17 at difficulty 8 had the needle under the spot nearly half the time, and a third of the meter under it
+  the running away beat the full throttle: the tilt couldn't keep up with the speed. Over the spot nothing is
+  changed: the brake is still the save.
+- The green spot doesn't run ahead of the bike: it starts within 0.15 of the needle (was 0.35) and moves at 0.35
+  a second (was 0.6), which is still faster than the speed moves it.
+
 ## 0.5.17 (2026-12-21)
 
 - The wheelie rides lower, so the throttle keeps driving the bike. A ride's recording has the game giving a bike
