@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 (2026-12-21)
+
+- The guide. The wheelie and the stoppie are the game's own again and the mod pushes nothing while one is up;
+  the dial shows the nose's real angle and, in green, the best angle at the speed the bike is going: as high as
+  the nose can ride while the engine still pulls, which is lower the faster the bike (44 degrees up to 8 m/s, 37
+  at 15, 30 at 22, 24 from 28, from a sanchez's recorded rides). A wheelie in the green scores more.
+- "Game's own wheelie, the dial as a guide" in the menu (`wheelie_guide`) switches between it and the wheelie the
+  mod carries itself, 0.6.1's ("draft one"), whose settings the menu shows only then.
+
 ## 0.6.1 (2026-12-21)
 
 - The kickstart knows when it is needed. A bike left running wants no kick: one got off with the exit button

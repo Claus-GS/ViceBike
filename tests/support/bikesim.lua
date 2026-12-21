@@ -21,7 +21,9 @@ local function readFile(p)
   f:close()
   return t
 end
-H.CONFIG = assert(readFile("mod/config.lua"), "run the tests from the repository's root")
+-- H.GUIDE is config.lua as it comes (the game's own wheelie with the dial as a guide); H.CONFIG, what a sim gets
+-- unless told, is the same with the wheelie the mod carries itself: most of the tests are about that one
+H.GUIDE = assert(readFile("mod/config.lua"), "run the tests from the repository's root")
 H.DT = 1 / 60
 local RAD = math.pi / 180
 local G = 9.81
@@ -68,6 +70,8 @@ local KINDS = {
   bicycle = {name = "bmx", bike = true, ride = 0.5, inertia = {p = 0.25, y = 0.25, r = 0.08}, natural = 48},
   quad = {name = "blazer4", bike = false, ride = 0.7, inertia = {p = 0.5, y = 0.6, r = 0.35}, natural = 40},
 }
+
+H.CONFIG = H.with({wheelie_guide = false}, H.GUIDE)
 
 function H.sim(opts)
   opts = opts or {}

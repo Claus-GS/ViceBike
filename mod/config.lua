@@ -25,6 +25,11 @@ return {
   -- Wheelies and stoppies: once the front is up, a balance meter shows (as in a skating game's manual). Keep the
   -- needle in the middle with the left stick (back = more wheelie, forward = less), the throttle (more = further back)
   -- and the brake (brings it down). The longer you hold it the livelier the needle gets.
+  wheelie_guide = true,       -- true: the wheelie and the stoppie are the game's own and the mod pushes nothing; the
+                              -- dial shows the bike's real angle and, in green, where the wheelie is at its best
+                              -- (as high as the nose goes while the engine still drives the bike). false: the
+                              -- wheelie the mod carries itself, with the needle to keep on the green spot, and
+                              -- the settings below ("draft one")
   wheelie_assist = true,      -- throttle and the stick pulled back (in first or second on a motorbike) bring the
                               -- front up by themselves
   stoppie_assist = true,      -- a hard brake with the stick pushed forward lifts the back wheel (a stoppie)

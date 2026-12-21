@@ -15,11 +15,26 @@ local function label(s)
 end
 
 test("F11 opens it, with everything on one page that fits the screen", function()
-  local w = H.sim()
+  -- as the mod comes: the game's own wheelie with the guide, and none of the carried wheelie's settings
+  local w = H.sim({config = H.GUIDE})
   w.step(10)
   fake.press("F11")
   w.step(2)
-  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Wheelie difficulty (1 - 10)",
+  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
+    "HOPS AND AIR TRICKS", "Bunny hop (R3)", "ENGINE AND GEARS", "Show trick score", "Close (F11)"}) do
+    ok(label(l), "on the page: " .. l)
+  end
+  ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off"),
+    "the carried wheelie's settings aren't shown with the guide on")
+  onScreen()
+  -- with the wheelie the mod carries: its settings too, and the page still fits
+  fake.reset()
+  w = H.sim()
+  w.step(10)
+  fake.press("F11")
+  w.step(2)
+  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
+    "Wheelie difficulty (1 - 10)",
     "   5 of 10: normal (higher is harder)",
     "Too far back flips you off", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
     "Flips and spins in the air", "ENGINE AND GEARS", "Kickstart: engine off until kicked (R2, then left stick)",
@@ -140,7 +155,7 @@ test("the difficulty slider moved in the menu sets the help and the liveliness, 
   fake.press("F11")
   w.step(3)
   local function tap(k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
-  for _ = 1, 3 do tap("DOWN") end  -- the top switch, wheelie, stoppie: the fourth row that can be stood on
+  for _ = 1, 4 do tap("DOWN") end  -- the top switch, the guide, wheelie, stoppie: the fifth row that can be stood on
   tap("LEFT") tap("LEFT")
   local s = fake.mod_vh.exports.state()
   eq(s.level, 3)

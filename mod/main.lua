@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.6.1"
+local VERSION = "0.7.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -48,7 +48,7 @@ local DEFAULTS = {
   pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
   key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true, kickstart = true,
-  pad_exit = "y", kick_stick = "left",
+  pad_exit = "y", kick_stick = "left", wheelie_guide = true,
 }
 local RANGES = {
   gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
@@ -68,7 +68,7 @@ local MENU_KEYS = {
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
-  trick_slowmo = true, score = true, hud = true, record = true, kickstart = true,
+  trick_slowmo = true, score = true, hud = true, record = true, kickstart = true, wheelie_guide = true,
 }
 
 -- SDL_GamepadButton numbers (what ViceShift.asi's "hide" bits are), the buttons vh.pad() reads, and their names
@@ -872,13 +872,108 @@ local function wheelieEnd(now, how)
     comboLose(now, wh.kind == "wheelie" and "LOOPED OUT" or "ENDO")
     return
   end
-  if cfg.soft_set_down and how ~= "air" and how ~= "over" then
+  if cfg.soft_set_down and not cfg.wheelie_guide and how ~= "air" and how ~= "over" then
     S.setDown = {untilAt = now + 900, sign = sign}
   end
   if S.combo then S.combo.live, S.combo.grace = nil, COMBO_GRACE end
 end
 
+-- points: so many a metre, more on the green spot
+function WH.score(wh, stoppie, dt)
+  if not cfg.score then return end
+  local rateK = stoppie and S.kind.stoppieRate or S.kind.wheelieRate
+  local good = 1 + 0.5 * clamp(1 - math.abs(wh.b - wh.c) / ((wh.half or greenHalf()) + 0.05), 0, 1)
+  wh.pts = wh.pts + S.speed * dt * rateK * good
+  if not wh.scored and wh.t >= 0.8 then
+    wh.scored = true
+    addTrick(stoppie and "STOPPIE" or "WHEELIE", 0, stoppie and "stoppie" or "wheelie")
+    S.combo.live = {index = #S.combo.list, base = S.combo.list[#S.combo.list], wh = wh}
+  end
+  local c = S.combo
+  if wh.scored and c and c.live and c.live.wh == wh then
+    local add = math.floor(wh.pts + 0.5) - (wh.banked or 0)
+    if add > 0 then
+      c.pts, wh.banked = c.pts + add, (wh.banked or 0) + add
+    end
+    c.list[c.live.index] = string.format("%s %d M", c.live.base, math.floor(wh.dist + 0.5))
+    c.grace = COMBO_GRACE
+  end
+end
+
+-- The guide (wheelie_guide, as the mod comes since 0.7.0): the wheelie and the stoppie are the game's own, and the
+-- mod pushes nothing while one is up: no help up, no holding, no loop-out, no setting down. ("The default
+-- wheelies in the game are great. I just wanted more of a guide to show you where you need to be in that wheelie
+-- to be perfect.") The dial's needle is the bike's real angle, from GUIDE.LOW degrees at DOWN to GUIDE.HIGH at
+-- OVER, and the green spot is where the wheelie is at its best: as high as the nose goes while the engine still
+-- drives the bike, and that is a different angle at every speed ("it can't just be the ideal spot when you're
+-- going X miles, it has to be the ideal spot at whatever speed we're going"). From rides' recordings (a sanchez,
+-- wide open, m/s2 gained by speed and nose angle): at 5 to 10 m/s 9 to 13 all the way up to 55 degrees; at 10 to
+-- 15, 6 up to 48 degrees and 2.7 over it; at 15 to 20, 4 up to 48; at 20 to 25, 5 under 24 degrees, 2.7 at 24
+-- to 40 and 2 over it; at 25 to 30, 1 to 2. The faster the bike the less the engine has left, and the lower the
+-- nose has to ride for it to go on pulling. So the green's middle (GUIDE.BY_SPEED, m/s and degrees, a straight
+-- line between) is 44 degrees at 8 m/s and under, 37 at 15, 30 at 22 and 24 from 28, 7 each way: under it the
+-- front is on its way down, over it the bike only loses speed. A stoppie's is a first guess (the game's own
+-- reaches some 17 degrees
+-- on the full brake). The wheelie the mod carries itself, with the needle to keep on the spot, is wheelie_guide
+-- = false ("draft one").
+WH.GUIDE = {LOW = 6, HIGH = 62, BY_SPEED = {{8, 44}, {15, 37}, {22, 30}, {28, 24}}, HALF = 7, SHOW = 0.25,
+  ST_LOW = 3, ST_HIGH = 31, ST_MID = 14, ST_HALF = 4}
+-- the best nose angle at this speed, degrees
+function WH.ideal(v)
+  local t = WH.GUIDE.BY_SPEED
+  if v <= t[1][1] then return t[1][2] end
+  for i = 2, #t do
+    if v <= t[i][1] then
+      return t[i - 1][2] + (t[i][2] - t[i - 1][2]) * (v - t[i - 1][1]) / (t[i][1] - t[i - 1][1])
+    end
+  end
+  return t[#t][2]
+end
+function WH.guide(now, dt, brake)
+  local g = WH.GUIDE
+  local pitch = S.pitch
+  S.lift, S.setDown, S.loopOut = nil, nil, nil
+  if not S.wh then
+    if S.inAir then return end
+    if S.onAll or math.abs(pitch) < 3 * RAD then S.comingDown = nil end
+    if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD then
+      if pitch > WH_MIN then wheelieStart("wheelie", now)
+      elseif pitch < -WH_MIN and S.speed > 3 and brake > 0.15 then wheelieStart("stoppie", now) end
+    end
+    if not S.wh then return end
+  end
+  local wh = S.wh
+  local stoppie = wh.kind == "stoppie"
+  local a = pitch * (stoppie and -1 or 1)
+  if S.inAir then
+    wh.airMs = wh.airMs + dt * 1000
+    if wh.airMs > BLIP_MS then wheelieEnd(now, "air") end
+    return
+  end
+  wh.airMs = 0
+  if S.onAll and a < WH_MIN * 0.6 then wheelieEnd(now, "down") return end
+  if S.speed < (stoppie and 1.2 or 0.8) then wheelieEnd(now, "slow") return end
+  if math.abs(S.roll) > 45 * RAD then wheelieEnd(now, "over") return end
+  wh.t = wh.t + dt
+  wh.dist = wh.dist + S.speed * dt
+  wh.top = math.max(wh.top, a)
+  -- (a nose that is up for a moment over a bump is no wheelie to show a dial for)
+  if wh.t < g.SHOW then return end
+  wh.tm = wh.tm + dt
+  local low, high, mid, half = g.LOW, g.HIGH, WH.ideal(S.speed), g.HALF
+  if stoppie then low, high, mid, half = g.ST_LOW, g.ST_HIGH, g.ST_MID, g.ST_HALF end
+  -- (the spot doesn't jump with the speed's jitter: it gets to its place at a few degrees a second)
+  wh.mid = wh.mid and wh.mid + clamp(mid - wh.mid, -12 * dt, 12 * dt) or mid
+  mid = wh.mid
+  local middle, span = (low + high) / 2 * RAD, (high - low) / 2 * RAD
+  wh.b = clamp((a - middle) / span, -1, 1)
+  wh.c = (mid * RAD - middle) / span
+  wh.half = half * RAD / span
+  WH.score(wh, stoppie, dt)
+end
+
 local function wheelieTick(now, dt, car, pad, throttle, brake)
+  if cfg.wheelie_guide then return WH.guide(now, dt, brake) end
   local sy = stickY(pad)
   local bp = balancePoint()
   local pitch = S.pitch
@@ -1014,26 +1109,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   if wh.b <= -1 then wheelieEnd(now, "fall") return end
   -- hold the bike where the needle says
   pitchRamp(car, sign * (bpk + wh.b * span), HOLD_RATE, dt)
-  -- points: so many a metre, more on the green spot
-  if cfg.score then
-    local rateK = stoppie and S.kind.stoppieRate or S.kind.wheelieRate
-    local good = 1 + 0.5 * clamp(1 - math.abs(wh.b - wh.c) / (greenHalf() + 0.05), 0, 1)
-    wh.pts = wh.pts + S.speed * dt * rateK * good
-    if not wh.scored and wh.t >= 0.8 then
-      wh.scored = true
-      addTrick(stoppie and "STOPPIE" or "WHEELIE", 0, stoppie and "stoppie" or "wheelie")
-      S.combo.live = {index = #S.combo.list, base = S.combo.list[#S.combo.list], wh = wh}
-    end
-    local c = S.combo
-    if wh.scored and c and c.live and c.live.wh == wh then
-      local add = math.floor(wh.pts + 0.5) - (wh.banked or 0)
-      if add > 0 then
-        c.pts, wh.banked = c.pts + add, (wh.banked or 0) + add
-      end
-      c.list[c.live.index] = string.format("%s %d M", c.live.base, math.floor(wh.dist + 0.5))
-      c.grace = COMBO_GRACE
-    end
-  end
+  WH.score(wh, stoppie, dt)
 end
 
 -- What goes on after a wheelie's end, each frame on the ground: a loop-out carries the nose on up, gently, until the
@@ -1510,7 +1586,7 @@ local function drawBalance(g, now)
     end
   end
   if HAS.layers then vh.draw.layer(DIAL.layer, 0, 0) else DIAL.back(g, cx, cy) end
-  local spot, half = clamp(wh.c or 0, -0.9, 0.9), greenHalf()
+  local spot, half = clamp(wh.c or 0, -0.9, 0.9), wh.half or greenHalf()
   local x, y = DIAL.at(g, cx, cy, spot)
   DIAL.dot(g, x, y, 2 * DIAL.R * math.sin(half * DIAL.SWEEP), cfg.meter_back and 0x6CF08A90 or 0x6CF08AB0)
   local b = clamp(wh.b, -1, 1)
@@ -2184,16 +2260,20 @@ local function menu()
     local height = S.kind == KIND.bicycle and "hop_height_bicycle" or S.kind == KIND.quad and "hop_height_quad"
       or "hop_height"
     vh.ui.label("WHEELIES", HEADC)
-    checkbox("wheelie_assist", "Wheelie: throttle + stick back")
-    checkbox("stoppie_assist", "Stoppie: brake + stick forward")
-    -- one difficulty, harder upwards like any other: the help and the needle's liveliness both come from it
-    if slider("wheelie_difficulty", "Wheelie difficulty (1 - 10)") then
-      cfg.wheelie_difficulty = math.floor(cfg.wheelie_difficulty + 0.5)
-      applyLevel(cfg)
+    -- the game's own wheelie with the dial as a guide, or the wheelie the mod carries (and then its settings)
+    checkbox("wheelie_guide", "Game's own wheelie, the dial as a guide")
+    if not cfg.wheelie_guide then
+      checkbox("wheelie_assist", "Wheelie: throttle + stick back")
+      checkbox("stoppie_assist", "Stoppie: brake + stick forward")
+      -- one difficulty, harder upwards like any other: the help and the needle's liveliness both come from it
+      if slider("wheelie_difficulty", "Wheelie difficulty (1 - 10)") then
+        cfg.wheelie_difficulty = math.floor(cfg.wheelie_difficulty + 0.5)
+        applyLevel(cfg)
+      end
+      vh.ui.label("   " .. cfg.wheelie_difficulty .. " of 10: " .. LEVEL_NAME[cfg.wheelie_difficulty] ..
+        " (higher is harder)", DIMC)
+      checkbox("loop_out", "Too far back flips you off")
     end
-    vh.ui.label("   " .. cfg.wheelie_difficulty .. " of 10: " .. LEVEL_NAME[cfg.wheelie_difficulty] ..
-      " (higher is harder)", DIMC)
-    checkbox("loop_out", "Too far back flips you off")
     vh.ui.label("HOPS AND AIR TRICKS", HEADC)
     checkbox("hop", "Bunny hop (" .. (cfg.hop_flick and "stick flick or " or "") ..
       (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or "no button") .. ")")
@@ -2206,7 +2286,6 @@ local function menu()
     end
     checkbox("landing_assist", "Steady the bike as it lands")
     checkbox("stay_on", "Stay on through hard landings")
-    vh.ui.separator()
     vh.ui.label("ENGINE AND GEARS", HEADC)
     checkbox("kickstart", "Kickstart: engine off until kicked (R2, then " ..
       (cfg.kick_stick == "right" and "right" or "left") .. " stick)")
@@ -2350,6 +2429,7 @@ vh.exports.state = function()
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
     level = cfg.wheelie_difficulty, assist = cfg.balance_assist, difficulty = cfg.balance_difficulty,
+    guide = cfg.wheelie_guide, ideal = S.wh and S.wh.mid,
     kick = S.kick and {need = S.kick.need, done = S.kick.done, started = S.kick.startedAt ~= nil,
       shown = (S.kick.showUntil or 0) > vh.ticks(), word = S.kick.word},
   }

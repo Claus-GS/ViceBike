@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.6.1 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.7.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -56,7 +56,20 @@ for each m/s on the ground. The controller is built to hold with the game making
 `pushCheck()` turns the pushes off until the mod is loaded again if a push was followed, twice within a second, by a
 jump of over 25 rad/s in the bike's turning with nothing hit (a game that takes them in some other way).
 
+## The guide
+
+With `wheelie_guide` (the default since 0.7.0) nothing in the next section runs: `WH.guide()` only watches. A
+wheelie is the front 7 degrees up with the back on the ground for a quarter of a second; the needle is the
+pitch on a dial from 6 to 62 degrees (a stoppie's 3 to 31), the green spot `WH.ideal(speed)`: 44 degrees at 8 m/s
+and under, 37 at 15, 30 at 22, 24 from 28, moving at most 12 degrees a second, 7 degrees each way. Those come
+from the drive a sanchez had left, wide open, by speed and nose angle in rides' recordings (the table is in the
+comment over `WH.GUIDE`); other bikes haven't been measured. No lift, no hold, no loop-out, no set-down: the
+wheelie ends when the front is down, and a rider the game throws off is a bail. Every row recorded in this mode
+is the game's own physics, which is what the table should be remade from.
+
 ## Wheelies, stoppies and the balance meter
+
+(The wheelie the mod carries itself, `wheelie_guide = false`.)
 
 A wheelie is the front 7 degrees up with the back wheel on the ground and the bike rolling; a stoppie the back up.
 The game's own wheelie counts (a stoppie only with the brake on and the stick forward); the assists make one: throttle over 80 % with

@@ -5,7 +5,11 @@
 and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift)'s. A
 [ViceHook](https://github.com/0x000NULL/vicehook) mod.
 
-- **Wheelies and stoppies.** Throttle and the left stick pulled back bring the front up (in first or second); a hard
+- **A guide for the game's own wheelie.** As the mod comes, the wheelie and the stoppie are the game's and the mod
+  pushes nothing: a small round dial right of the bike shows the nose's real angle and, in green, the best angle
+  at the speed you are going (as high as the nose can ride while the engine still pulls: lower the faster you
+  go). `wheelie_guide = false`, or the menu, gives the wheelie the mod carries itself instead:
+- **Wheelies and stoppies (the mod's own).** Throttle and the left stick pulled back bring the front up (in first or second); a hard
   brake with the stick pushed forward lifts the back. Once it's up, a balance meter shows: a small round
   dial just right of the bike. The needle drifts away from the middle by itself, faster the further out it is and the longer the wheelie
   lasts; the stick (back = more wheelie), the throttle and the brake push it back. The mod holds the bike at the
@@ -47,14 +51,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.6.1.zip
+install.bat -Mod path\to\ViceBike-0.7.0.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.6.1 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.7.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
