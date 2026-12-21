@@ -154,7 +154,38 @@ test("a motorbike the game doesn't call a bike is known by name, or found by the
   ok(w.logged("newbike leans into its turns like a motorbike"), "the log says so")
   ok(w.store():find('"newbike"', 1, true), "and it is kept")
   fake.reset()
-  w = H.sim({name = "newbike", gameSaysBike = false, store = '{"bikes":{"newbike":true}}'})
+  w = H.sim({name = "newbike", gameSaysBike = false, store = '{"bikes2":{"newbike":true}}'})
   w.step(30)
   eq(state().gears, 6, "from the first metre the next time")
+end)
+
+test("a car is never taken for a motorbike: not on a slope, not with doors, not from the list of 0.5.0", function()
+  local function ride(w)
+    w.step(30)
+    w.rollTo(8)
+    w.st.lean = 0.4
+    w.step(30, 0.6)
+    w.st.lean = -0.4
+    w.step(30, 0.6)
+    w.st.lean = 0
+    w.step(10, 0.6)
+  end
+  -- standing at an angle without turning for it: a slope
+  local w = H.sim({name = "elegy", gameSaysBike = false})
+  w.st.slope = true
+  ride(w)
+  eq(state().gears, 0, "left alone on slopes")
+  ok(not w.store():find("elegy", 1, true), "and not kept")
+  -- it has doors
+  fake.reset()
+  w = H.sim({name = "elegy", gameSaysBike = false, doors = 2})
+  ride(w)
+  eq(state().gears, 0, "a thing with doors is no bike, however it leans")
+  -- the list 0.3.2 to 0.5.0 kept, with a car in it
+  fake.reset()
+  w = H.sim({name = "elegy", gameSaysBike = false, doors = 2, store = '{"bikes":{"elegy":true},"best":7}'})
+  w.step(30)
+  eq(state().gears, 0, "the old list counts for nothing")
+  ok(not w.store():find("elegy", 1, true), "and is gone from the store")
+  ok(w.store():find('"best":7', 1, true), "the rest of the store is kept")
 end)

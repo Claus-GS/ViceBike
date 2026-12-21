@@ -1,4 +1,4 @@
-# Vice Bike 0.5.0
+# Vice Bike 0.5.1
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
@@ -17,7 +17,9 @@ https://github.com/Claus-GS/ViceBike
 | L1, held | `key_clutch` | Clutch: let it out with the revs up for a clutch-up wheelie |
 | R1 + D-pad down held half a second | F11 | Menu |
 
-- **Wheelies and stoppies**: once the front is up a balance meter shows. Ride it like a real one: the **throttle**
+- **Wheelies and stoppies**: once the front is up a balance meter shows, with a **green spot** where the bike
+  balances just now. The spot moves: a slow wheelie balances high, a fast one low, and it wanders as the wheelie
+  goes on. Keep the needle on it and the nose follows. Ride it like a real one: the **throttle**
   carries it (more lifts the front, shut it drops; half of it holds the balance point low in a gear and four fifths
   near the limiter, so in the green the bike keeps its speed and it is time to shift up), the **brake**
   (or Cross) brings it down fast when it is going over, and the **stick** only trims. Wide open it goes over the

@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.0 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.1 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -72,7 +72,9 @@ no push is over 0.1 m/s at the game's guessed gain, and the bike never leaves th
 Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs from -1 (falling back down) through 0
 (the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
 
-    db/dt = (inst * (1 - help) - 3 * help) * b + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
+    db/dt = (inst * (1 - help) - 3 * help) * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
+    spot  = 0.32 at 6 m/s and under to -0.32 at 22 m/s and over, plus a wander of 0.08 to 0.28 (by the difficulty),
+            starting where the needle starts and never moving faster than 0.4 a second
     inst  = (0.5 + 0.1 * seconds so far, up to 14) * (0.5 + 0.5 * balance_difficulty)
     input = 2.0 * (throttle - hold) + 0.45 * stick (back +) - 2.5 * brake  (a stoppie: brake and throttle swapped)
     hold  = 0.5 + 0.3 * speed / the gear's top speed                        (a stoppie: 0.3)

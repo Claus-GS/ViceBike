@@ -94,6 +94,7 @@ function H.sim(opts)
   N["PED::IS_PED_ON_ANY_BIKE"] = function()
     return opts.gameSaysBike ~= false and kind.bike and fake.player_vehicle == bike
   end
+  N["VEHICLE::GET_NUMBER_OF_VEHICLE_DOORS"] = function() return opts.doors or 0 end
   N["ENTITY::GET_ENTITY_COORDS"] = function(e) return {x = e.pos.x, y = e.pos.y, z = e.pos.z} end
   N["ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"] = function(e, o)
     local p = e.pos
@@ -235,6 +236,8 @@ function H.sim(opts)
           if st.cap > 0 and math.abs(s) > st.cap then s = st.cap * (s > 0 and 1 or -1) end
           if b > 0 and s < 0 then s = 0 end
           local h = heading() - (pad.lx or 0) * math.min(1, math.abs(s) / 8) * 0.9 * dt
+          -- leant over, a two-wheeler turns that way, as hard as the lean means (st.slope: it only stands on a slope)
+          if (st.lean or 0) ~= 0 and not st.slope then h = h - G * math.tan(st.lean) / math.max(s, 3) * dt end
           -- the pitch: gravity brings it back down until the middle is over the wheel (then on over), the brake
           -- throws a stoppie forward, the game's own lift with the throttle and the stick
           local pitch = st.pitch

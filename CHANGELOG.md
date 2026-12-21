@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1 (2026-12-21)
+
+- The **green spot moves**. Nobody rides a wheelie at one height: the spot, where the bike balances, sits to the
+  back of the meter in a slow wheelie (the nose high) and to the front in a fast one (the nose low), and it
+  wanders as the wheelie goes on, more at a higher difficulty. The needle runs away from the spot, not from the
+  middle of the meter, so the rider follows it; the points are for being on it. The red ends stay where they are.
+- A car is never taken for a motorbike. 0.3.2 to 0.5.0 took anything that leant 15 degrees both ways for one, and
+  an Elegy driven over slopes got its gears from Vice Bike. Now a vehicle with doors is never one, the lean has
+  to come with a turn as hard as it means and always the way it leans, and the old list in store.json is dropped.
+- The recorder writes the spot.
+
 ## 0.5.0 (2026-12-20)
 
 The menu, made plainer.

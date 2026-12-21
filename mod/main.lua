@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.0"
+local VERSION = "0.5.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -206,7 +206,8 @@ local BICYCLES = set({"aphid", "bmx", "cruiser", "crusher", "eboost", "erode", "
   "tribike"})
 local NOT_BIKES = set({"mobilityscooter", "wheelchair"})
 -- Motorbikes by name: the game's own word (IS_PED_ON_ANY_BIKE) was "no" for a Manchez and a Sanchez in a ride's log.
--- A motorbike that isn't here is found by the way it rides (lookAgain) and kept in store.json ("bikes").
+-- A motorbike that isn't here is found by the way it rides (lookAgain) and kept in store.json ("bikes2": up to
+-- 0.5.0 it was "bikes", and a car driven over slopes got in there, an Elegy, so that list is dropped).
 local MOTORBIKES = set({"akuma", "avarus", "bagger", "bati", "bati2", "bf400", "carbonrs", "chimera", "cliffhanger",
   "daemon", "daemon2", "defiler", "diablous", "diablous2", "double", "enduro", "esskey", "faggio", "faggio2",
   "faggio3", "fcr", "fcr2", "gargoyle", "hakuchou", "hakuchou2", "hexer", "innovation", "lectro", "manchez",
@@ -307,6 +308,11 @@ local S = {
 }
 local stored = vh.store.get("best", 0)
 S.best = type(stored) == "number" and stored or 0
+-- (the motorbikes found by their lean up to 0.5.0: a car driven over slopes got in there, so that list goes)
+if vh.store.get("bikes", false) then
+  vh.store.delete("bikes")
+  vh.log(TAG .. ": the list of motorbikes found by their lean is started again (a car was in it)")
+end
 
 local function toUnits(ms) return ms * (cfg.units == "mph" and 2.23694 or 3.6) end
 
@@ -724,7 +730,15 @@ local GAS, LEAN, BRAKE = 2.0, 0.45, 2.5
 local HOLD_LOW, HOLD_REV = 0.5, 0.3   -- the throttle that holds the balance point: low in the gear, and more by its top
 local STOPPIE_GAS, STOPPIE_HOLD = 1.5, 0.3
 local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
-local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the middle at 100 % (1/s)
+local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the green spot at 100 % (1/s)
+-- The green spot, where the bike balances, isn't in one place: nobody rides a wheelie at one height. A slow wheelie
+-- balances high and a fast one low, and it wanders a little as the wheelie goes on (more at a higher difficulty).
+-- The needle runs away from the spot, so the rider follows it along the meter and the bike's nose goes with it.
+local SPOT_SLOW, SPOT_FAST = 0.32, -0.32  -- where the spot is at SPOT_V0 and under, and at SPOT_V1 and over
+local SPOT_V0, SPOT_V1 = 6, 22            -- m/s
+local SPOT_MOST = 0.55                    -- never nearer the meter's ends than this
+local SPOT_RATE = 0.4                     -- and never faster than this (needles a second)
+local GREEN_HALF = 0.2                    -- the green is this far each side of the spot
 local EASE_IN = 1.0          -- seconds over which the needle comes alive
 local SET_DOWN_RATE = 70 * RAD
 local LIFT_RATE = 75 * RAD
@@ -754,6 +768,15 @@ local function balancePoint() return cfg[S.kind.bpKey] * RAD end
 
 local function wobble(t, seed)
   return 0.55 * math.sin(t * 1.7 + seed) + 0.3 * math.sin(t * 3.1 + seed * 2.3) + 0.15 * math.sin(t * 5.3 + seed * 0.7)
+end
+
+local function spotGoal(wh, stoppie)
+  local hard = clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 1)
+  local bySpeed = stoppie and 0 or
+    SPOT_SLOW + (SPOT_FAST - SPOT_SLOW) * clamp((S.speed - SPOT_V0) / (SPOT_V1 - SPOT_V0), 0, 1)
+  local wander = (0.08 + 0.2 * hard) *
+    (0.6 * math.sin(wh.tm * 1.1 + wh.seed * 1.9) + 0.4 * math.sin(wh.tm * 2.7 + wh.seed * 0.6))
+  return clamp(bySpeed + wander, -SPOT_MOST, SPOT_MOST)
 end
 
 local function wheelieStart(kind, now)
@@ -849,6 +872,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   if not wh.b then
     if a >= bpk - 10 * RAD or wh.t > 0.6 then
       wh.b = clamp((a - bpk) / SPAN, -0.5, 0.3)
+      wh.c = wh.b  -- the green spot starts where the bike is, and goes from there to where the speed has it
     else
       -- still coming up: on the throttle (a stoppie: on the brake) the mod helps it up to the meter
       local going = stoppie and brake > 0.3 or (not stoppie and throttle > 0.3)
@@ -860,14 +884,18 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.tm = wh.tm + dt
   local ease = clamp(wh.tm / EASE_IN, 0.25, 1)
   local diff = cfg.balance_difficulty
+  -- the green spot on its way
+  local goal = spotGoal(wh, stoppie)
+  wh.c = wh.c + clamp(goal - wh.c, -SPOT_RATE * ease * dt, SPOT_RATE * ease * dt)
+  local off = wh.b - wh.c  -- the needle from the spot
   local inst = (INST0 + INST_GROW * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease
   -- What moves the needle is what moves a real wheelie. The engine carries it: the throttle lifts the front, and
   -- shut it drops. The brake
   -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
   -- the stick, only trims. A stoppie the other way round: the brake carries it, the throttle lets it down.
   local stop = math.max(brake, pad and pad.a and 1 or 0)
-  local gas, lean, off = throttle, sy, stop
-  if stoppie then gas, lean, off = stop, -sy, throttle end
+  local gas, lean, slow = throttle, sy, stop
+  if stoppie then gas, lean, slow = stop, -sy, throttle end
   -- The throttle that holds the needle still at the balance point is one the bike keeps its speed on, and more the
   -- further up its gear it is: half the throttle low in the gear, four fifths at the limiter (time to shift up).
   -- Under it the front comes down, over it the front goes up. (0.4.0 held on a third, and less with the stick held
@@ -875,23 +903,23 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local top = S.geared and S.tops and S.tops[S.gear] or 30
   local hold = stoppie and STOPPIE_HOLD or (HOLD_LOW + HOLD_REV * clamp(S.speed / top, 0, 1))
   wh.hold = hold
-  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + LEAN * lean - BRAKE * off
-  -- the wheelie assist: so much of the needle's running away is taken off and a pull to the middle put in its
+  local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + LEAN * lean - BRAKE * slow
+  -- the wheelie assist: so much of the needle's running away is taken off and a pull to the green spot put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
   -- by itself; let go and the assist is off and the needle is on its way down.
   local help = cfg.balance_assist / 100
   if gas <= 0.15 and lean <= 0.2 then help = 0 end
-  local drift = (inst * (1 - help) - ASSIST_PULL * help) * wh.b +
+  local drift = (inst * (1 - help) - ASSIST_PULL * help) * off +
     0.28 * diff * ease * (1 - help) * wobble(wh.t, wh.seed)
   wh.b = wh.b + (drift + ease * (1 - 0.5 * help) * input) * dt
   if wh.b >= 1 then wheelieEnd(now, "loop") return end
   if wh.b <= -1 then wheelieEnd(now, "fall") return end
   -- hold the bike where the needle says
   pitchRamp(car, sign * (bpk + wh.b * SPAN), HOLD_RATE, dt)
-  -- points: so many a metre, more near the middle
+  -- points: so many a metre, more on the green spot
   if cfg.score then
     local rateK = stoppie and S.kind.stoppieRate or S.kind.wheelieRate
-    local good = 1 + 0.5 * clamp(1 - math.abs(wh.b) / 0.25, 0, 1)
+    local good = 1 + 0.5 * clamp(1 - math.abs(wh.b - wh.c) / 0.25, 0, 1)
     wh.pts = wh.pts + S.speed * dt * rateK * good
     if not wh.scored and wh.t >= 0.8 then
       wh.scored = true
@@ -1172,7 +1200,7 @@ end
 local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -10000}
 local REC_MOST, REC_RING = 3000, 24
 local REC_HEAD = "t_ms,dt_ms,mode,z,hag,speed,vz,pitch,roll,wp,wy,wr,air,all,thr,brk,ly,lx,needle,target,up,uy,ur," ..
-  "hdg,x,y,gain_ground,held,cap,gear"
+  "hdg,x,y,gain_ground,held,cap,gear,spot"
 
 local function recMode()
   if S.loopOut then return "loop" end
@@ -1201,12 +1229,14 @@ local function recTick(now, dt, pad, throttle, brake, cap)
   local mode = recMode()
   local p = S.pushed or {p = 0, y = 0, r = 0}
   local row = string.format("%.0f,%.1f,%s,%.2f,%.2f,%.1f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f," ..
-    "%s,%s,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%d", now, dt * 1000, mode, S.pos and S.pos.z or 0, S.hag or -1,
+    "%s,%s,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%d,%s", now, dt * 1000, mode, S.pos and S.pos.z or 0,
+    S.hag or -1,
     S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r, S.inAir and 1 or 0, S.onAll and 1 or 0,
     throttle, brake, pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
     S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "", S.pc and string.format("%.1f", S.pc.target / RAD) or "",
     p.p, p.y, p.r, S.prevO and math.atan(S.prevO.F.x, S.prevO.F.y) / RAD or 0, S.pos and S.pos.x or 0,
-    S.pos and S.pos.y or 0, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear)
+    S.pos and S.pos.y or 0, GROUND_GAIN, S.pc and S.pc.i or 0, cap or 0, S.gear,
+    S.wh and S.wh.c and string.format("%.2f", S.wh.c) or "")
   if mode ~= "ride" then REC.hot = now + 500 end
   if now <= REC.hot then
     for _, r in ipairs(REC.ring) do REC.rows[#REC.rows + 1] = r end
@@ -1278,15 +1308,18 @@ local function drawBalance(g, now)
   local label = wh.kind == "stoppie" and "STOPPIE" or "WHEELIE"
   vh.draw.text(string.format("%s  %d m", label, math.floor(wh.dist + 0.5)), cx, y - g.H(30), g.H(20), WHITE, 1, 2)
   vh.draw.rect(x - g.W(4), y - g.H(4), g.W(w + 8), g.H(h + 8), 0x0A0A0EB8)
+  -- red at the two ends (they don't move: past them the wheelie is over), amber between, and the green spot where
+  -- the bike balances just now
   vh.draw.rect(x, y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
-  vh.draw.rect(x + g.W(w * 0.18), y, g.W(w * 0.22), g.H(h), 0xFFB30050)
-  vh.draw.rect(x + g.W(w * 0.40), y, g.W(w * 0.20), g.H(h), 0x6CF08A70)
-  vh.draw.rect(x + g.W(w * 0.60), y, g.W(w * 0.22), g.H(h), 0xFFB30050)
+  vh.draw.rect(x + g.W(w * 0.18), y, g.W(w * 0.64), g.H(h), 0xFFB30050)
   vh.draw.rect(x + g.W(w * 0.82), y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
-  vh.draw.rect(cx - g.W(1), y - g.H(3), g.W(2), g.H(h + 6), 0xFFFFFF60)
+  local spot = clamp(wh.c or 0, -SPOT_MOST, SPOT_MOST)
+  local sx = cx + g.W(w / 2) * spot
+  vh.draw.rect(sx - g.W(w / 2 * GREEN_HALF), y, g.W(w * GREEN_HALF), g.H(h), 0x6CF08AB0)
+  vh.draw.rect(sx - g.W(1), y - g.H(3), g.W(2), g.H(h + 6), 0xFFFFFF60)
   if wh.b then
     local b = clamp(wh.b, -1, 1)
-    local c = math.abs(b) < 0.2 and GREEN or (math.abs(b) < 0.64 and AMBER or RED)
+    local c = math.abs(b - spot) < GREEN_HALF and GREEN or (math.abs(b) < 0.64 and AMBER or RED)
     if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end
     vh.draw.rect(cx + g.W(w / 2) * b - g.W(4), y - g.H(8), g.W(8), g.H(h + 16), c)
     vh.draw.text(wh.kind == "stoppie" and "UP" or "DOWN", x - g.W(10), y - g.H(1), g.H(14), DIM, 2, 3)
@@ -1343,7 +1376,7 @@ local function setUp(car, me)
   local key = vh.model_key and vh.model_key(car)
   local name = key and vh.model_name and vh.model_name(key)
   S.name = name
-  local found = vh.store.get("bikes", {})
+  local found = vh.store.get("bikes2", {})
   local how = "by name"
   local bike = name and MOTORBIKES[name] == true
   if not bike and try("PED::IS_PED_ON_ANY_BIKE", me) == true then bike, how = true, "the game says so" end
@@ -1381,15 +1414,18 @@ local function setUp(car, me)
 end
 
 -- A vehicle the mod took for no bike is looked at again as it is ridden. The game may say "bike" once the rider is
--- seated; and a two-wheeler leans into its turns with both wheels down, which nothing on four wheels does: leant
--- over 15 degrees both ways, a third of a second each, it is a motorbike from then on (kept in store.json).
+-- seated. And a two-wheeler leans into its turns with both wheels down: leant over 20 degrees both ways, a third of
+-- a second each, while it turns as hard as that lean means and always the way it leans, it is a motorbike from
+-- then on (kept in store.json). A car is none of that: it has doors, and when it stands at such an angle it is on
+-- a slope, where it turns any way or not at all. (0.3.2 to 0.5.0 asked only for the lean, and took an Elegy.)
 local function lookAgain(car, me, now, dt)
   local l = S.look
   if not l then
-    l = {at = now, left = 0, right = 0}
+    l = {at = now, left = 0, right = 0, same = 0, other = 0}
     local model = try("ENTITY::GET_ENTITY_MODEL", car)
     local seats = model and try("VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS", model)
-    l.never = type(seats) == "number" and seats > 2
+    local doors = try("VEHICLE::GET_NUMBER_OF_VEHICLE_DOORS", car)
+    l.never = (type(seats) == "number" and seats > 2) or (type(doors) == "number" and doors > 0)
     S.look = l
   end
   if l.never then return false end
@@ -1403,18 +1439,36 @@ local function lookAgain(car, me, now, dt)
   local _, F, R = orient(car)
   if not F then return false end
   local roll, pitch = math.asin(clamp(-R.z, -1, 1)), math.asin(clamp(F.z, -1, 1))
+  local hdg = math.atan(F.x, F.y)
+  local turn = 0
+  if l.hdg and dt > 0 then
+    local d = hdg - l.hdg
+    if d > math.pi then d = d - 2 * math.pi elseif d < -math.pi then d = d + 2 * math.pi end
+    turn = d / dt
+  end
+  l.hdg = hdg
   local speed = try("ENTITY::GET_ENTITY_SPEED", car) or 0
   local down = try("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS", car) == true and try("ENTITY::IS_ENTITY_IN_AIR", car) ~= true
-  if down and speed > 5 and math.abs(pitch) < 20 * RAD and math.abs(roll) > 15 * RAD and math.abs(roll) < 55 * RAD then
-    if roll > 0 then l.right = l.right + dt else l.left = l.left + dt end
+  if down and speed > 5 and math.abs(pitch) < 20 * RAD and math.abs(roll) > 20 * RAD and math.abs(roll) < 55 * RAD then
+    if speed * math.abs(turn) >= 0.4 * G * math.tan(math.abs(roll)) then
+      if roll > 0 then l.right = l.right + dt else l.left = l.left + dt end
+      if roll * turn > 0 then l.same = l.same + dt else l.other = l.other + dt end
+    else
+      l.flat = (l.flat or 0) + dt  -- at that angle and not turning for it: a slope
+    end
+  end
+  -- two seconds on a slope, or turning now with the lean and now against it: no bike
+  if (l.flat or 0) > 2 or math.min(l.same, l.other) > 0.3 then
+    l.never = true
+    return false
   end
   if l.left < 0.33 or l.right < 0.33 then return false end
   if S.name then
     MOTORBIKES[S.name] = true
-    local found = vh.store.get("bikes", {})
+    local found = vh.store.get("bikes2", {})
     if type(found) ~= "table" then found = {} end
     found[S.name] = true
-    vh.store.set("bikes", found)
+    vh.store.set("bikes2", found)
   end
   vh.log(string.format("%s: %s leans into its turns like a motorbike: taken for one from now on (skip_models in " ..
     "config.lua if it isn't)", TAG, S.name or "this vehicle"))
@@ -1855,7 +1909,8 @@ vh.exports.state = function()
     wheelie = S.wh and S.wh.kind, needle = S.wh and S.wh.b, distance = S.wh and S.wh.dist,
     air = S.air ~= nil, hop = S.hop and S.hop.charge, gain = {p = S.gain.p, y = S.gain.y, r = S.gain.r},
     sign = {p = S.sign.p, y = S.sign.y, r = S.sign.r}, latch = S.air and S.air.latch or false,
-    target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, hopGain = S.hopGain, groundGain = GROUND_GAIN,
+    target = S.pc and S.pc.target, hold = S.wh and S.wh.hold, spot = S.wh and S.wh.c, hopGain = S.hopGain,
+    groundGain = GROUND_GAIN,
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
     level = cfg.wheelie_difficulty, assist = cfg.balance_assist, difficulty = cfg.balance_difficulty,

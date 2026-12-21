@@ -6,11 +6,11 @@ local RAW = H.with({balance_assist = 0})
 
 local function state() return fake.mod_vh.exports.state() end
 
--- a rider who keeps the needle in the middle with the stick
+-- a rider who keeps the needle on the green spot
 local function balance(w, frames)
   for _ = 1, frames do
     local s = state()
-    local b = s.needle
+    local b = s.needle and s.needle - (s.spot or 0)  -- the needle from the green spot
     if b and s.wheelie == "stoppie" then
       -- a stoppie is carried on the brake
       w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
@@ -198,12 +198,15 @@ function()
     balance(w, 90)
     return w
   end
-  -- the holding throttle, stick let go: near the balance point for two seconds
+  -- the holding throttle, stick let go: the needle on the green spot stays by it for a second (then the spot has
+  -- moved on, and the rider with it)
   local w = up()
+  balance(w, 150)
   local hold = state().hold
   ok(hold >= 0.5 and hold <= 0.8, "a throttle the bike keeps its speed on: " .. tostring(hold))
-  for _ = 1, 120 do w.step(1, state().hold, 0, 0, 0) end
+  for _ = 1, 60 do w.step(1, state().hold, 0, 0, 0) end
   eq(state().wheelie, "wheelie", "the holding throttle holds it")
+  ok(math.abs(state().needle - state().spot) < 0.35, "near the spot: " .. state().needle .. " / " .. state().spot)
   -- wide open, stick let go: over the back
   local guard = 0
   while state().wheelie and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
@@ -237,4 +240,50 @@ function()
   w.step(24, 1, 0, 0, 0)
   w.hold("a", false)
   ok(state().wheelie and state().needle < 0.5, "and so does Cross: " .. tostring(state().needle))
+end)
+
+test("the green spot moves: a slow wheelie balances high, a fast one low, and the bike goes with it", function()
+  local function ride(speed)
+    fake.reset()
+    local w = H.sim({config = H.with({balance_assist = 0, gears_on = false})})  -- (no gear's limiter in the way)
+    w.step(30)
+    ok(upIntoWheelie(w))
+    local spots, pitches, lo, hi = 0, 0, 1, -1
+    for i = 1, 600 do
+      w.st.s = speed  -- (held at this speed, whatever the throttle does)
+      balance(w, 1)
+      local s = state()
+      if not s.wheelie then break end
+      lo, hi = math.min(lo, s.spot), math.max(hi, s.spot)
+      if i > 300 then spots, pitches = spots + s.spot / 300, pitches + w.pitch() / 300 end
+    end
+    eq(state().wheelie, "wheelie", "followed for ten seconds at " .. speed .. " m/s")
+    return spots, pitches, lo, hi
+  end
+  local slowSpot, slowPitch, lo1, hi1 = ride(7)
+  local fastSpot, fastPitch, lo2, hi2 = ride(24)
+  ok(slowSpot > 0.15, "slow: the spot is to the back of the meter: " .. slowSpot)
+  ok(fastSpot < -0.15, "fast: to the front: " .. fastSpot)
+  ok(slowPitch > fastPitch + 4, "and the nose rides higher slow than fast: " .. slowPitch .. " / " .. fastPitch)
+  ok(hi1 - lo1 > 0.1 and hi2 - lo2 > 0.1, "it wanders as the wheelie goes on")
+  ok(math.min(lo1, lo2) >= -0.56 and math.max(hi1, hi2) <= 0.56, "and stays clear of the ends")
+end)
+
+test("the spot starts where the bike is, the needle runs away from it, and full assist follows it", function()
+  local w = H.sim({config = RAW})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  ok(math.abs(state().spot - state().needle) < 0.1, "they start together")
+  -- full assist: on the throttle the needle goes with the spot by itself
+  fake.reset()
+  w = H.sim({config = H.with({balance_assist = 100})})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  local worst = 0
+  for i = 1, 480 do
+    w.step(1, state().hold or 0.6, 0, 0, 0)
+    if i > 120 and state().wheelie then worst = math.max(worst, math.abs(state().needle - state().spot)) end
+  end
+  eq(state().wheelie, "wheelie", "it holds")
+  ok(worst < 0.2, "in the green all the way: " .. worst)
 end)

@@ -5,7 +5,7 @@ local function state() return fake.mod_vh.exports.state() end
 local function balance(w, frames)
   for _ = 1, frames do
     local s = state()
-    local b = s.needle
+    local b = s.needle and s.needle - (s.spot or 0)  -- the needle from the green spot
     if b and s.wheelie == "stoppie" then
       -- a stoppie is carried on the brake
       w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
