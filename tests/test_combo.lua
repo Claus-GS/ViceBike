@@ -86,7 +86,15 @@ function()
   for _ = 1, 70 do w.step(1, state().hold or 0.5, 0, 0, 1) end
   ok(state().wheelie, "a wheelie long enough to score")
   local pts, mult, names
-  for _, d in ipairs(fake.draws) do
+  for _, raw in ipairs(fake.draws) do
+    local d = raw
+    if raw.kind == "text_styled" then
+      -- (Vice Shift's lettering: Impact with an outline, a style's colour and size)
+      local st = fake.text_styles[raw.style + 1]
+      d = {kind = "text", text = raw.text, x = raw.x, y = raw.y, color = st.color, size = st.size, font = st.font}
+      eq(st.font, 1, "Impact, as Vice Shift's")
+      ok(st.outline and st.outline > 0, "outlined")
+    end
     ok(d.color ~= 0xFFB300FF or d.kind ~= "text", "no orange text: " .. tostring(d.text))
     ok(not (d.kind == "gradient" and d.w > 0.08), "no panel behind it")
     if d.kind == "text" and tostring(d.text):find("^%d+$") then pts = d end

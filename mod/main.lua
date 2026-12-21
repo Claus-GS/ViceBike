@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.7.3"
+local VERSION = "0.7.4"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -261,6 +261,7 @@ local HAS = {
   draw = vh.has("draw.rect"), pad = vh.has("pad"), screen = vh.has("screen"), ui = vh.has("ui.window"),
   game_time = vh.has("game_time"), claim = vh.has("input_claim"),
   gradient = vh.has("draw.gradient"), layers = vh.has("layer_begin"), tint = vh.has("ui.push_color"),
+  styled = vh.has("text_style") and vh.has("draw.text_styled"),
 }
 
 -- ---- maths ---------------------------------------------------------------------------------------------------------
@@ -1517,6 +1518,48 @@ end
 -- ---- the HUD -------------------------------------------------------------------------------------------------------
 
 local WHITE, DIM, AMBER, GREEN, RED, BLUE = 0xFFFFFFFF, 0xFFFFFFA0, 0xFFB300FF, 0x6CF08AFF, 0xFF3B30FF, 0x58C8FFFF
+local DIAL = {R = 30, SWEEP = 135 * RAD, styles = {}, made = 0}
+
+-- The lettering is Vice Shift's (Dec 21): Impact (ViceHook's font 1) with a thin dark outline, so it reads over the
+-- sky and the road with no box behind it; the outline is deep sea green where Vice Shift's is plum. A style is made
+-- once for each size, colour and alignment and kept (ViceHook keeps no more than 256: past 200 the text is plain).
+DIAL.OUTLINE = 0x06201CFF
+function DIAL.write(text, x, y, size, color, align)
+  align = align or 0
+  if HAS.styled then
+    local key = string.format("%.5f %d %d", size, color, align)
+    local st = DIAL.styles[key]
+    if st == nil and DIAL.made < 200 then
+      DIAL.made = DIAL.made + 1
+      st = vh.text_style({size = size, font = 1, color = color, align = align, outline = size * 0.07,
+        outline_color = DIAL.OUTLINE}) or false
+      DIAL.styles[key] = st
+    end
+    if st then return vh.draw.text_styled(text, x, y, 0, 0, st) end
+  end
+  vh.draw.text(text, x, y, size, color, align, 1)
+end
+
+-- The menu's lettering, as Vice Shift's: ViceHook's window draws its rows with the mod's own vh.draw.text, so that
+-- is stood in for while the window draws and put back straight after: the rows in Impact, the title outlined.
+function DIAL.window(...)
+  local plain = vh.draw.text
+  local function text(t, x, y, size, color, align)
+    if t == MENU and HAS.styled then
+      if DIAL.title == nil then
+        DIAL.title = vh.text_style({size = size * 1.15, font = 1, color = GREEN, gradient = WHITE,
+          outline = 0.0018, outline_color = DIAL.OUTLINE}) or false
+      end
+      if DIAL.title then return vh.draw.text_styled("VICE BIKE", x, y - size * 0.15, 0, 0, DIAL.title) end
+    end
+    plain(t, x, y - size * 0.02, size, color, align or 0, 1)
+  end
+  vh.draw.text = text  -- luacheck: ignore 122
+  local good, open = pcall(vh.ui.window, ...)
+  vh.draw.text = plain  -- luacheck: ignore 122
+  if not good then error(open, 0) end
+  return open
+end
 local function geometry()
   local sw, sh = 1920, 1080
   if HAS.screen then
@@ -1551,11 +1594,11 @@ local function drawGears(g, now)
   local gc = WHITE
   if now < S.flashUntil then gc = S.flash == "up" and GREEN or (S.flash == "down" and AMBER or RED) end
   local gear = S.reversing and "R" or tostring(S.gear)
-  vh.draw.text(gear, X(12), Y(26), g.H(54), gc, 0, 2)
-  if S.clutchIn then vh.draw.text("CLUTCH", X(58), Y(62), g.H(14), BLUE, 0, 3)
-  elseif S.limiting then vh.draw.text("LIMITER", X(58), Y(62), g.H(14), RED, 0, 3) end
-  vh.draw.text(tostring(math.floor(toUnits(S.speed) + 0.5)), X(220), Y(26), g.H(36), WHITE, 2, 2)
-  vh.draw.text(cfg.units == "mph" and "MPH" or "KM/H", X(220), Y(62), g.H(14), DIM, 2, 3)
+  DIAL.write(gear, X(12), Y(26), g.H(54), gc, 0, 2)
+  if S.clutchIn then DIAL.write("CLUTCH", X(58), Y(62), g.H(14), BLUE, 0, 3)
+  elseif S.limiting then DIAL.write("LIMITER", X(58), Y(62), g.H(14), RED, 0, 3) end
+  DIAL.write(tostring(math.floor(toUnits(S.speed) + 0.5)), X(220), Y(26), g.H(36), WHITE, 2, 2)
+  DIAL.write(cfg.units == "mph" and "MPH" or "KM/H", X(220), Y(62), g.H(14), DIM, 2, 3)
 end
 
 -- The balance meter: a small round dial beside the bike (to its right, so the eyes stay on the wheelie), in the
@@ -1564,7 +1607,6 @@ end
 -- green spot (where the bike balances just now) and the needle, a small bright dot: keep the dot in the green.
 -- It is kept light: the track (and the disc) is drawn once into a layer, so a frame is that layer, two dots and
 -- the metres (four things drawn; the bar it replaces was twelve).
-local DIAL = {R = 30, SWEEP = 135 * RAD}
 -- The menu window's own colours, as Vice Shift's menu has its own since its Dec 21 look (plum and hot pink): the
 -- same window in sea green, the dial's green, so one menu isn't taken for the other ("take inspiration from Vice
 -- Shift, but change the colour so there's a known difference between one and the other").
@@ -1629,7 +1671,7 @@ local function drawBalance(g, now)
   DIAL.dot(g, x, y, 10, c)
   local m = math.floor(wh.dist + 0.5)
   if DIAL.m ~= m then DIAL.m, DIAL.text = m, m .. " m" end
-  vh.draw.text(DIAL.text, cx, cy - g.H(9), g.H(18), WHITE, 1, 2)
+  DIAL.write(DIAL.text, cx, cy - g.H(9), g.H(18), WHITE, 1, 2)
 end
 
 -- ---- the kickstart -------------------------------------------------------------------------------------------------
@@ -1844,10 +1886,10 @@ function KICK.draw(g, now)
   end
   local x, y = DIAL.at(g, cx, cy, 0.5 - 0.4 * clamp(k.ry or 0, -1, 1))
   DIAL.dot(g, x, y, 11, k.startedAt and GREEN or WHITE)
-  vh.draw.text("KICK", cx - g.W(8), cy - g.H(9), g.H(18), k.startedAt and GREEN or WHITE, 1, 2)
+  DIAL.write("KICK", cx - g.W(8), cy - g.H(9), g.H(18), k.startedAt and GREEN or WHITE, 1, 2)
   local word = (k.wordUntil or 0) > now and k.word or
     (cfg.kick_stick == "right" and "RIGHT STICK UP, THEN DOWN" or "LEFT STICK UP, THEN DOWN")
-  vh.draw.text(word, cx, cy + g.H(DIAL.R + 20), g.H(14), word == "STARTED" and GREEN or
+  DIAL.write(word, cx, cy + g.H(DIAL.R + 20), g.H(14), word == "STARTED" and GREEN or
     (word == "HARDER" and RED or DIM), 1, 3)
 end
 
@@ -1869,22 +1911,22 @@ local function drawCombo(g, now)
   local w, h = 190, 40
   local cx, y = cfg.meter_x, cfg.meter_y + g.H(DIAL.R + 24)
   if live then
-    vh.draw.text(tostring(math.floor(c.pts + 0.5)), cx - g.W(5), y + g.H(7), g.H(26), WHITE, 2, 2)
-    vh.draw.text("x" .. c.mult, cx + g.W(5), y + g.H(10), g.H(22), GREEN, 0, 2)
+    DIAL.write(tostring(math.floor(c.pts + 0.5)), cx - g.W(5), y + g.H(7), g.H(26), WHITE, 2, 2)
+    DIAL.write("x" .. c.mult, cx + g.W(5), y + g.H(10), g.H(22), GREEN, 0, 2)
     if not S.wh and not S.air and c.grace < COMBO_GRACE then
       local lw = w * c.grace / COMBO_GRACE
       vh.draw.rect(cx - g.W(lw / 2), y + g.H(h - 4), g.W(lw), g.H(2), GREEN)
     end
     local from = math.max(1, #c.list - 2)
-    vh.draw.text((from > 1 and "... + " or "") .. table.concat(c.list, " + ", from), cx, y + g.H(h + 5), g.H(14),
+    DIAL.write((from > 1 and "... + " or "") .. table.concat(c.list, " + ", from), cx, y + g.H(h + 5), g.H(14),
       DIM, 1, 3)
   elseif sh.kind == "bank" then
-    vh.draw.text(tostring(sh.total), cx, y + g.H(7), g.H(26), WHITE, 1, 2)
+    DIAL.write(tostring(sh.total), cx, y + g.H(7), g.H(26), WHITE, 1, 2)
     local word = sh.word
     if sh.best then word = word == "" and "NEW BEST" or (word .. "  NEW BEST") end
-    if word ~= "" then vh.draw.text(word, cx, y + g.H(h + 5), g.H(14), GREEN, 1, 3) end
+    if word ~= "" then DIAL.write(word, cx, y + g.H(h + 5), g.H(14), GREEN, 1, 3) end
   else
-    vh.draw.text(sh.word, cx, y + g.H(8), g.H(24), RED, 1, 2)
+    DIAL.write(sh.word, cx, y + g.H(8), g.H(24), RED, 1, 2)
   end
 end
 
@@ -2283,7 +2325,7 @@ local function menu()
       tinted = tinted + 1
     end
   end
-  local open = vh.ui.window(MENU, 0.04, 0.02, 0.27, function()
+  local open = DIAL.window(MENU, 0.04, 0.02, 0.27, function()
     -- ViceHook keeps a window's cursor where it was left; a row that can't be stood on moves it to the next that can.
     -- So the first frame of each opening has only the top row and empty rows under it: the cursor is on the top row.
     if S.menuTop then

@@ -312,7 +312,9 @@ function H.sim(opts)
   function w.speed() return speedAlong() end
   function w.pitch() return st.pitch / RAD end
   function w.text(pred)
-    for _, d in ipairs(fake.draws) do if d.kind == "text" and pred(d) then return d end end
+    for _, d in ipairs(fake.draws) do
+      if (d.kind == "text" or d.kind == "text_styled") and pred(d) then return d end
+    end
   end
   function w.has(s)
     return w.text(function(d) return type(d.text) == "string" and d.text:find(s, 1, true) end) ~= nil

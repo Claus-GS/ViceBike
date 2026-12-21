@@ -10,7 +10,9 @@ local function onScreen()
   end
 end
 local function label(s)
-  for _, d in ipairs(fake.draws) do if d.kind == "text" and d.text == s then return true end end
+  for _, d in ipairs(fake.draws) do
+    if (d.kind == "text" or d.kind == "text_styled") and d.text == s then return true end
+  end
   return false
 end
 
@@ -182,6 +184,7 @@ test("turned off in the menu, nothing stays kept from the game: not the menu's b
 end)
 
 test("the menu is the same window as Vice Shift's in its own colour: sea green, not plum", function()
+  fake.text_styles = {}  -- (the fake keeps the styles of every test before this one: ViceHook keeps a mod's own)
   local w = H.sim()
   w.step(10)
   fake.press("F11")
@@ -195,6 +198,15 @@ test("the menu is the same window as Vice Shift's in its own colour: sea green, 
   end
   ok(green, "the window and its title bar are sea green")
   ok(not plum, "and not Vice Shift's plum")
+  -- and Vice Shift's lettering: the rows in Impact (font 1), the title outlined
+  local row, title
+  for _, d in ipairs(fake.draws) do
+    if d.kind == "text" and d.text == "Vice Bike (everything)" then row = d end
+    if d.kind == "text_styled" and d.text == "VICE BIKE" then title = d end
+  end
+  ok(row and row.font == 1, "the rows in Impact")
+  ok(title, "the title outlined")
+  ok(title and fake.text_styles[title.style + 1].font == 1, "Impact too")
   -- the colours are the menu's only: what is drawn once it is shut is as it was
   fake.press("F11")
   w.step(3)

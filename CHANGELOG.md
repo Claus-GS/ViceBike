@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4 (2026-12-21)
+
+- Vice Shift's lettering: the dial, the trick score, the kickstart and the gear panel in Impact with a thin
+  dark outline (deep sea green, where Vice Shift's is plum), and the menu's rows in Impact under an outlined
+  VICE BIKE title. Plain text where ViceHook has no text styles.
+
 ## 0.7.3 (2026-12-21)
 
 - The menu has its own colours, as Vice Shift's has since its new look (plum and hot pink): the same window in

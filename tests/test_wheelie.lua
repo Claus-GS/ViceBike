@@ -48,7 +48,7 @@ test("the meter is a small round dial right of the bike: a layer, the green spot
     for _, d in ipairs(fake.draws) do
       if d.kind == "layer" then layers[#layers + 1] = d
       elseif d.kind == "gradient" and d.radius > 0 and d.w < 0.03 then dots[#dots + 1] = d
-      elseif d.kind == "text" and tostring(d.text):find("^%d+ m$") then metres = d end
+      elseif (d.kind == "text" or d.kind == "text_styled") and tostring(d.text):find("^%d+ m$") then metres = d end
     end
     return layers, dots, metres
   end
