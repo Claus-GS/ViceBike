@@ -421,3 +421,32 @@ function()
   eq(state().wheelie, "wheelie", "fed, it is up")
   ok(math.abs(state().needle - state().spot) < 0.3, "and on the spot")
 end)
+
+test("a mistake costs more the harder it is: away from the spot the needle runs faster, and not at the easy levels",
+function()
+  -- the needle a good way under the spot, the throttle held and the stick let go: how long until it is off the end
+  local function fallsIn(level)
+    fake.reset()
+    local w = H.sim({config = H.with({wheelie_difficulty = level, balance_assist = 0})})
+    w.step(30)
+    ok(upIntoWheelie(w))
+    balance(w, 240)
+    local v, guard = w.st.s, 0
+    -- pushed off the spot by the stick, then left alone on the holding throttle
+    while state().wheelie and state().needle - state().spot > -0.3 and guard < 120 do
+      w.st.s = v
+      w.step(1, state().hold, 0, 0, -0.5)
+      guard = guard + 1
+    end
+    local n = 0
+    while state().wheelie and n < 600 do
+      w.st.s = v
+      w.step(1, state().hold, 0, 0, 0)
+      n = n + 1
+    end
+    return n
+  end
+  local easy, normal, hard = fallsIn(3), fallsIn(5), fallsIn(9)
+  ok(hard < normal and normal < easy, "sooner the harder it is: " .. easy .. " / " .. normal .. " / " .. hard)
+  ok(hard < easy * 0.6, "and a good deal sooner at the top: " .. easy .. " / " .. hard)
+end)

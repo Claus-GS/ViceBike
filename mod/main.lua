@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.4"
+local VERSION = "0.5.5"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -755,7 +755,11 @@ local SPOT_V0, SPOT_V1 = 6, 26            -- m/s
 local SPOT_ACC = 0.05                     -- and so much further for each m/s2 the bike gains (or back, losing)
 local SPOT_MOST = 0.55                    -- never nearer the meter's ends than this
 local SPOT_RATE = 0.4                     -- and never faster than this (needles a second)
-local GREEN_HALF = 0.2                    -- the green is this far each side of the spot
+local GREEN_HALF = 0.2                    -- the green is this far each side of the spot (less when it is harder)
+-- A mistake costs more the harder the difficulty: the further the needle is from the spot the faster it runs
+-- (at the top difficulty three and a half times as fast a whole needle away), the needle gets lively sooner as the
+-- wheelie goes on, and the green is narrower. Nothing of it at the easy difficulties (1 to 3).
+local RUNAWAY, GROW_MORE, GREEN_LESS = 2.5, 0.5, 0.08
 local EASE_IN = 1.0          -- seconds over which the needle comes alive (half that at the top difficulty)
 local SET_DOWN_RATE = 130 * RAD  -- the front on its way back down after a wheelie: no hanging about
 local LIFT_RATE = 75 * RAD
@@ -793,6 +797,8 @@ local function hardness() return clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 
 -- How far up the mod's help brings the front when a wheelie is asked for: well under the green spot, and lower the
 -- harder the difficulty. From there it is the rider's throttle that carries it up to the spot, or it falls back.
 local function liftNeedle() return -0.45 - 0.3 * hardness() end
+
+local function greenHalf() return GREEN_HALF - GREEN_LESS * hardness() end
 
 local function spotGoal(wh, stoppie)
   local hard = hardness()
@@ -923,7 +929,9 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local goal = spotGoal(wh, stoppie)
   wh.c = wh.c + clamp(goal - wh.c, -SPOT_RATE * ease * dt, SPOT_RATE * ease * dt)
   local off = wh.b - wh.c  -- the needle from the spot
-  local inst = (INST0 + INST_GROW * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease
+  local hard = hardness()
+  local inst = (INST0 + INST_GROW * (1 + GROW_MORE * hard) * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease *
+    (1 + RUNAWAY * hard * off * off)
   -- What moves the needle is what moves a real wheelie. The engine carries it: the throttle lifts the front, and
   -- shut it drops. The brake
   -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
@@ -958,7 +966,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- points: so many a metre, more on the green spot
   if cfg.score then
     local rateK = stoppie and S.kind.stoppieRate or S.kind.wheelieRate
-    local good = 1 + 0.5 * clamp(1 - math.abs(wh.b - wh.c) / 0.25, 0, 1)
+    local good = 1 + 0.5 * clamp(1 - math.abs(wh.b - wh.c) / (greenHalf() + 0.05), 0, 1)
     wh.pts = wh.pts + S.speed * dt * rateK * good
     if not wh.scored and wh.t >= 0.8 then
       wh.scored = true
@@ -1355,11 +1363,12 @@ local function drawBalance(g, now)
   vh.draw.rect(x + g.W(w * 0.82), y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
   local spot = clamp(wh.c or 0, -0.9, 0.9)
   local sx = cx + g.W(w / 2) * spot
-  vh.draw.rect(sx - g.W(w / 2 * GREEN_HALF), y, g.W(w * GREEN_HALF), g.H(h), 0x6CF08AB0)
+  local half = greenHalf()
+  vh.draw.rect(sx - g.W(w / 2 * half), y, g.W(w * half), g.H(h), 0x6CF08AB0)
   vh.draw.rect(sx - g.W(1), y - g.H(3), g.W(2), g.H(h + 6), 0xFFFFFF60)
   if wh.b then
     local b = clamp(wh.b, -1, 1)
-    local c = math.abs(b - spot) < GREEN_HALF and GREEN or (math.abs(b) < 0.64 and AMBER or RED)
+    local c = math.abs(b - spot) < half and GREEN or (math.abs(b) < 0.64 and AMBER or RED)
     if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end
     vh.draw.rect(cx + g.W(w / 2) * b - g.W(4), y - g.H(8), g.W(8), g.H(h + 16), c)
     vh.draw.text(wh.kind == "stoppie" and "UP" or "DOWN", x - g.W(10), y - g.H(1), g.H(14), DIM, 2, 3)

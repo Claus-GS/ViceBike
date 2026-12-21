@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 (2026-12-21)
+
+- A mistake costs more the harder the difficulty: the further the needle is from the green spot the faster it
+  runs away (past the amber there is little saving it without the brake), the needle gets lively sooner as the
+  wheelie goes on, and the green is narrower. Difficulties 1 to 3 are as they were.
+
 ## 0.5.4 (2026-12-21)
 
 - A wheelie is the rider's doing: it starts only with the stick pulled back. The front in the air off a jump or a
