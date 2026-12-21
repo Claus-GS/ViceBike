@@ -143,14 +143,10 @@ over 3 m/s) has `VEHICLE::SET_VEHICLE_ENGINE_ON(bike, false, true, true)` called
 kicked over, then `(bike, true, true, false)` once. Meanwhile the mod does nothing else on the bike and keeps no
 button from the game. The throttle over 0.2 shows the dial for five seconds. A kick is `vh.pad().ly` (`ry` with `kick_stick = "right"`) from past
 0.6 one way to past 0.6 the other within 320 ms of leaving the first end; the first quick stroke fixes the
-kick's direction and strokes the other way are the lever coming back. Kicks needed: 1 + floor(random * (1.6 +
-2.4 * (1 - condition))), at most 4, where condition is the lower of the game's engine and body health over
-1 (this game gives them from 0 to 1; a value over 1.5 is taken as GTA V's 0 to 1000); 1 on the bike last
-switched off within 90 s. The game has no native for whether an engine runs, so the mod keeps track: a bike with
-another rider in its seat as the player goes for it is running, and so is the last bike the player left unless
-the exit button (`pad_exit`) was held for 0.4 s or longer in the 2.5 s before and 0.8 s after he left its seat (a
-tap, or two, leaves the engine on; no press at all is being thrown off; 0.6.1 took one press for switched off and
-asked for a kick on bikes still running). `ViceHook.log` has what was pressed at each exit. Each kick is a 0.5 m/s
+kick's direction and strokes the other way are the lever coming back. Kicks needed, every time the player gets on:
+1 on a bike he has been on this run (by its handle, the last 25 kept), 1 + floor(random * 3) on a new one. The
+game has no native for whether an engine runs; 0.6.1 to 0.9.1 guessed it from the exit button and were wrong, so
+since 0.9.2 there is no guess. Each kick is a 0.5 m/s
 push straight down. The engine call was first seen working on Dec 21 2026 (a sanchez), and the mod still checks: three
 failed calls, or the bike 4 m/s faster than it was with 0.8 s of throttle behind it, and the kickstart is given
 up on that bike (twice: for the run), the engine handed back running, and `ViceHook.log` says why. Leaving the

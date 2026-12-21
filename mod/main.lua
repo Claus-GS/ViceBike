@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.1"
+local VERSION = "0.9.2"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -45,7 +45,7 @@ local DEFAULTS = {
   score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
   pad_menu = "rb+down", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true, kickstart = true,
-  pad_exit = "y", kick_stick = "left", wheelie_guide = true,
+  kick_stick = "left", wheelie_guide = true,
 }
 local RANGES = {
   balance_point = {26, 60}, balance_point_bicycle = {26, 60},
@@ -1515,63 +1515,16 @@ end
 -- other in one quick stroke is a kick (up, then down; the first quick stroke says which way the kick goes, the
 -- way back is only the lever coming up again, so it works whichever way up the game gives the stick). How many
 -- kicks it takes isn't shown:
--- one or two on a bike in good shape, up to four on a wreck (by the game's engine and body health), always one
--- on a bike that was running a moment ago (after a fall). A slow stroke is no kick. Each kick dips the bike.
+-- every time the rider gets on (since 0.9.2: "I don't think it knows if the bike is on or off: just make the
+-- kickstart happen every time you get on"), one kick on a bike he has already been on this run, and one to three,
+-- at random, on one he hasn't. A slow stroke is no kick. Each kick dips the bike.
 -- The mod only asks the game to keep the engine off (VEHICLE::SET_VEHICLE_ENGINE_ON, each frame), so it checks
 -- that it does: a bike that drives off on the throttle all the same is given up on, twice and the kickstart is
 -- off for the run (and the log says so). Only a bike the rider is seen getting on: never the one he is riding
--- when the mod loads, nor one already rolling.
--- And only a bike whose engine is off. The game has no native that says so, so the mod keeps track itself: a
--- bike taken from its rider is running; so is the one the rider was thrown off (no press of the exit button
--- before he left it), and the one he got off with the exit button tapped, once or twice: only the button held
--- down as he gets off (KICK.HOLD_MS or longer) switches the engine off, and that bike wants a kick again.
--- (In the first rides with the kickstart every bike got off was kicked again: "when you double tap and you
--- leave the bike, it's left running: make sure it knows when the kickstart is needed and when it's not". 0.6.1
--- took only two presses for running and one for off, and went on asking for a kick on bikes got off and on
--- again within seconds: "I don't think it recognizes that the bike is off". The log now says what was pressed.)
-local KICK = {FAR = 0.6, STROKE_MS = 320, WARM_MS = 90000, MOST = 4, SHOW_MS = 5000, DONE_MS = 900, BOB = 0.5,
-  EXIT_BEFORE = 2500, EXIT_AFTER = 800, HOLD_MS = 400, strikes = 0, said = 0, taps = {}, live = {}, lives = 0}
-
--- the exit button's presses, each frame, on the bike and off it
-function KICK.watch(now)
-  local p = HAS.pad and vh.pad() or nil
-  local down = p ~= nil and p[cfg.pad_exit] == true
-  local t = KICK.taps
-  if down and not KICK.exitWas then
-    t[#t + 1] = {at = now}
-    if #t > 6 then table.remove(t, 1) end
-  elseif not down and KICK.exitWas and #t > 0 and not t[#t].up then
-    t[#t].up = now
-  end
-  KICK.exitWas = down
-  -- the bike last left: once the exit presses about that moment are all in, how it was left is settled and kept
-  -- (a few bikes back: the one left running stays so while another is ridden)
-  local ran = KICK.ran
-  if ran and not ran.settled and now > ran.at + KICK.EXIT_AFTER then KICK.settle(ran, now) end
-end
-
--- how the bike left at AT was left: running or not, the exit presses about that moment and the longest of them
-function KICK.leftRunning(at, now)
-  local n, held = 0, 0
-  for _, t in ipairs(KICK.taps) do
-    if t.at >= at - KICK.EXIT_BEFORE and t.at <= at + KICK.EXIT_AFTER then
-      n = n + 1
-      held = math.max(held, (t.up or now) - t.at)
-    end
-  end
-  return held < KICK.HOLD_MS, n, held
-end
-
-function KICK.settle(ran, now)
-  ran.settled = true
-  ran.running, ran.presses, ran.held = KICK.leftRunning(ran.at, now)
-  if KICK.lives > 12 then KICK.live, KICK.lives = {}, 0 end
-  if KICK.live[ran.car] == nil then KICK.lives = KICK.lives + 1 end
-  KICK.live[ran.car] = ran.running
-  KICK.say(string.format("%s got off with the exit button pressed %d time%s, held %d ms at the longest: %s",
-    ran.name or "the bike", ran.presses, ran.presses == 1 and "" or "s", ran.held,
-    ran.running and "left running" or "switched off"))
-end
+-- when the mod loads, nor one already rolling. (0.6.1 to 0.9.1 guessed whether a bike was left running from the
+-- exit button: the game doesn't say, and the guess was wrong.)
+local KICK = {FAR = 0.6, STROKE_MS = 320, MOST = 3, SHOW_MS = 5000, DONE_MS = 900, BOB = 0.5, strikes = 0,
+  said = 0, seen = {}, seens = 0}
 
 function KICK.engine(car, on, auto)
   local good, exists = call("ENTITY::DOES_ENTITY_EXIST", car)
@@ -1592,31 +1545,15 @@ function KICK.arm(car, now)
   if not cfg.kickstart or KICK.off or not S.kind or S.kind == KIND.bicycle then return end
   local v = try("ENTITY::GET_ENTITY_SPEED", car) or 0
   if v > 3 then return end
-  local ran = KICK.ran and KICK.ran.car == car and KICK.ran or nil
-  if S.jacked then
-    KICK.say((S.name or "the bike") .. " was taken from its rider, running: no kick needed")
-    return
-  end
-  if ran and not ran.settled then KICK.settle(ran, now) end
-  if KICK.live[car] then
-    KICK.say(string.format("%s was left running%s: no kick needed", S.name or "the bike",
-      ran and (ran.presses == 0 and " (no exit press: thrown off)" or " (the exit button tapped, not held)") or ""))
-    return
-  end
-  -- (this game gives the healths from 0 to 1: the first bikes kicked read 1.0 and 0.98; GTA V's ran to 1000)
-  local cond, seen = 1, ""
-  for _, name in ipairs({"VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "VEHICLE::GET_VEHICLE_BODY_HEALTH"}) do
-    local h = try(name, car)
-    seen = seen .. " " .. tostring(h)
-    if type(h) == "number" and h > 0 then cond = math.min(cond, h <= 1.5 and h or h / 1000) end
-  end
-  cond = clamp(cond, 0, 1)
-  local warm = ran and now - ran.at < KICK.WARM_MS
+  -- one kick on a bike already been on this run, one to three at random on a new one
+  local known = KICK.seen[car] == true
+  if KICK.seens > 24 then KICK.seen, KICK.seens = {}, 0 end
+  if not known then KICK.seen[car], KICK.seens = true, KICK.seens + 1 end
   local roll = math.random and math.random() or (now % 997) / 997
-  local need = warm and 1 or clamp(1 + math.floor(roll * (1.6 + 2.4 * (1 - cond))), 1, KICK.MOST)
+  local need = known and 1 or clamp(1 + math.floor(roll * KICK.MOST), 1, KICK.MOST)
   S.kick = {car = car, need = need, done = 0, v0 = v, gasMs = 0, fails = 0}
-  KICK.say(string.format("%s takes %d kick%s (engine and body health%s%s)", S.name or "the bike", need,
-    need == 1 and "" or "s", seen, warm and ", still warm" or ""))
+  KICK.say(string.format("%s takes %d kick%s (%s)", S.name or "the bike", need, need == 1 and "" or "s",
+    known and "been on it before" or "a new bike"))
 end
 
 -- the kickstart is given up on for this bike (and after the second time for the run): the engine is the game's
@@ -1632,15 +1569,11 @@ end
 
 -- off the bike, or the mod or the kickstart turned off: nothing of the engine is left held. Still sitting on a
 -- bike that wasn't started it runs (the game as it comes); got off, it is off and free to start by itself.
-function KICK.leave(now)
+function KICK.leave(_)
   local k = S.kick
   S.kick = nil
   if k and not k.startedAt then
     KICK.engine(k.car, S.me ~= nil and try("PED::GET_VEHICLE_PED_IS_USING", S.me, false) == k.car, true)
-    if KICK.ran and KICK.ran.car == k.car then KICK.ran = nil end
-    KICK.live[k.car] = false
-  elseif S.car and S.ready and not S.skip and S.kind and S.kind ~= KIND.bicycle then
-    KICK.ran = {car = S.car, at = now, name = S.name}
   end
 end
 
@@ -1993,7 +1926,6 @@ local function tick(now, dt)
   end
   local me = vh.native("PLAYER::PLAYER_PED_ID")
   S.me = me
-  if cfg.kickstart then KICK.watch(now) end
   local car = me and vh.native("PED::GET_VEHICLE_PED_IS_USING", me, false)
   if car ~= S.car then
     -- off the bike in the middle of a trick or a wheelie: a bail
@@ -2003,9 +1935,6 @@ local function tick(now, dt)
     leave(now)
     S.car = car
     S.fresh = car ~= nil and S.onFoot == true  -- (seen getting on it: the kickstart's bike)
-    -- (with somebody else on it as the rider goes for it: taken from its rider, and running)
-    local rider = S.fresh and try("VEHICLE::GET_PED_IN_VEHICLE_SEAT", car, -1) or nil
-    S.jacked = rider ~= nil and rider ~= 0 and rider ~= me
   end
   if not car then
     S.onFoot = true

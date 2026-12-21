@@ -1,4 +1,4 @@
-# Vice Bike 0.9.1
+# Vice Bike 0.9.2
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a kickstart for motorbikes,
 quads and bicycles in GTA VI story mode. No gears (those are Vice Shift's). Needs ViceHook 0.24.0 or newer and
@@ -47,10 +47,8 @@ https://github.com/Claus-GS/ViceBike
   between jumps keeps the combo going. On the ground it banks after a moment; a bail loses it. Your best is kept.
 - **Kickstart**: a motorbike or quad you get on has its engine off, whatever you press. Touch the throttle and a
   small dial shows where the balance meter is; the left stick is the kick lever: up, then down in one quick
-  stroke is a kick (a slow push is none). How many it takes isn't shown: one or two on a bike in good shape, up
-  to four on a wreck, always one on a bike you switched off in the last minute and a half. A bike left running
-  needs none: one you got off with the exit button (Triangle, `pad_exit`) tapped, one you were thrown off, one
-  you took from its rider. Hold the button as you get off and the bike counts as switched off. (`kick_stick = "right"` puts the kick on the right stick, where it moves the
+  stroke is a kick (a slow push is none). How many it takes isn't shown: every time you get on, one on a bike
+  you've been on before, one to three at random on a new one. (`kick_stick = "right"` puts the kick on the right stick, where it moves the
   camera too.) `kickstart = false`
   (or the menu) leaves the game's own start. If the game doesn't keep the engine off, the mod gives the
   kickstart up and says so in `ViceHook.log`.

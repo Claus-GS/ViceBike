@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (2026-12-21)
+
+- The kickstart every time you get on a motorbike or a quad: one kick on a bike you've been on before this run,
+  one to three at random on a new one. The guess at whether a bike was left running (from the exit button) is
+  gone, and so is `pad_exit`: the game doesn't say, and the guess was wrong.
+
 ## 0.9.1 (2026-12-21)
 
 - The bunny hop on R3 no longer turns the camera to look behind. With `ViceShift.asi` loaded too, `ViceBike.asi`

@@ -26,8 +26,8 @@ and a **kickstart**. No gears: those are [Vice Shift](https://github.com/Claus-G
   A wheelie between jumps keeps the combo alive. On the ground it banks after a moment (NICE, SICK, INSANE,
   LEGENDARY); a bail or a loop-out loses it. Your best is kept.
 - **Kickstart.** Get on a motorbike or a quad and its engine is off. The throttle brings up a small dial; the
-  left stick up, then down in one quick stroke is a kick. One or two kicks on a bike in good shape, up to four
-  on a wreck, one on a bike you switched off a moment ago (Triangle held as you get off), none on a bike left running. The menu turns it off.
+  left stick up, then down in one quick stroke is a kick. Every time you get on: one kick on a bike you've
+  been on before, one to three on a new one. The menu turns it off.
 - In-game menu (F11, or R1 + D-pad down held), kept between sessions.
 
 Bicycles get everything but the kickstart.
@@ -48,15 +48,15 @@ Bicycles get everything but the kickstart.
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.9.1.zip
+install.bat -Mod path\to\ViceBike-0.9.2.zip
 ```
 
 Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
 mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.9.1 loaded: hop on R3 (bicycles R3), F11 opens the menu
-Vice Bike: ViceBike.asi 0.9.1 is there: the mod's buttons are kept from the game
+Vice Bike 0.9.2 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Bike: ViceBike.asi 0.9.2 is there: the mod's buttons are kept from the game
 ```
 
 ## Controls
