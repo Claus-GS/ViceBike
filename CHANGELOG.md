@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.4 (2026-12-21)
+
+- A wheelie is the rider's doing: it starts only with the stick pulled back. The front in the air off a jump or a
+  bump no longer starts one.
+- Harder to get up: the mod's help ends well under the green spot (lower the harder the difficulty), and from
+  there the throttle has to carry it up, or it falls back. The needle comes alive sooner at a higher difficulty.
+- Quicker to put down: a wheelie that has ended isn't caught again while the stick is still held back (0.5.3 and
+  before lifted it straight back up), and the front comes down nearly twice as fast.
+- No "Wheelie angle" slider. The meter is wide, from a low wheelie to a steep one (a motorbike: 20 to 70 degrees),
+  and where on it the bike rides is the green spot's doing: low when slow, high when fast.
+
 ## 0.5.3 (2026-12-21)
 
 - Turned off in its menu while on a bike, the mod left the menu's buttons (the D-pad and the face buttons) and the

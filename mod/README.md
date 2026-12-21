@@ -1,4 +1,4 @@
-# Vice Bike 0.5.3
+# Vice Bike 0.5.4
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice

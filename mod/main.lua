@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.3"
+local VERSION = "0.5.4"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -36,8 +36,8 @@ local DEFAULTS = {
   gears_on = true, gears = 6, quad_gears = 5, top_speed = 61.0, spacing = 0.72, shift_time = 0.06,
   protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
   units = "kmh",
-  wheelie_assist = true, stoppie_assist = true, balance_point = 34, balance_point_bicycle = 28,
-  balance_point_quad = 24, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
+  wheelie_assist = true, stoppie_assist = true, balance_point = 45, balance_point_bicycle = 34,
+  balance_point_quad = 36, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
   soft_set_down = true,
   hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
@@ -50,8 +50,8 @@ local DEFAULTS = {
 }
 local RANGES = {
   gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
-  low_gear_pull = {1, 2.5}, clutch_kick = {0, 3}, balance_point = {12, 60}, balance_point_bicycle = {12, 60},
-  balance_point_quad = {10, 50}, wheelie_difficulty = {1, 10}, balance_difficulty = {0.3, 2.5},
+  low_gear_pull = {1, 2.5}, clutch_kick = {0, 3}, balance_point = {26, 60}, balance_point_bicycle = {26, 60},
+  balance_point_quad = {26, 55}, wheelie_difficulty = {1, 10}, balance_difficulty = {0.3, 2.5},
   balance_assist = {0, 100},
   hop_height = {0.2, 2.5},
   hop_height_bicycle = {0.2, 2.5}, hop_height_quad = {0.2, 2.5}, flip_speed = {90, 720}, spin_speed = {90, 900},
@@ -62,8 +62,7 @@ local CHOICES = {units = {kmh = true, mph = true}}
 local MENU_KEYS = {
   mod_on = true, gears_on = true, gears = true, quad_gears = true, spacing = true, shift_time = true,
   protect_downshift = true, low_gear_pull = true, clutch = true, clutch_kick = true, limiter_buzz = true,
-  wheelie_assist = true, stoppie_assist = true, balance_point = true, balance_point_bicycle = true,
-  balance_point_quad = true, wheelie_difficulty = true, loop_out = true, soft_set_down = true,
+  wheelie_assist = true, stoppie_assist = true, wheelie_difficulty = true, loop_out = true, soft_set_down = true,
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
@@ -720,11 +719,19 @@ end
 -- top). It drifts away from the middle by itself, quicker the further out it is and the longer the wheelie lasts,
 -- with a little wobble; the stick (back = up) pushes it, the throttle a little and the brake a lot. For the first
 -- second the needle is slow, so the pull on the stick that started the wheelie doesn't throw it over. The mod holds
--- the bike at the angle the needle says: the balance point plus SPAN for each whole needle. Off +1 the bike loops out
+-- the bike at the angle the needle says: the meter's middle angle plus its span for each whole needle.
+-- Off +1 the bike loops out
 -- (a bail), off -1 the front comes down and the wheelie ends.
 
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
-local SPAN = 16 * RAD        -- how far the bike's angle moves for a whole needle
+-- How far the bike's angle moves for a whole needle: the meter is wide, from a low wheelie at its DOWN end to a
+-- steep one at OVER (a motorbike: 20 to 70 degrees about the 45 in its middle), and where on it the bike rides is
+-- the green spot's doing, not a setting's. (Up to 0.5.3 it was 16 degrees each way about a "wheelie angle" slider.)
+local STOPPIE_MID = 0.6      -- a stoppie's meter is about this share of the wheelie's middle angle
+local function meterSpan(mid, stoppie)
+  if stoppie then return clamp(mid - 11 * RAD, 8 * RAD, 16 * RAD) end
+  return clamp(mid - 14 * RAD, 12 * RAD, 25 * RAD)
+end
 -- the needle a second: at full throttle, with it shut, at the full stick, on the brake
 local GAS, BRAKE = 2.0, 2.5
 -- The rider's weight, the stick. Held back it helps a little; pushed forward it pulls the front down, and fast;
@@ -749,13 +756,13 @@ local SPOT_ACC = 0.05                     -- and so much further for each m/s2 t
 local SPOT_MOST = 0.55                    -- never nearer the meter's ends than this
 local SPOT_RATE = 0.4                     -- and never faster than this (needles a second)
 local GREEN_HALF = 0.2                    -- the green is this far each side of the spot
-local EASE_IN = 1.0          -- seconds over which the needle comes alive
-local SET_DOWN_RATE = 70 * RAD
+local EASE_IN = 1.0          -- seconds over which the needle comes alive (half that at the top difficulty)
+local SET_DOWN_RATE = 130 * RAD  -- the front on its way back down after a wheelie: no hanging about
 local LIFT_RATE = 75 * RAD
 local STOPPIE_RATE = 65 * RAD
 local HOLD_RATE = 120 * RAD  -- how fast the bike follows the needle
 local LOOP_RATE = 90 * RAD   -- looping out: the nose goes on up this fast until the bike is past its own balance
-local LOOP_PAST = 25 * RAD   -- (this far past the meter's balance point), then the mod lets go
+local LOOP_PAST = 9 * RAD    -- (this far past the meter's OVER end), then the mod lets go
 local LOOP_MS = 700
 local BLIP_MS = 250          -- a wheelie lasts through this long off the ground (a bump)
 local QUIET_MS = 1500        -- after a loop-out the mod pushes nothing for this long
@@ -780,8 +787,15 @@ local function wobble(t, seed)
   return 0.55 * math.sin(t * 1.7 + seed) + 0.3 * math.sin(t * 3.1 + seed * 2.3) + 0.15 * math.sin(t * 5.3 + seed * 0.7)
 end
 
+-- 0 at the easy difficulties (1 to 3) to 1 at the top one
+local function hardness() return clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 1) end
+
+-- How far up the mod's help brings the front when a wheelie is asked for: well under the green spot, and lower the
+-- harder the difficulty. From there it is the rider's throttle that carries it up to the spot, or it falls back.
+local function liftNeedle() return -0.45 - 0.3 * hardness() end
+
 local function spotGoal(wh, stoppie)
-  local hard = clamp((cfg.balance_difficulty - 0.3) / 2.2, 0, 1)
+  local hard = hardness()
   local bySpeed = stoppie and 0 or
     SPOT_SLOW + (SPOT_FAST - SPOT_SLOW) * clamp((S.speed - SPOT_V0) / (SPOT_V1 - SPOT_V0), 0, 1)
   local wander = (0.03 + 0.09 * hard) *
@@ -800,7 +814,7 @@ local function wheelieEnd(now, how)
   S.wh = nil
   if not wh then return end
   S.whEndAt = now
-  S.comingDown = true
+  S.comingDown, S.repull = true, false
   local sign = wh.kind == "wheelie" and 1 or -1
   if (S.whSaid or 0) < 40 then
     S.whSaid = (S.whSaid or 0) + 1
@@ -833,27 +847,31 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
       S.lift = nil
       return
     end
-    -- (a wheelie that has just ended isn't caught again on its way down, unless the stick is pulled back for one)
+    -- A wheelie is the rider's doing: it starts with the stick pulled back, not because a jump or a bump has the
+    -- front in the air. And one that has just ended isn't caught again on its way down while the stick is still
+    -- held back from it: only once the front has been down, or the stick let go and pulled afresh.
     if S.onAll or math.abs(pitch) < 3 * RAD then S.comingDown = nil end
-    if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD and (not S.comingDown or sy > 0.3) then
-      if pitch > WH_MIN then wheelieStart("wheelie", now)
+    if S.comingDown and sy < 0.15 then S.repull = true end
+    if not S.onAll and S.speed > 1.5 and math.abs(S.roll) < 40 * RAD then
+      if pitch > WH_MIN and sy > 0.3 and (not S.comingDown or S.repull) then wheelieStart("wheelie", now)
       elseif pitch < -WH_MIN and S.speed > 3 and brake > 0.15 then wheelieStart("stoppie", now) end
     end
     if not S.wh then
       -- the assists: they bring an end up until the wheelie is there
       if S.speed > 2 then
         local lowGear = not S.geared or S.gear <= 2
+        local up = bp + liftNeedle() * meterSpan(bp)
         if cfg.wheelie_assist and lowGear and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
-           pitch < bp - 4 * RAD then
-          S.lift = {untilAt = now + 80, goal = bp - 2 * RAD, rate = LIFT_RATE * (0.6 + 0.4 * sy)}
+           pitch < up - 2 * RAD and (not S.comingDown or S.repull) then
+          S.lift = {untilAt = now + 80, goal = up, rate = LIFT_RATE * (1 - 0.35 * hardness()) * (0.6 + 0.4 * sy)}
         elseif cfg.stoppie_assist and brake > 0.7 and sy < -0.5 and S.speed > 5 and
-               pitch > -(bp * 0.8 - 4 * RAD) then
-          S.lift = {untilAt = now + 80, goal = -(bp * 0.8 - 2 * RAD), rate = STOPPIE_RATE * (0.6 - 0.4 * sy)}
+               pitch > -(bp * STOPPIE_MID - 4 * RAD) then
+          S.lift = {untilAt = now + 80, goal = -(bp * STOPPIE_MID - 2 * RAD), rate = STOPPIE_RATE * (0.6 - 0.4 * sy)}
         end
       end
       local l = S.lift
       if l then
-        local goal = l.goal or (bp - 4 * RAD)  -- (a clutch kick's)
+        local goal = l.goal or (bp + liftNeedle() * meterSpan(bp))  -- (a clutch kick's)
         if now >= l.untilAt or math.abs(goal - pitch) < 1.5 * RAD then S.lift = nil
         else pitchRamp(car, goal, l.rate, dt) end
       end
@@ -863,7 +881,10 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local wh = S.wh
   local stoppie = wh.kind == "stoppie"
   local sign = stoppie and -1 or 1
-  local bpk = stoppie and bp * 0.8 or bp
+  local bpk = stoppie and bp * STOPPIE_MID or bp
+  local span = meterSpan(bpk, stoppie)
+  -- (where the mod's help ends and the meter begins: a wheelie low on the meter, a stoppie near its middle)
+  local from = stoppie and bpk - 4 * RAD or bpk + liftNeedle() * span
   local a = pitch * sign  -- how far up this end is
   if S.inAir then
     -- off the ground for a moment (a bump): nothing is pushed and the needle waits. Longer: it was a jump
@@ -880,19 +901,19 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.top = math.max(wh.top, a)
   -- the meter takes over once the end is near the balance point (or after a moment, whichever is first)
   if not wh.b then
-    if a >= bpk - 10 * RAD or wh.t > 0.6 then
-      wh.b = clamp((a - bpk) / SPAN, -0.5, 0.3)
+    if a >= from - 3 * RAD or wh.t > 0.6 then
+      wh.b = clamp((a - bpk) / span, -0.85, 0.3)
       wh.c = wh.b  -- the green spot starts where the bike is, and goes from there to where the speed has it
     else
       -- still coming up: on the throttle (a stoppie: on the brake) the mod helps it up to the meter
       local going = stoppie and brake > 0.3 or (not stoppie and throttle > 0.3)
-      if going then pitchRamp(car, sign * (bpk - 4 * RAD), LIFT_RATE * 0.8, dt) end
+      if going then pitchRamp(car, sign * from, LIFT_RATE * 0.8, dt) end
       return
     end
   end
   -- the needle
   wh.tm = wh.tm + dt
-  local ease = clamp(wh.tm / EASE_IN, 0.25, 1)
+  local ease = clamp(wh.tm / (EASE_IN * (1 - 0.5 * hardness())), 0.25, 1)
   local diff = cfg.balance_difficulty
   -- the green spot on its way (how fast the bike is gaining or losing speed, smoothed over a third of a second)
   if wh.vWas and dt > 0 then
@@ -933,7 +954,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   if wh.b >= 1 then wheelieEnd(now, "loop") return end
   if wh.b <= -1 then wheelieEnd(now, "fall") return end
   -- hold the bike where the needle says
-  pitchRamp(car, sign * (bpk + wh.b * SPAN), HOLD_RATE, dt)
+  pitchRamp(car, sign * (bpk + wh.b * span), HOLD_RATE, dt)
   -- points: so many a metre, more on the green spot
   if cfg.score then
     local rateK = stoppie and S.kind.stoppieRate or S.kind.wheelieRate
@@ -962,7 +983,8 @@ local function afterWheelie(now, dt, car)
   local lo = S.loopOut
   if lo then
     local a = S.pitch * lo.sign
-    local past = balancePoint() * (lo.sign < 0 and 0.8 or 1) + LOOP_PAST
+    local mid = balancePoint() * (lo.sign < 0 and STOPPIE_MID or 1)
+    local past = mid + meterSpan(mid, lo.sign < 0) + LOOP_PAST
     if now >= lo.untilAt or S.inAir or a > past then
       S.loopOut = nil
       S.quietUntil = now + QUIET_MS
@@ -1331,7 +1353,7 @@ local function drawBalance(g, now)
   vh.draw.rect(x, y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
   vh.draw.rect(x + g.W(w * 0.18), y, g.W(w * 0.64), g.H(h), 0xFFB30050)
   vh.draw.rect(x + g.W(w * 0.82), y, g.W(w * 0.18), g.H(h), 0xFF3B3070)
-  local spot = clamp(wh.c or 0, -SPOT_MOST, SPOT_MOST)
+  local spot = clamp(wh.c or 0, -0.9, 0.9)
   local sx = cx + g.W(w / 2) * spot
   vh.draw.rect(sx - g.W(w / 2 * GREEN_HALF), y, g.W(w * GREEN_HALF), g.H(h), 0x6CF08AB0)
   vh.draw.rect(sx - g.W(1), y - g.H(3), g.W(2), g.H(h + 6), 0xFFFFFF60)
@@ -1706,7 +1728,7 @@ end
 
 local STEPS = {
   gears = 1, quad_gears = 1, spacing = 0.04, shift_time = 0.02, low_gear_pull = 0.05, clutch_kick = 0.1,
-  balance_point = 1, balance_point_bicycle = 1, balance_point_quad = 1, wheelie_difficulty = 1,
+  wheelie_difficulty = 1,
   hop_height = 0.1,
   hop_height_bicycle = 0.1, hop_height_quad = 0.1, flip_speed = 10, spin_speed = 10, roll_speed = 10,
 }
@@ -1764,8 +1786,6 @@ local function menu()
       return
     end
     vh.ui.label(statusLine(), DIMC)
-    local point = S.kind == KIND.bicycle and "balance_point_bicycle" or S.kind == KIND.quad and "balance_point_quad"
-      or "balance_point"
     local height = S.kind == KIND.bicycle and "hop_height_bicycle" or S.kind == KIND.quad and "hop_height_quad"
       or "hop_height"
     vh.ui.label("WHEELIES", HEADC)
@@ -1778,7 +1798,6 @@ local function menu()
     end
     vh.ui.label("   " .. cfg.wheelie_difficulty .. " of 10: " .. LEVEL_NAME[cfg.wheelie_difficulty] ..
       " (higher is harder)", DIMC)
-    slider(point, "Wheelie angle (degrees)")
     checkbox("loop_out", "Too far back flips you off")
     vh.ui.separator()
     vh.ui.label("HOPS AND AIR TRICKS", HEADC)

@@ -28,9 +28,11 @@ return {
   wheelie_assist = true,      -- throttle and the stick pulled back (in first or second on a motorbike) bring the
                               -- front up by themselves
   stoppie_assist = true,      -- a hard brake with the stick pushed forward lifts the back wheel (a stoppie)
-  balance_point = 34,         -- the wheelie's balance point on a motorbike (degrees nose up)
-  balance_point_bicycle = 28,
-  balance_point_quad = 24,
+  balance_point = 45,         -- the angle at the middle of a motorbike's balance meter (degrees nose up). The meter
+                              -- runs from a low wheelie to a steep one about it (20 to 70 degrees), and where on
+                              -- it the bike rides is the green spot's doing: low when slow, high when fast
+  balance_point_bicycle = 34,
+  balance_point_quad = 36,
   wheelie_difficulty = 5,     -- how hard a wheelie is to keep, 1 to 10 (the menu's slider). 1: it holds itself on the
                               -- throttle. 5: the mod forgives a little. 10: all yours, and the needle is lively.
                               -- (Under it are balance_assist, 0 to 100 % of the balancing done for you, and

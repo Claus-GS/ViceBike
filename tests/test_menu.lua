@@ -21,11 +21,12 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(2)
   for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Wheelie difficulty (1 - 10)",
     "   5 of 10: normal (higher is harder)",
-    "Wheelie angle (degrees)", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
+    "Too far back flips you off", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
     "Flips and spins in the air", "GEARS", "Manual gears (Circle / Square)", "Clutch on L1",
     "Show trick score", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
+  ok(not label("Wheelie angle (degrees)"), "no angle to set: it is the green spot's")
   onScreen()
 end)
 

@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.3 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.4 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -69,8 +69,11 @@ never more than 12 degrees ahead of the bike, and a push from the error in angle
 summed (which ends up carrying gravity's share), at most 26 rad/s2. So the bike is led, not thrown: in the stand-in
 no push is over 0.1 m/s at the game's guessed gain, and the bike never leaves the ground.
 
-Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs from -1 (falling back down) through 0
-(the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
+A wheelie starts only with the stick pulled back (the front in the air off a jump or a bump is none), and one that
+has ended isn't caught again until the front has been down or the stick is pulled afresh. The mod's help brings the
+front up to needle -0.45 (easy) to -0.75 (the top difficulty); there (or 0.6 s in) the meter takes over. Its needle
+`b` runs from -1 (falling back down) through 0 (`balance_point` degrees, 45 on a motorbike) to +1 (over the top),
+25 degrees each way on a motorbike: 20 to 70. Each frame:
 
     db/dt = (inst * (1 - help) - 3 * help) * (b - spot) + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
     spot  = -0.4 at 6 m/s and under to +0.4 at 26 m/s and over, + 0.05 for each m/s2 the bike gains, plus a wander

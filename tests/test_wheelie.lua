@@ -198,13 +198,14 @@ function()
     balance(w, 90)
     return w
   end
-  -- the holding throttle, stick let go: the needle on the green spot stays by it for a second (then the spot has
-  -- moved on, and the rider with it)
+  -- the holding throttle, stick let go: the needle on the green spot stays by it for half a second (after that it
+  -- has run off by itself, as a needle does, and the rider is back at work)
   local w = up()
   balance(w, 150)
   local hold = state().hold
   ok(hold >= 0.3 and hold <= 0.7, "a throttle the bike keeps its speed on: " .. tostring(hold))
-  for _ = 1, 60 do w.step(1, state().hold, 0, 0, 0) end
+  local v = w.st.s
+  for _ = 1, 30 do w.st.s = v w.step(1, state().hold, 0, 0, 0) end  -- (at a steady speed: the spot stays about put)
   eq(state().wheelie, "wheelie", "the holding throttle holds it")
   ok(math.abs(state().needle - state().spot) < 0.35, "near the spot: " .. state().needle .. " / " .. state().spot)
   -- wide open, stick let go: over the back
@@ -254,7 +255,7 @@ test("the green spot goes with the speed: up the meter when fast, back down when
       balance(w, 1)
       local s = state()
       if not s.wheelie then break end
-      lo, hi = math.min(lo, s.spot), math.max(hi, s.spot)
+      if i > 180 then lo, hi = math.min(lo, s.spot), math.max(hi, s.spot) end  -- (once it is up from its start)
       if i > 300 then spots, pitches = spots + s.spot / 300, pitches + w.pitch() / 300 end
     end
     eq(state().wheelie, "wheelie", "followed for ten seconds at " .. speed .. " m/s")
@@ -350,4 +351,73 @@ test("speeding up the spot climbs, slowing down it comes back down, and a rider 
   ride(60, 19)
   local lead = state().spot - (at16 + 0.04 * (v - 16))
   ok(lead > 0.04, "gaining speed the spot leads: " .. lead)
+end)
+
+test("a wheelie is the rider's doing: the front in the air off a bump or a jump starts none without the stick",
+function()
+  local w = H.sim({config = RAW})
+  w.step(30)
+  w.rollTo(10)
+  -- the front kicked up by a bump, the stick let alone
+  w.st.pitch, w.st.w.p = 14 * math.pi / 180, 1.0
+  local started = false
+  for _ = 1, 90 do
+    w.step(1, 0.7, 0, 0, 0)
+    started = started or state().wheelie ~= nil
+  end
+  ok(not started, "no wheelie, no meter")
+  ok(w.pitch() < 3, "and the front is back down by itself: " .. w.pitch())
+  -- the same with the stick pulled back: a wheelie
+  w.st.pitch, w.st.w.p = 14 * math.pi / 180, 1.0
+  w.step(6, 1, 0, 0, 1)
+  eq(state().wheelie, "wheelie", "with the stick back it is one")
+end)
+
+test("a wheelie that has ended isn't caught again with the stick still held back: the front goes down", function()
+  local w = H.sim({config = RAW})
+  w.step(30)
+  ok(upIntoWheelie(w))
+  balance(w, 120)
+  -- the throttle shut, the stick kept back: it falls off the meter's low end
+  local guard = 0
+  while state().wheelie and guard < 240 do w.step(1, 0, 0, 0, 1) guard = guard + 1 end
+  ok(w.logged("ended: fall"), "it fell")
+  local up = w.pitch()
+  -- full throttle and the stick still back at once: no catching it on its way down
+  local caught = false
+  for _ = 1, 12 do
+    w.step(1, 1, 0, 0, 1)
+    caught = caught or state().wheelie ~= nil
+  end
+  ok(not caught, "not caught again")
+  ok(w.pitch() < up - 8, "the front is on its way down, and fast: " .. up .. " to " .. w.pitch())
+  -- the stick let go and pulled afresh: a new wheelie
+  w.step(3, 1, 0, 0, 0)
+  guard = 0
+  while not state().wheelie and guard < 120 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
+  eq(state().wheelie, "wheelie", "pulled afresh it starts again")
+end)
+
+test("harder to start at a higher difficulty: the help ends lower, and the throttle has to carry it up from there",
+function()
+  local function start(level)
+    fake.reset()
+    local w = H.sim({config = H.with({wheelie_difficulty = level})})
+    w.step(30)
+    ok(upIntoWheelie(w), "up at level " .. level)
+    return w, state().needle
+  end
+  local _, easy = start(3)
+  local w, hard = start(8)
+  ok(easy < -0.3, "even the easy one starts under the middle: " .. easy)
+  ok(hard < easy - 0.1, "the hard one lower still: " .. hard .. " / " .. easy)
+  -- on the holding throttle only, the stick let go: the spot leaves and the wheelie falls back
+  local guard = 0
+  while state().wheelie and guard < 240 do w.step(1, state().hold, 0, 0, 0) guard = guard + 1 end
+  ok(w.logged("ended: fall"), "not fed, it falls back")
+  -- fed and followed, it is carried up to the spot
+  w = start(8)
+  balance(w, 240)
+  eq(state().wheelie, "wheelie", "fed, it is up")
+  ok(math.abs(state().needle - state().spot) < 0.3, "and on the spot")
 end)
