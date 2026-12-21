@@ -75,8 +75,16 @@ test("the needle off the back end loops the bike out, a bail", function()
   balance(w, 30)
   local guard = 0
   while state().wheelie and guard < 300 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
-  w.step(40, 1, 0, 0, 1)
+  local most = 0
+  for _ = 1, 150 do
+    w.st.mostPush = 0
+    w.step(1, 1, 0, 0, 1)
+    most = math.max(most, w.st.mostPush)
+    if w.st.looped then break end
+  end
   ok(w.st.looped, "over the back")
+  ok(most < 0.3, "it tips over, it isn't thrown: " .. most)
+  eq(w.st.airFrames, 0, "and never leaves the ground")
   ok(w.has("LOOPED OUT") or (state().shown and state().shown.word == "LOOPED OUT"), "the combo is lost")
 end)
 

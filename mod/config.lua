@@ -79,5 +79,7 @@ return {
   skip_models = {             -- these are left alone, by their spawn-list name (ViceHook.log names each bike)
     -- "faggio",
   },
+  record = true,              -- every tick of a wheelie, a hop or a jump goes to bikelog-<model>.csv beside this file
+                              -- (the newest 3000): what the bike did and what the mod pushed, for tuning it
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
 }

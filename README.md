@@ -44,14 +44,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.1.0.zip
+install.bat -Mod path\to\ViceBike-0.2.0.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.1.0 loaded: hop on Cross (bicycles Square), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.2.0 loaded: hop on Cross (bicycles Square), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
@@ -90,10 +90,12 @@ the bike's own speed cap. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the d
 
 ## Status: first version, help wanted
 
-0.1.0 is built and tested offline against a stand-in bike (`tests/support/bikesim.lua`), not yet in the game. What the
-game makes of the pushes is learnt at run time, but the feel (balance point, needle speed, hop height) will want
-tuning on real bikes. Reports are welcome: [open an issue](../../issues/new/choose) with the bike, your runner and the
-`Vice Bike` lines from `ViceHook.log` (with `debug = true` it logs what it sees ten times a second).
+0.2.0 has had one ride in the game (a quad on VODKA 0.5.5); 0.1.0's wheelie threw the bike about there and 0.2.0 is
+the rework, tested offline against a stand-in bike (`tests/support/bikesim.lua`). What the game makes of the pushes is
+learnt at run time, but the feel (balance point, needle speed, hop height) will want tuning on real bikes. Reports are
+welcome: [open an issue](../../issues/new/choose) with the bike, your runner, the `Vice Bike` lines from
+`ViceHook.log` and the ride recorder's file, `bikelog-<model>.csv` in the mod's folder (`record = true`, the default:
+every frame of each wheelie, hop and jump, the newest 3000).
 
 ## Building and testing
 

@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.1.0 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.2.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -30,15 +30,23 @@ and `IS_VEHICLE_ON_ALL_WHEELS` whether one end is up.
 
 `rotPush()` turns the bike about its middle without moving it: two equal and opposite impulses in the bike's own
 axes, one 0.75 m ahead of the middle and one as far behind (0.55 m on a bicycle, 0.85 m on a quad) for pitch and yaw,
-one on each side for a roll. At most 0.45 m/s at each end in one frame.
+one on each side for a roll. At most 0.45 m/s at each end in one frame in the air, 0.6 on the ground (where a weak
+push is the game's doing, not a wish for a hard one).
 
 `steer()` asks for a turning speed about each axis it is given: the push is what takes the bike a share of the way
 there in this frame (`quick` per second), divided by the axis's **gain**, the turning speed a push of 1 m/s gives.
 The gains start at 3 rad/s per m/s and are learnt in the air, where nothing else turns the bike: each frame after a
 push, the change in turning speed over the push moves the gain an eighth of the way. So the mod fits each bike's
 inertia and whatever the game makes of the numbers; in the stand-in it finds a gain three times too strong or too weak
-within one jump. On the ground the gain learnt in the air is used, and the wheelie's controller works whatever the
-gain within a factor of two either way.
+within one jump. A push that turns the bike the other way five times in the air is given the other way round from
+then on (`sign`), and gains and signs are kept for each model in `store.json` (`tune`).
+
+On the ground a wheel is in the way and the bike turns about it, so the push gives less: `groundGain()` starts at
+0.45 of the air's gain and `groundLearn()` fits it while a wheelie is held, a two-number least-squares fit of the
+change in turning speed to the push given and to gravity's share (so a push that only holds the bike up isn't taken
+for a push that does nothing). The stand-in holds a wheelie with the game taking the pushes from five times weaker to
+eight times stronger than guessed. If the bike goes four degrees the wrong way from level under a push
+(`WRONG_WAY`), the push is turned round at once: found in a quarter of a second, before the bike is on its nose.
 
 `pushCheck()` turns the pushes off until the mod is loaded again if a push was followed, twice within a second, by a
 jump of over 25 rad/s in the bike's turning with nothing hit (a game that takes them in some other way).
@@ -46,24 +54,32 @@ jump of over 25 rad/s in the bike's turning with nothing hit (a game that takes 
 ## Wheelies, stoppies and the balance meter
 
 A wheelie is the front 7 degrees up with the back wheel on the ground and the bike rolling; a stoppie the back up.
-The game's own wheelie counts; the assists make one: throttle over 80 % with the stick pulled back over half (in
-first or second on a geared bike) turns the front up at 75 degrees a second until it nears the balance point; a brake
-over 70 % with the stick pushed forward, above 5 m/s, lifts the back. A clutch let out with the revs up does the same
-for a moment (below).
+The game's own wheelie counts (a stoppie only with the brake on); the assists make one: throttle over 80 % with
+the stick pulled back over half (in first or second on a geared bike) brings the front up at 75 degrees a second to
+just under the balance point; a brake over 70 % with the stick pushed forward, above 5 m/s, lifts the back. A clutch
+let out with the revs up does the same for a moment (below).
+
+Every push on the ground goes through `pitchRamp()`: an angle it is after, moved towards the goal at a set rate and
+never more than 12 degrees ahead of the bike, and a push from the error in angle, the turning speed and the error
+summed (which ends up carrying gravity's share), at most 26 rad/s2. So the bike is led, not thrown: in the stand-in
+no push is over 0.1 m/s at the game's guessed gain, and the bike never leaves the ground.
 
 Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs from -1 (falling back down) through 0
 (the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
 
-    db/dt = inst * b + wobble + 1.7 * input
-    inst  = (0.9 + 0.22 * seconds so far, up to 14) * balance_difficulty
-    input = stick (back +) + 0.9 * (throttle - 0.55) - 0.9 * brake    (a stoppie: forward +, brake +)
+    db/dt = inst * b + wobble + 1.2 * ease * input
+    inst  = (0.45 + 0.13 * seconds so far, up to 14) * balance_difficulty
+    input = stick (back +) + 0.3 * (throttle - 0.5) - 1.2 * brake     (a stoppie: forward +, brake +)
+    ease  = the wheelie's first second, from a quarter up to 1
 
 `inst * b` is what makes it a balance: the needle runs away from the middle, faster the further out it is, and
-faster as the wheelie goes on. `wobble` is three slow sines, so it never rests. The mod holds the bike at the
-balance point plus 16 degrees for each whole needle, with a turning speed of seven times the error (at most 120
-degrees a second). Past +1 the bike loops out: the mod carries it on over its back wheel for 0.45 s and the combo is
-lost (`loop_out = false`: it only comes down). Past -1, or with the speed gone, the wheelie ends and the front is set
-down at up to 70 degrees a second (`soft_set_down`), so it doesn't slap down.
+faster as the wheelie goes on. `wobble` is three slow sines, so it never rests. The needle starts where the bike is (a little
+short of the middle), and `ease` is there because the pull that starts a wheelie is the same stick held back: in
+0.1.0 that pull alone ran the needle off the end in half a second. The mod holds the bike at the balance point plus
+16 degrees for each whole needle. Past +1 the bike loops out: it is led on gently, 25 degrees past the balance point
+or for 0.7 s, and let go, and gravity takes it over; the combo is lost (`loop_out = false`: it only comes down). For
+1.5 s after, nothing pushes the bike and the air control is off. Past -1, or with the speed gone, the wheelie ends
+and the front is set down at up to 70 degrees a second (`soft_set_down`), so it doesn't slap down.
 
 A wheelie scores `wheelieRate` points a metre (10 on a motorbike, a stoppie twice that), half as much again with the
 needle in the middle fifth. It joins the combo after 0.8 s as WHEELIE, with its distance in metres, and keeps the
@@ -74,8 +90,7 @@ combo waiting for as long as it lasts.
 The hop button held preloads (0.35 s for the full hop, a bar shows); let go on the ground, or within 0.18 s of
 leaving it (a ramp's lip), and the bike gets an upward change of velocity of `sqrt(2 g h)`, where `h` is 30 % of
 `hop_height` for a tap up to all of it, three quarters of that off a lip, over two frames
-(`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`, in the world's axes). The front turns up at 45 to 95 degrees a second for
-0.16 s first, as a real bunny hop starts.
+(`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`, in the world's axes).
 
 Three frames on, the mod compares the upward speed the bike got with what it asked for and scales the next hop by
 it, kept for each model in `store.json` (`hop`): in the stand-in, a game that gives half of each push is hopping the
@@ -83,7 +98,11 @@ full height by the third hop. The log says the first three corrections.
 
 ## The air
 
-A jump starts when the wheels leave the ground and counts once it lasts 0.25 s. With `air_control` the left stick
+A jump starts when the wheels leave the ground and counts once it lasts 0.25 s; the air control waits 0.15 s, so a
+bump the game calls air mid-wheelie turns nothing. A stick held back when the bike leaves the ground out of a
+wheelie, a lift, a loop-out or a hop is the wheelie's pull, not a wish for a backflip: the pitch stick counts again
+once it is let go, or with over 1.2 s of air left (a ramp). While the bike is in the air or hopping the gear's speed
+cap is off: the plugin's cap is on the whole speed, up and down too, and a bike at its limiter hung in the air. With `air_control` the left stick
 asks for a turning speed: back / forward is a flip at up to `flip_speed` (330 degrees a second), left / right a spin
 at `spin_speed`, and with R1 held left / right is a roll at `roll_speed`. Let go and, with `air_assist`, the bike goes
 on to the nearest whole turn from where it will be in 0.3 s and stops there, so a let-go flip finishes upright;
@@ -94,8 +113,7 @@ up: nose a little down along the way it is falling, no lean, nose along the way 
 
 **The landing.** On touching down the mod looks at the bike's lean from upright and how far its nose points from the
 way it goes. Under 45 and 50 degrees it is clean: the turns are counted (a flip is a whole turn give or take 50
-degrees, a spin a half turn give or take 35), scored, and the bike held steady for 0.35 s (`landing_assist`: no yaw
-or roll left over). Under 14 degrees both it is PERFECT, a quarter of the jump's points on top. Otherwise it is a bail:
+degrees, a spin a half turn give or take 35), scored, and the bike held steady for 0.3 s (`landing_assist`: a two-wheeler's lean only, lightly). Under 14 degrees both it is PERFECT, a quarter of the jump's points on top. Otherwise it is a bail:
 the combo is lost, and so it is when the rider comes off mid-trick. `stay_on` keeps the game from throwing the rider
 off (`SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` never) from take-off until 0.9 s after a clean landing; a bad landing gives
 the game its own rules back at once.
@@ -141,3 +159,11 @@ seconds (and answers `viceshift:yields`).
 - The rider's own pose (a no-hander, a superman) would need the game's animations, which nobody has mapped for GTA VI
   bikes yet.
 - The engine sound follows the game's automatic, as in Vice Shift.
+
+## The ride recorder
+
+With `record = true` (the default) `recTick()` keeps every frame of each wheelie, lift, hop and jump, and a second
+after: time, mode, height, speed, pitch and roll, the three turning speeds, the inputs, the needle, the angle the
+controller is after, the pushes given and the gains. The newest 3000 go to `bikelog-<model>.csv` in the mod's folder
+when a trick ends (at most every 5 s) and on leaving the bike. One ride's file says what the game made of each push,
+which the stand-in can only guess.

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0 (2026-12-20)
+
+The wheelie after its first ride in the game, where it popped the bike up, floated it and threw the rider.
+
+- The pull that starts a wheelie no longer ends it. The same stick held back ran the needle off the end in half a
+  second; the needle now starts where the bike is, takes the stick gently for the first second and runs away half as
+  fast.
+- Every push on the ground leads the bike to an angle (`pitchRamp`), with gravity's share carried, and is a fifth as
+  hard at most. The ground's own gain is fitted while a wheelie is held, and a push the game takes the other way
+  round is found within four degrees and turned round.
+- A loop-out tips the bike over its balance point and lets go. It used to throw it over at 200 degrees a second.
+- A stick still held back when the bike leaves the ground from a wheelie, a hop or a loop-out is no backflip, and the
+  air control waits 0.15 s. A ramp's backflip is as before.
+- No speed cap while the bike is in the air or hopping: the gear's limiter held the whole speed, falling too, so the
+  bike floated.
+- The hop no longer turns the front up first, and the landing assist only steadies a two-wheeler's lean.
+- A stoppie needs the brake.
+- The ride recorder: `bikelog-<model>.csv` in the mod's folder has every frame of each wheelie, hop and jump
+  (`record = false` turns it off). A line in the log says how each wheelie ended.
+- Frames the game skipped are counted in the frame time.
+
 ## 0.1.0 (2026-12-20)
 
 The first version. Built and tested offline against a stand-in bike (`tests/support/bikesim.lua`); not yet ridden

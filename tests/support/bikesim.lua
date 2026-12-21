@@ -78,7 +78,7 @@ function H.sim(opts)
     U = {x = 0, y = 0, z = 1}, w = {p = 0, y = 0, r = 0}, air = false, pitch = 0, power = 1, cap = 0, hide = 0,
     states = 0, plugin = opts.plugin ~= false, driver = true, crashed = false, accel = opts.accel or 7, vmax = 75,
     turnPushes = 0, hops = 0, hopped = 0, knock = {}, timeScale = 1, landings = 0, natural = kind.natural * RAD,
-    gameLift = opts.gameLift or 0,
+    gameLift = opts.gameLift or 0, gt = 0, blip = 0, mostPush = 0, airFrames = 0,
   }
   local N = fake.natives
   N["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, seat)
@@ -91,7 +91,8 @@ function H.sim(opts)
     return add(p, add(scale(st.R, o.x), add(scale(st.F, o.y), scale(st.U, o.z))))
   end
   N["ENTITY::GET_ENTITY_SPEED"] = function() return math.sqrt(dot(st.v, st.v)) end
-  N["ENTITY::IS_ENTITY_IN_AIR"] = function() return st.air end
+  -- st.blip: frames for which the game says "in the air" though the bike stands on a wheel (a bump)
+  N["ENTITY::IS_ENTITY_IN_AIR"] = function() return st.air or st.blip > 0 end
   N["VEHICLE::IS_VEHICLE_ON_ALL_WHEELS"] = function() return not st.air and math.abs(st.pitch) < 0.5 * RAD end
   N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(e) return e.pos.z end
   N["ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING"] = function() return false end
@@ -110,9 +111,12 @@ function H.sim(opts)
   N["ENTITY::APPLY_FORCE_TO_ENTITY"] = function(e, k, v, at, _, rel, relAt, byMass)
     if e ~= bike or k ~= 1 or not rel or not relAt or not byMass then st.badPush = true return end
     st.turnPushes = st.turnPushes + 1
+    st.mostPush = math.max(st.mostPush, math.abs(v.x), math.abs(v.z))
     local t = cross(at, v)  -- the turning impulse about the bike's right (x), forward (y) and up (z) axes
-    local gain = opts.turnGain or 1
-    st.w.p = st.w.p + t.x / kind.inertia.p * gain
+    local gain = (opts.turnGain or 1) * (opts.flip and -1 or 1)  -- opts.flip: a game that turns it the other way
+    -- on the ground the bike turns about the wheel that stands, 0.6 m from its middle: more to turn
+    local ip = st.air and kind.inertia.p or kind.inertia.p + 0.36
+    st.w.p = st.w.p + t.x / ip * gain
     st.w.r = st.w.r + t.y / kind.inertia.r * gain
     st.w.y = st.w.y + t.z / kind.inertia.y * gain
   end
@@ -189,6 +193,10 @@ function H.sim(opts)
       fake.pad_state = pad
       local dt = H.DT
       local t, b = throttle or 0, brake or 0
+      st.gt = st.gt + dt * 1000
+      fake.game_time = math.floor(st.gt)
+      if st.blip > 0 then st.blip = st.blip - 1 end
+      if st.air then st.airFrames = st.airFrames + 1 end
       if st.driver then
         if st.air then
           st.v.z = st.v.z - G * dt
