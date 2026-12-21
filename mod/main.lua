@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.13"
+local VERSION = "0.5.14"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -44,7 +44,7 @@ local DEFAULTS = {
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
-  score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58,
+  score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
   pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
   key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true,
@@ -1421,10 +1421,10 @@ local function drawGears(g, now)
 end
 
 -- The balance meter: a small round dial beside the bike (to its right, so the eyes stay on the wheelie), in the
--- look of Vice Shift's panels: a dark disc with a faint rim. Round its edge runs a dotted track, from DOWN at the
--- lower left over the top to OVER at the lower right, red at both ends. On the track sit the green spot (where
--- the bike balances just now) and the needle, a small bright dot: keep the dot in the green.
--- It is kept light: the disc and the track are drawn once into a layer, so a frame is that layer, two dots and
+-- look of Vice Shift's panels: a dotted track round a circle (on a dark disc with a faint rim with meter_back),
+-- from DOWN at the lower left over the top to OVER at the lower right, red at both ends. On the track sit the
+-- green spot (where the bike balances just now) and the needle, a small bright dot: keep the dot in the green.
+-- It is kept light: the track (and the disc) is drawn once into a layer, so a frame is that layer, two dots and
 -- the metres (four things drawn; the bar it replaces was twelve).
 local DIAL = {R = 30, SWEEP = 135 * RAD}
 function DIAL.dot(g, x, y, d, c)
@@ -1441,7 +1441,9 @@ end
 function DIAL.back(g, cx, cy)
   local d = (DIAL.R + 16) * 2
   local x, y = cx - g.W(d / 2), cy - g.H(d / 2)
-  if HAS.gradient then
+  -- (the dark disc only with meter_back: without it the track's dots stand on the game's picture, brighter)
+  if not cfg.meter_back then d = 0
+  elseif HAS.gradient then
     vh.draw.gradient(x, y, g.W(d), g.H(d), 0x0A0A0ED8, 0x0A0A0E80, false, g.H(d / 2))
     vh.draw.gradient(x, y, g.W(d), g.H(d), 0xFFFFFF30, 0xFFFFFF10, false, g.H(d / 2), g.H(1.5))
   else
@@ -1450,7 +1452,8 @@ function DIAL.back(g, cx, cy)
   for i = -12, 12 do
     local b = i / 12
     local tx, ty = DIAL.at(g, cx, cy, b)
-    DIAL.dot(g, tx, ty, 4, math.abs(b) >= 0.64 and 0xFF3B30D0 or 0xFFFFFF40)
+    DIAL.dot(g, tx, ty, 4, math.abs(b) >= 0.64 and (d > 0 and 0xFF3B30D0 or 0xFF3B30FF) or
+      (d > 0 and 0xFFFFFF40 or 0xFFFFFFB0))
   end
 end
 
@@ -1459,7 +1462,9 @@ local function drawBalance(g, now)
   local cx, cy = cfg.meter_x, cfg.meter_y
   if HAS.layers then
     local w1, h1 = g.W(1), g.H(1)
-    if not DIAL.layer or DIAL.w1 ~= w1 or DIAL.h1 ~= h1 or DIAL.x ~= cx or DIAL.y ~= cy then
+    if not DIAL.layer or DIAL.w1 ~= w1 or DIAL.h1 ~= h1 or DIAL.x ~= cx or DIAL.y ~= cy or
+       DIAL.backed ~= cfg.meter_back then
+      DIAL.backed = cfg.meter_back
       local layer = vh.layer_begin(DIAL.layer)
       if layer then
         DIAL.back(g, cx, cy)
@@ -1473,7 +1478,7 @@ local function drawBalance(g, now)
   if HAS.layers then vh.draw.layer(DIAL.layer, 0, 0) else DIAL.back(g, cx, cy) end
   local spot, half = clamp(wh.c or 0, -0.9, 0.9), greenHalf()
   local x, y = DIAL.at(g, cx, cy, spot)
-  DIAL.dot(g, x, y, 2 * DIAL.R * math.sin(half * DIAL.SWEEP), 0x6CF08A90)
+  DIAL.dot(g, x, y, 2 * DIAL.R * math.sin(half * DIAL.SWEEP), cfg.meter_back and 0x6CF08A90 or 0x6CF08AB0)
   local b = clamp(wh.b, -1, 1)
   local c = math.abs(b - spot) < half and WHITE or (math.abs(b) < 0.64 and AMBER or RED)
   if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end

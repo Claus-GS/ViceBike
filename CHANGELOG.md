@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.14 (2026-12-21)
+
+- The dial has no dark disc behind it either: its dotted track, the green spot, the needle and the metres stand
+  on the game's picture, the dots brighter for it. `meter_back = true` in config.lua puts the disc back.
+
 ## 0.5.13 (2026-12-21)
 
 - The trick score has no dark panel behind it: the numbers and the names stand on the game's picture.

@@ -75,6 +75,7 @@ return {
   hud = true,                 -- the gear panel and the balance meter
   meter_x = 0.61,             -- where the balance meter's little dial sits: its middle, 0 to 1 across the screen
   meter_y = 0.58,             -- and down it (just right of the bike, so the eyes stay on the wheelie)
+  meter_back = false,         -- true puts a dark disc behind the dial (easier to read over bright ground)
   hud_scale = 1.0,
 
   -- Buttons and keys (pad: a b x y lb rb ls rs up down left right; "" for none)
