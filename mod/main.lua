@@ -43,8 +43,8 @@ local DEFAULTS = {
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
   score = true, hud = true, hud_scale = 1.0,
-  pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "ls+rs",
-  key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F12", invert_stick = false,
+  pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
+  key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
   skip_models = {}, debug = false,
 }
 local RANGES = {
@@ -122,8 +122,9 @@ local function loadConfig()
   local good = #combo >= 2
   for _, b in ipairs(combo) do good = good and b ~= false end
   if cfg.pad_menu ~= "" and not good then
-    vh.log(TAG .. ": pad_menu \"" .. cfg.pad_menu .. "\" isn't two or more pad buttons with + between them: L3 + R3")
-    cfg.pad_menu, combo = DEFAULTS.pad_menu, {"ls", "rs"}
+    vh.log(TAG .. ": pad_menu \"" .. cfg.pad_menu .. "\" isn't two or more pad buttons with + between them: " ..
+      "R1 + D-pad down")
+    cfg.pad_menu, combo = DEFAULTS.pad_menu, {"rb", "down"}
   end
   cfg.menu_combo = cfg.pad_menu ~= "" and combo or nil
   if cfg.pad_up ~= "" and cfg.pad_up == cfg.pad_down then
@@ -1377,11 +1378,9 @@ local function menu()
   end
 end
 
--- F12 and L3 + R3 are Vice Shift's menu too. With Vice Shift there (it says so: "viceshift:yields"), this menu opens
--- only on a bike this mod has, and Vice Shift's everywhere else, so one press never opens both.
+-- F11 and R1 + D-pad down: nothing of Vice Shift's (F12, L3 + R3), so each mod's menu has keys of its own.
 local function toggleMenu()
   if not HAS.ui then return vh.notify(TAG .. ": this ViceHook has no in-game windows (needs 0.12 or newer)") end
-  if not S.menuOpen and S.yields and not (S.car and S.ready and S.kind and not S.skip) then return end
   S.menuOpen = not S.menuOpen
   S.menuTop = S.menuOpen  -- the cursor starts on the top row every time
   vh.ui.focus(S.menuOpen and MENU or nil)

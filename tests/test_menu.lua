@@ -1,4 +1,4 @@
--- The F12 menu: it opens from the keyboard and the pad, fits on the screen, and its changes are kept.
+-- The F11 menu: it opens from the keyboard and the pad, fits on the screen, and its changes are kept.
 local H = dofile("tests/support/bikesim.lua")
 
 local function onScreen()
@@ -14,29 +14,29 @@ local function label(s)
   return false
 end
 
-test("F12 opens it, with everything on one page that fits the screen", function()
+test("F11 opens it, with everything on one page that fits the screen", function()
   local w = H.sim()
   w.step(10)
-  fake.press("F12")
+  fake.press("F11")
   w.step(2)
   for _, l in ipairs({"Vice Bike (everything)", "Balance difficulty", "Hop height (m)", "Flips and spins in the air",
-    "Manual gears (motorbikes and quads)", "Clutch on L1", "Trick score", "Close (F12)"}) do
+    "Manual gears (motorbikes and quads)", "Clutch on L1", "Trick score", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   onScreen()
 end)
 
-test("L3 + R3 held half a second open it and close it again", function()
+test("R1 + D-pad down held half a second open it and close it again", function()
   local w = H.sim()
   w.step(10)
-  w.hold("ls", true) w.hold("rs", true)
+  w.hold("rb", true) w.hold("down", true)
   w.step(40)
   ok(label("Balance difficulty"), "open")
-  w.hold("ls", false) w.hold("rs", false)
+  w.hold("rb", false) w.hold("down", false)
   w.step(5)
-  w.hold("ls", true) w.hold("rs", true)
+  w.hold("rb", true) w.hold("down", true)
   w.step(40)
-  w.hold("ls", false) w.hold("rs", false)
+  w.hold("rb", false) w.hold("down", false)
   w.step(2)
   ok(not label("Balance difficulty"), "closed")
 end)
@@ -48,7 +48,7 @@ test("the menu's changes are kept in store.json and come back after a restart", 
   fake.restart()
   w = H.sim({store = fake.files["store.json"]})
   w.step(10)
-  fake.press("F12")
+  fake.press("F11")
   w.step(2)
   ok(w.store():find('"balance_difficulty":2', 1, true), "kept")
 end)
@@ -76,23 +76,7 @@ test("the top switch turns everything off and on again, and it's kept", function
   w.step(30)
   eq(w.st.hide, 0, "nothing kept from the game")
   eq(fake.mod_vh.exports.state().gears, 0, "no gears")
-  fake.press("F12")
+  fake.press("F11")
   w.step(3)
   ok(label("Vice Bike (everything)"), "the menu still opens to turn it on")
-end)
-
-test("with Vice Shift there, F12 opens this menu only on a bike", function()
-  local w = H.sim()
-  fake.event("viceshift:yields", '{"bikes":true}')
-  w.step(10)
-  fake.enter(nil)
-  w.step(5)
-  fake.press("F12")
-  w.step(3)
-  ok(not label("Vice Bike (everything)"), "on foot: Vice Shift's menu, not this one")
-  fake.enter(w.bike)
-  w.step(5)
-  fake.press("F12")
-  w.step(3)
-  ok(label("Vice Bike (everything)"), "on the bike: this one")
 end)
