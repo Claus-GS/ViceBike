@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.11 (2026-12-21)
+
+- The stick tilts the bike at once. Where the stick is moves the needle with it: 0.45 of the meter for the way
+  from the middle to full back (some 11 degrees of nose on a motorbike) and as much down for the way forward. A
+  pull lifts the nose there and then; too much gas and the nose going over is answered by letting the stick go
+  or pushing it forward. Up to now a move of the stick was a small push that faded, and the throttle alone set
+  how high the wheelie rode.
+
 ## 0.5.10 (2026-12-21)
 
 - The ride recorder saves at most once a minute (and on leaving the bike), not every 20 seconds, and times its

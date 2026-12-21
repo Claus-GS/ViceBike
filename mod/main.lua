@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.10"
+local VERSION = "0.5.11"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -742,10 +742,13 @@ local GAS = 2.0
 -- Cross counts as most of a press. A stoppie's throttle lets the back down as before.
 local BRAKE_EASY, BRAKE_SAVE, BRAKE_CURVE, CROSS_BRAKE = 0.9, 2.0, 1.4, 0.7
 local STOPPIE_OFF = 2.5
--- The rider's weight, the stick. Held back it helps a little; pushed forward it pulls the front down, and fast;
--- and a move of it counts at once and then fades (a flick is the quick correction, a stick parked back is not
--- a throttle): a full flick is worth about a third of the needle's way to an end.
-local LEAN_BACK, LEAN_DOWN, LEAN_KICK, LEAN_TAU = 0.35, 1.6, 0.75, 0.4
+-- The rider's weight, the stick. Where it is tilts the bike at once: the needle goes with the stick, 0.45 of it
+-- for the whole way from the middle to full back (some 11 degrees of nose on a motorbike) and as much down for
+-- the way forward, so a pull lifts the nose there and then and letting go drops it, as leaning does on a real
+-- one. It can't end the wheelie by itself (it stops just short of the meter's ends). Besides that, held back it
+-- helps a little as time goes, and held forward it pulls the front down, and fast. (Up to 0.5.10 a move of the
+-- stick was a push that faded, a sixth of the needle at most: the throttle alone set the height.)
+local LEAN_BACK, LEAN_DOWN, LEAN_TILT, LEAN_TAU = 0.35, 1.6, 0.45, 0.05
 -- The throttle that keeps the needle still on the green spot: more the faster the wheelie, about what the bike
 -- keeps that speed on (in the sanchez ride a fifth held 40 km/h; under it the bike lost 2 m/s2, at a half and over
 -- it gained 2.4). So the mean throttle sets the speed, and the spot goes with the speed.
@@ -936,6 +939,13 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.vWas = S.speed
   local goal = spotGoal(wh, stoppie)
   wh.c = wh.c + clamp(goal - wh.c, -SPOT_RATE * ease * dt, SPOT_RATE * ease * dt)
+  -- the stick's place tilts the bike at once (smoothed over a twentieth of a second, so it isn't a jolt)
+  local leanNow = stoppie and -sy or sy
+  local leanWas = wh.leanS or leanNow
+  wh.leanS = leanWas + (leanNow - leanWas) * math.min(1, dt / LEAN_TAU)
+  local tilt = LEAN_TILT * (wh.leanS - leanWas)
+  if tilt > 0 then wh.b = math.max(wh.b, math.min(wh.b + tilt, 0.92))
+  elseif tilt < 0 then wh.b = math.min(wh.b, math.max(wh.b + tilt, -0.92)) end
   local off = wh.b - wh.c  -- the needle from the spot
   local hard = hardness()
   local inst = (INST0 + INST_GROW * (1 + GROW_MORE * hard) * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease *
@@ -955,9 +965,7 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   local hold = stoppie and STOPPIE_HOLD or
     (HOLD_SLOW + (HOLD_FAST - HOLD_SLOW) * clamp((S.speed - SPOT_V0) / (30 - SPOT_V0), 0, 1))
   wh.hold = hold
-  wh.leanAvg = wh.leanAvg or lean
-  wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
-  wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean + LEAN_KICK * (lean - wh.leanAvg)
+  wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean
   local braking = stoppie and STOPPIE_OFF * slow or
     (BRAKE_EASY + BRAKE_SAVE * clamp(off, 0, 1)) * clamp(slow, 0, 1) ^ BRAKE_CURVE
   local input = (stoppie and STOPPIE_GAS or GAS) * (gas - hold) + wh.weight - braking

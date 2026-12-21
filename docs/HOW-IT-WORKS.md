@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.10 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.5.11 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -85,7 +85,7 @@ front up to needle -0.45 (easy) to -0.75 (the top difficulty); there (or 0.6 s i
     braking = (0.9 + 2.0 * how far the needle is over the spot) * brake^1.4  (Cross is a brake of 0.7)
     hold  = 0.3 at 6 m/s and under to 0.7 at 30 m/s and over                (a stoppie: 0.3)
     weight = 0.35 * stick held back, 1.6 * stick pushed forward (it pulls the front down),
-             + 0.75 * (stick - its mean of the last 0.4 s): a flick counts at once and fades
+             (and the needle itself goes with the stick: 0.45 for its way from the middle to an end)
     help  = balance_assist / 100 on the throttle or with the stick back, 0 otherwise
     ease  = the wheelie's first second, from a quarter up to 1
 

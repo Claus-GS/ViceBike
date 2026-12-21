@@ -324,8 +324,7 @@ test("the spot starts where the bike is, the needle runs away from it, and full 
   ok(worst < 0.2, "in the green all the way: " .. worst)
 end)
 
-test("the stick: a flick counts at once and fades, held back it helps a little, pushed forward it pulls the front down",
-function()
+test("the stick tilts the bike at once: back lifts the nose, let go drops it, pushed forward it comes down", function()
   local function up()
     fake.reset()
     local w = H.sim({config = RAW})
@@ -335,15 +334,33 @@ function()
     for _ = 1, 30 do w.step(1, state().hold, 0, 0, 0) end  -- the stick let go for a moment
     return w
   end
-  -- pulled back: at once it counts for a lot, held it counts for a little
+  -- pulled back: within a fifth of a second the needle is most of 0.45 up and the nose with it
   local w = up()
-  w.step(2, state().hold, 0, 0, 1)
-  local flick = state().weight
-  ok(flick > 0.9, "the flick: " .. tostring(flick))
+  local b0, p0 = state().needle, w.pitch()
+  for _ = 1, 12 do w.step(1, state().hold, 0, 0, 1) end
+  ok(state().wheelie, "still a wheelie")
+  ok(state().needle > b0 + 0.35, "the needle went up with the stick: " .. b0 .. " to " .. state().needle)
+  ok(state().weight < 0.45 and state().weight > 0.25, "held back it helps a little besides: " .. state().weight)
+  for _ = 1, 18 do if state().wheelie then w.step(1, state().hold, 0, 0, 1) end end
+  ok(w.pitch() > p0 + 4, "and the nose follows it up: " .. p0 .. " to " .. w.pitch())
+  -- half a pull is half the tilt, and letting go gives it back
+  w = up()
+  b0 = state().needle
+  for _ = 1, 12 do w.step(1, state().hold, 0, 0, 0.5) end
+  local half = state().needle - b0
+  ok(half > 0.15 and half < 0.36, "half the stick, half the tilt: " .. half)
+  local b1, p1 = state().needle, w.pitch()
+  for _ = 1, 12 do w.step(1, state().hold, 0, 0, 0) end
+  ok(state().needle < b1 - 0.1, "let go: the needle comes back down: " .. b1 .. " to " .. state().needle)
+  for _ = 1, 20 do if state().wheelie then w.step(1, state().hold, 0, 0, 0) end end
+  ok(w.pitch() < p1, "and the nose after it: " .. p1 .. " to " .. w.pitch())
+  -- the pull by itself doesn't loop the bike out: near the OVER end it stops short of it
+  w = up()
   local guard = 0
-  while state().wheelie and guard < 90 do w.step(1, math.max(0, state().hold - 0.25), 0, 0, 1) guard = guard + 1 end
+  while state().wheelie and state().needle < 0.7 and guard < 200 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
   if state().wheelie then
-    ok(state().weight < 0.45 and state().weight > 0.25, "held back: " .. tostring(state().weight))
+    w.step(1, state().hold, 0, 0, 1)
+    ok(state().wheelie, "a pull at the top isn't the loop-out there and then")
   end
   -- pushed forward on the holding throttle: the front comes down, within a second
   w = up()
