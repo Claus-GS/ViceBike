@@ -109,10 +109,10 @@ return {
   kickstart = true,           -- getting on a motorbike or a quad its engine is off: the throttle brings up a dial,
                               -- and the left stick up then down in one quick stroke kicks it over (one to four
                               -- kicks, by the bike's condition; one on a bike that was running a moment ago). A
-                              -- bike left running (the exit button twice, or thrown off it) needs no kick
+                              -- bike left running (the exit button tapped, or thrown off it) needs no kick
   kick_stick = "left",        -- "right": the kick on the right stick (it moves the camera too)
-  pad_exit = "y",             -- the button that gets off the bike (Triangle): pressed twice the game leaves the
-                              -- engine running, and the mod then asks for no kick when you get back on
+  pad_exit = "y",             -- the button that gets off the bike (Triangle): tapped, the engine is left
+                              -- running and the mod asks for no kick when you get back on; held, it is off
   record = true,              -- each wheelie, hop and jump goes to bikelog-<model>.csv beside this file (the newest
                               -- thousand rows, saved at most once a minute): what the bike did and what the mod pushed
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log

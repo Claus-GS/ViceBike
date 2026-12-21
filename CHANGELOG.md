@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 (2026-12-21)
+
+- The kickstart asked for a kick on bikes got off and on again within seconds. Only the exit button held (0.4 s
+  or longer) as the rider gets off counts as switching the engine off now; a tap, or two, leaves it running, as
+  being thrown off does. The log says what was pressed at each exit.
+- The dial is there from a wheelie's or a stoppie's first moment (the wheelie the mod carries): a stoppie on a
+  short press of the brake was down again before its dial came up.
+
 ## 0.7.0 (2026-12-21)
 
 - The guide. The wheelie and the stoppie are the game's own again and the mod pushes nothing while one is up;

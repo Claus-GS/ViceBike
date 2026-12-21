@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.7.0 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.7.1 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -144,9 +144,10 @@ kick's direction and strokes the other way are the lever coming back. Kicks need
 2.4 * (1 - condition))), at most 4, where condition is the lower of the game's engine and body health over
 1 (this game gives them from 0 to 1; a value over 1.5 is taken as GTA V's 0 to 1000); 1 on the bike last
 switched off within 90 s. The game has no native for whether an engine runs, so the mod keeps track: a bike with
-another rider in its seat as the player goes for it is running, and so is the last bike the player left if the
-exit button (`pad_exit`) was pressed twice within 0.7 s, or not at all, in the 2.5 s before and 0.8 s after he
-left its seat (twice is the game's way of leaving the engine on; not at all is being thrown off). Each kick is a 0.5 m/s
+another rider in its seat as the player goes for it is running, and so is the last bike the player left unless
+the exit button (`pad_exit`) was held for 0.4 s or longer in the 2.5 s before and 0.8 s after he left its seat (a
+tap, or two, leaves the engine on; no press at all is being thrown off; 0.6.1 took one press for switched off and
+asked for a kick on bikes still running). `ViceHook.log` has what was pressed at each exit. Each kick is a 0.5 m/s
 push straight down. The engine call was first seen working on Dec 21 2026 (a sanchez), and the mod still checks: three
 failed calls, or the bike 4 m/s faster than it was with 0.8 s of throttle behind it, and the kickstart is given
 up on that bike (twice: for the run), the engine handed back running, and `ViceHook.log` says why. Leaving the

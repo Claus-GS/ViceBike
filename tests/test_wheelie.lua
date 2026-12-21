@@ -160,6 +160,23 @@ test("a hard brake with the stick forward lifts the back: a stoppie with its own
   ok(w.speed() < 3, "it ended as the bike stopped: " .. w.speed())
 end)
 
+test("the dial is there from a stoppie's first moment, on a short press of the brake too", function()
+  local w = H.sim({config = RAW})
+  w.step(30)
+  w.rollTo(18)
+  local guard = 0
+  while not state().wheelie and guard < 90 do w.step(1, 0, 0.85, 0, -1) guard = guard + 1 end
+  eq(state().wheelie, "stoppie")
+  w.step(2, 0, 0.85, 0, -1)
+  eq(state().needle, nil, "the back is still on its way up")
+  ok(state().dial, "and the dial shows it coming")
+  ok(w.has(" m"), "drawn")
+  -- the brake let go before the back is up at the meter: the stoppie ends, and it had its dial
+  guard = 0
+  while state().wheelie and guard < 200 do w.step(1, 0, 0, 0, 0) guard = guard + 1 end
+  eq(state().wheelie, nil, "down again")
+end)
+
 test("a stoppie goes by the wheelie's rules: asked for with the stick, its spot comes down with the speed", function()
   -- a hard stop alone, the stick at rest, is no stoppie
   local w = H.sim({config = H.with({gears_on = false})})

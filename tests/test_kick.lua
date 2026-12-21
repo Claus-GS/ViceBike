@@ -113,9 +113,9 @@ test("a bike in bad shape takes more kicks, one that was just running only one",
   ok(w.st.engine, "on the fourth")
   w.step(80, 0.3)
   w.step(120, 0, 1)
-  -- switched off (one press of the exit button) and on again: warm, one kick whatever the dice
+  -- switched off (the exit button held) and on again: warm, one kick whatever the dice
   dice(0.99)
-  w.press("y", 3)
+  w.press("y", 40)
   fake.enter(nil)
   w.step(5)
   fake.enter(w.bike)
@@ -174,7 +174,7 @@ local function offAndOn(w)
   w.step(3)
 end
 
-test("a bike left running needs no kick: got off with the exit button twice, or thrown off", function()
+test("a bike left running needs no kick: got off with the exit button tapped, or thrown off", function()
   -- the exit button twice: the game leaves the engine running
   local w = started()
   w.press("y", 3)
@@ -183,20 +183,28 @@ test("a bike left running needs no kick: got off with the exit button twice, or 
   eq(state().kick, nil, "left running: no kickstart")
   ok(w.st.engine, "and the engine was left alone")
   ok(w.logged("was left running"), "the log says why")
+  ok(w.logged("pressed 2 times"), "and what was pressed")
   w.step(60, 1)
   ok(w.speed() > 3, "it drives off")
+  -- one tap: running too (0.6.1 took it for switched off, and asked for a kick on a bike still running)
+  fake.reset()
+  w = started()
+  w.press("y", 6)
+  offAndOn(w)
+  eq(state().kick, nil, "one tap leaves it running")
   -- thrown off: no press at all
   fake.reset()
   w = started()
   offAndOn(w)
   eq(state().kick, nil, "thrown off, the engine still runs")
-  -- one press: switched off, and it wants a kick again
+  -- the button held: switched off, and it wants a kick again
   fake.reset()
   w = started()
-  w.press("y", 3)
+  w.press("y", 40)
   offAndOn(w)
   ok(state().kick, "switched off: a kick again")
   ok(not w.st.engine, "the engine is off")
+  ok(w.logged("switched off"), "the log says so")
   -- and the same bike left running the next time is running
   w.step(5, 0.6)
   stroke(w, 4)
@@ -214,7 +222,7 @@ test("a bike left running stays so while another is ridden", function()
   w.press("y", 3)
   fake.enter(nil)
   w.step(80)
-  -- another bike in between: kicked over, ridden, switched off with one press
+  -- another bike in between: kicked over, ridden, switched off with the button held
   local other = fake.vehicle(w.bike.model, {x = 9, y = 9, z = 0.6}, 0)
   local seat = fake.natives["VEHICLE::GET_PED_IN_VEHICLE_SEAT"]
   fake.natives["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, n)
@@ -229,7 +237,7 @@ test("a bike left running stays so while another is ridden", function()
   stroke(w, 4)
   ok(state().kick == nil or state().kick.started, "and gets it")
   w.step(80)
-  w.press("y", 3)
+  w.press("y", 40)
   fake.enter(nil)
   w.step(80)
   fake.natives["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = seat

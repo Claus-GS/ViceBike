@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.7.0"
+local VERSION = "0.7.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -1052,6 +1052,11 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
       -- still coming up: on the throttle (a stoppie: on the brake) the mod helps it up to the meter
       local going = stoppie and brake > 0.3 or (not stoppie and throttle > 0.3)
       if going then pitchRamp(car, sign * from, LIFT_RATE * 0.8, dt) end
+      -- The dial is there from the first moment, with the end on its way up as its needle. (Up to 0.7.0 it came
+      -- only with the meter: a stoppie on a short press of the brake, down again before the back was up there,
+      -- was a stoppie with no dial at all: "the stoppie doesn't get the measure bar sometimes".)
+      wh.upB = clamp((a - bpk) / span, -1, 1)
+      wh.upC = clamp(spotGoal(nil, stoppie), wh.upB - WH.SPOT_NEAR, wh.upB + WH.SPOT_NEAR)
       return
     end
   end
@@ -1586,10 +1591,10 @@ local function drawBalance(g, now)
     end
   end
   if HAS.layers then vh.draw.layer(DIAL.layer, 0, 0) else DIAL.back(g, cx, cy) end
-  local spot, half = clamp(wh.c or 0, -0.9, 0.9), wh.half or greenHalf()
+  local spot, half = clamp(wh.c or wh.upC or 0, -0.9, 0.9), wh.half or greenHalf()
   local x, y = DIAL.at(g, cx, cy, spot)
   DIAL.dot(g, x, y, 2 * DIAL.R * math.sin(half * DIAL.SWEEP), cfg.meter_back and 0x6CF08A90 or 0x6CF08AB0)
-  local b = clamp(wh.b, -1, 1)
+  local b = clamp(wh.b or wh.upB, -1, 1)
   local c = math.abs(b - spot) < half and WHITE or (math.abs(b) < 0.64 and AMBER or RED)
   if math.abs(b) >= 0.64 and (now // 90) % 2 == 0 then c = WHITE end
   x, y = DIAL.at(g, cx, cy, b)
@@ -1614,48 +1619,54 @@ end
 -- when the mod loads, nor one already rolling.
 -- And only a bike whose engine is off. The game has no native that says so, so the mod keeps track itself: a
 -- bike taken from its rider is running; so is the one the rider was thrown off (no press of the exit button
--- before he left it), and the one he got off with the exit button pressed twice, which is the game's way of
--- leaving the engine running. Got off with one press (or a hold) it was switched off and wants a kick again.
+-- before he left it), and the one he got off with the exit button tapped, once or twice: only the button held
+-- down as he gets off (KICK.HOLD_MS or longer) switches the engine off, and that bike wants a kick again.
 -- (In the first rides with the kickstart every bike got off was kicked again: "when you double tap and you
--- leave the bike, it's left running: make sure it knows when the kickstart is needed and when it's not".)
+-- leave the bike, it's left running: make sure it knows when the kickstart is needed and when it's not". 0.6.1
+-- took only two presses for running and one for off, and went on asking for a kick on bikes got off and on
+-- again within seconds: "I don't think it recognizes that the bike is off". The log now says what was pressed.)
 local KICK = {FAR = 0.6, STROKE_MS = 320, WARM_MS = 90000, MOST = 4, SHOW_MS = 5000, DONE_MS = 900, BOB = 0.5,
-  EXIT_BEFORE = 2500, EXIT_AFTER = 800, DOUBLE_MS = 700, strikes = 0, said = 0, taps = {}, live = {}, lives = 0}
+  EXIT_BEFORE = 2500, EXIT_AFTER = 800, HOLD_MS = 400, strikes = 0, said = 0, taps = {}, live = {}, lives = 0}
 
 -- the exit button's presses, each frame, on the bike and off it
 function KICK.watch(now)
   local p = HAS.pad and vh.pad() or nil
   local down = p ~= nil and p[cfg.pad_exit] == true
+  local t = KICK.taps
   if down and not KICK.exitWas then
-    local t = KICK.taps
-    t[#t + 1] = now
+    t[#t + 1] = {at = now}
     if #t > 6 then table.remove(t, 1) end
+  elseif not down and KICK.exitWas and #t > 0 and not t[#t].up then
+    t[#t].up = now
   end
   KICK.exitWas = down
   -- the bike last left: once the exit presses about that moment are all in, how it was left is settled and kept
   -- (a few bikes back: the one left running stays so while another is ridden)
   local ran = KICK.ran
-  if ran and not ran.settled and now > ran.at + KICK.EXIT_AFTER then KICK.settle(ran) end
+  if ran and not ran.settled and now > ran.at + KICK.EXIT_AFTER then KICK.settle(ran, now) end
 end
 
--- how the bike left at AT was left: running or not, and the exit presses about that moment
-function KICK.leftRunning(at)
-  local n, last, double = 0, nil, false
+-- how the bike left at AT was left: running or not, the exit presses about that moment and the longest of them
+function KICK.leftRunning(at, now)
+  local n, held = 0, 0
   for _, t in ipairs(KICK.taps) do
-    if t >= at - KICK.EXIT_BEFORE and t <= at + KICK.EXIT_AFTER then
+    if t.at >= at - KICK.EXIT_BEFORE and t.at <= at + KICK.EXIT_AFTER then
       n = n + 1
-      if last and t - last <= KICK.DOUBLE_MS then double = true end
-      last = t
+      held = math.max(held, (t.up or now) - t.at)
     end
   end
-  return n == 0 or double, n
+  return held < KICK.HOLD_MS, n, held
 end
 
-function KICK.settle(ran)
+function KICK.settle(ran, now)
   ran.settled = true
-  ran.running, ran.presses = KICK.leftRunning(ran.at)
+  ran.running, ran.presses, ran.held = KICK.leftRunning(ran.at, now)
   if KICK.lives > 12 then KICK.live, KICK.lives = {}, 0 end
   if KICK.live[ran.car] == nil then KICK.lives = KICK.lives + 1 end
   KICK.live[ran.car] = ran.running
+  KICK.say(string.format("%s got off with the exit button pressed %d time%s, held %d ms at the longest: %s",
+    ran.name or "the bike", ran.presses, ran.presses == 1 and "" or "s", ran.held,
+    ran.running and "left running" or "switched off"))
 end
 
 function KICK.engine(car, on, auto)
@@ -1666,7 +1677,7 @@ function KICK.engine(car, on, auto)
 end
 
 function KICK.say(text)
-  if KICK.said < 30 then
+  if KICK.said < 80 then
     KICK.said = KICK.said + 1
     vh.log(TAG .. ": kickstart: " .. text)
   end
@@ -1682,10 +1693,10 @@ function KICK.arm(car, now)
     KICK.say((S.name or "the bike") .. " was taken from its rider, running: no kick needed")
     return
   end
-  if ran and not ran.settled then KICK.settle(ran) end
+  if ran and not ran.settled then KICK.settle(ran, now) end
   if KICK.live[car] then
     KICK.say(string.format("%s was left running%s: no kick needed", S.name or "the bike",
-      ran and (ran.presses == 0 and " (no exit press: thrown off)" or " (the exit button twice)") or ""))
+      ran and (ran.presses == 0 and " (no exit press: thrown off)" or " (the exit button tapped, not held)") or ""))
     return
   end
   -- (this game gives the healths from 0 to 1: the first bikes kicked read 1.0 and 0.98; GTA V's ran to 1000)
@@ -1711,7 +1722,7 @@ function KICK.give(why)
   if k then KICK.engine(k.car, true, true) end
   KICK.strikes = KICK.strikes + 1
   if KICK.strikes >= 2 then KICK.off = true end
-  KICK.said = math.min(KICK.said, 29)
+  KICK.said = math.min(KICK.said, 79)
   KICK.say(why .. (KICK.off and ": no kickstart again this run" or ": none on this bike"))
 end
 
@@ -1725,7 +1736,7 @@ function KICK.leave(now)
     if KICK.ran and KICK.ran.car == k.car then KICK.ran = nil end
     KICK.live[k.car] = false
   elseif S.car and S.ready and not S.skip and S.kind and S.kind ~= KIND.bicycle then
-    KICK.ran = {car = S.car, at = now}
+    KICK.ran = {car = S.car, at = now, name = S.name}
   end
 end
 
@@ -1853,7 +1864,7 @@ local function hud(now)
   if not HAS.draw then return end
   local g = geometry()
   if cfg.hud and S.geared then drawGears(g, now) end
-  if cfg.hud and S.wh and S.wh.b then drawBalance(g, now) end
+  if cfg.hud and S.wh and (S.wh.b or S.wh.upB) then drawBalance(g, now) end
   if cfg.hud and S.hop and (S.hop.charge or 0) > 0.05 then drawHopCharge(g) end
   if cfg.score then drawCombo(g, now) end
   if S.kick then KICK.draw(g, now) end
@@ -2429,7 +2440,7 @@ vh.exports.state = function()
     combo = c and {points = c.pts, mult = c.mult, tricks = table.concat(c.list, " + ")},
     shown = S.shown and {kind = S.shown.kind, total = S.shown.total, word = S.shown.word}, best = S.best,
     level = cfg.wheelie_difficulty, assist = cfg.balance_assist, difficulty = cfg.balance_difficulty,
-    guide = cfg.wheelie_guide, ideal = S.wh and S.wh.mid,
+    guide = cfg.wheelie_guide, ideal = S.wh and S.wh.mid, dial = S.wh and (S.wh.b or S.wh.upB),
     kick = S.kick and {need = S.kick.need, done = S.kick.done, started = S.kick.startedAt ~= nil,
       shown = (S.kick.showUntil or 0) > vh.ticks(), word = S.kick.word},
   }
