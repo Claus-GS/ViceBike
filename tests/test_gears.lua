@@ -133,3 +133,28 @@ test("no native fails in a run of everything", function()
   w.step(10)
   for _, l in ipairs(fake.logs) do ok(not l:find("failed", 1, true), l) ok(not l:find("stopped", 1, true), l) end
 end)
+
+test("a motorbike the game doesn't call a bike is known by name, or found by the way it leans", function()
+  local w = H.sim({name = "manchez", gameSaysBike = false})
+  w.step(30)
+  eq(state().gears, 6, "a Manchez by name")
+  ok(w.logged("manchez, motorbike (by name)"), "and the log says how")
+  fake.reset()
+  w = H.sim({name = "newbike", gameSaysBike = false})
+  w.step(30)
+  w.rollTo(8)
+  eq(state().gears, 0, "an unknown name is left alone at first")
+  w.st.lean = 0.4
+  w.step(30, 0.6)
+  w.st.lean = -0.4
+  w.step(30, 0.6)
+  w.st.lean = 0
+  w.step(10, 0.6)
+  eq(state().gears, 6, "leant both ways, it is a motorbike")
+  ok(w.logged("newbike leans into its turns like a motorbike"), "the log says so")
+  ok(w.store():find('"newbike"', 1, true), "and it is kept")
+  fake.reset()
+  w = H.sim({name = "newbike", gameSaysBike = false, store = '{"bikes":{"newbike":true}}'})
+  w.step(30)
+  eq(state().gears, 6, "from the first metre the next time")
+end)

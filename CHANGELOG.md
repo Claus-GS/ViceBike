@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2 (2026-12-20)
+
+- Motorbikes got nothing: no gears, no wheelie, no hop. The game's own word for "the rider is on a bike"
+  (`IS_PED_ON_ANY_BIKE`) is "no" for a Manchez and a Sanchez, and the mod went by it. Motorbikes are now known by
+  name; one that isn't is found by the way it leans into its turns (both ways, a third of a second each) and kept
+  in `store.json` (`bikes`); `bike_models` in `config.lua` names one from the first metre. The log says how each
+  was known.
+- `vicebike:alive` says whether Vice Bike is running the vehicle the player is on (`has`), so Vice Shift leaves it
+  alone whatever it takes it for itself.
+
 ## 0.3.1 (2026-12-20)
 
 - The turning pushes were aimed by the bike's own axes, but the game takes the place of a push along the world's:

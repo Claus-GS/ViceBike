@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.3.1"
+local VERSION = "0.3.2"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -45,7 +45,7 @@ local DEFAULTS = {
   score = true, hud = true, hud_scale = 1.0,
   pad_up = "b", pad_down = "x", pad_clutch = "lb", pad_menu = "rb+down",
   key_up = "PAGEUP", key_down = "PAGEDOWN", key_clutch = "", key_menu = "F11", invert_stick = false,
-  skip_models = {}, quad_models = {}, debug = false, record = true,
+  skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true,
 }
 local RANGES = {
   gears = {2, 8}, quad_gears = {2, 8}, top_speed = {20, 120}, spacing = {0.4, 1.2}, shift_time = {0, 0.4},
@@ -155,6 +155,17 @@ end
 local BICYCLES = set({"aphid", "bmx", "cruiser", "crusher", "eboost", "erode", "lombike", "nimbe", "scorcher",
   "tribike"})
 local NOT_BIKES = set({"mobilityscooter", "wheelchair"})
+-- Motorbikes by name: the game's own word (IS_PED_ON_ANY_BIKE) was "no" for a Manchez and a Sanchez in a ride's log.
+-- A motorbike that isn't here is found by the way it rides (lookAgain) and kept in store.json ("bikes").
+local MOTORBIKES = set({"akuma", "avarus", "bagger", "bati", "bati2", "bf400", "carbonrs", "chimera", "cliffhanger",
+  "daemon", "daemon2", "defiler", "diablous", "diablous2", "double", "enduro", "esskey", "faggio", "faggio2",
+  "faggio3", "fcr", "fcr2", "gargoyle", "hakuchou", "hakuchou2", "hexer", "innovation", "lectro", "manchez",
+  "manchez2", "manchez3", "nemesis", "nightblade", "pcj", "powersurge", "ratbike", "reever", "rrocket", "ruffian",
+  "sanchez", "sanchez2", "sanctus", "shinobi", "shotaro", "sovereign", "stryder", "thrust", "vader", "vindicator",
+  "vortex", "wolfsbane", "zombiea", "zombieb"})
+for _, n in ipairs(type(cfg.bike_models) == "table" and cfg.bike_models or {}) do
+  if type(n) == "string" then MOTORBIKES[n:lower()] = true end
+end
 local QUADS = set({"blast", "blazer", "blazer2", "blazer3", "blazer4", "blazer5", "verus"})
 for _, n in ipairs(type(cfg.quad_models) == "table" and cfg.quad_models or {}) do
   if type(n) == "string" then QUADS[n:lower()] = true end
@@ -1269,7 +1280,12 @@ local function setUp(car, me)
   local key = vh.model_key and vh.model_key(car)
   local name = key and vh.model_name and vh.model_name(key)
   S.name = name
-  local bike = try("PED::IS_PED_ON_ANY_BIKE", me) == true
+  local found = vh.store.get("bikes", {})
+  local how = "by name"
+  local bike = name and MOTORBIKES[name] == true
+  if not bike and try("PED::IS_PED_ON_ANY_BIKE", me) == true then bike, how = true, "the game says so" end
+  if not bike and name and type(found) == "table" and found[name] == true then bike, how = true, "by its lean" end
+  S.look = nil
   -- Whatever the game calls a bike is one here: every motorbike, and a quad the lists don't know rides as a
   -- motorbike (the game has no native that tells them apart; quad_models in config.lua adds a name).
   local kind
@@ -1296,8 +1312,50 @@ local function setUp(car, me)
   end
   local t = {}
   for i, top in ipairs(S.tops) do t[i] = string.format("%d", math.floor(top * 3.6 + 0.5)) end
-  vh.log(string.format("%s: %s, %s%s", TAG, name or "unknown model", kind.name,
+  vh.log(string.format("%s: %s, %s%s%s", TAG, name or "unknown model", kind.name,
+    kind == KIND.motorbike and " (" .. how .. ")" or "",
     kind.gears and string.format(", %d gears, top speeds %s km/h", S.n, table.concat(t, "/")) or ""))
+end
+
+-- A vehicle the mod took for no bike is looked at again as it is ridden. The game may say "bike" once the rider is
+-- seated; and a two-wheeler leans into its turns with both wheels down, which nothing on four wheels does: leant
+-- over 15 degrees both ways, a third of a second each, it is a motorbike from then on (kept in store.json).
+local function lookAgain(car, me, now, dt)
+  local l = S.look
+  if not l then
+    l = {at = now, left = 0, right = 0}
+    local model = try("ENTITY::GET_ENTITY_MODEL", car)
+    local seats = model and try("VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS", model)
+    l.never = type(seats) == "number" and seats > 2
+    S.look = l
+  end
+  if l.never then return false end
+  if now - l.at >= 500 then
+    l.at = now
+    if try("PED::IS_PED_ON_ANY_BIKE", me) == true then
+      if S.name then MOTORBIKES[S.name] = true end
+      return true
+    end
+  end
+  local _, F, R = orient(car)
+  if not F then return false end
+  local roll, pitch = math.asin(clamp(-R.z, -1, 1)), math.asin(clamp(F.z, -1, 1))
+  local speed = try("ENTITY::GET_ENTITY_SPEED", car) or 0
+  local down = try("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS", car) == true and try("ENTITY::IS_ENTITY_IN_AIR", car) ~= true
+  if down and speed > 5 and math.abs(pitch) < 20 * RAD and math.abs(roll) > 15 * RAD and math.abs(roll) < 55 * RAD then
+    if roll > 0 then l.right = l.right + dt else l.left = l.left + dt end
+  end
+  if l.left < 0.33 or l.right < 0.33 then return false end
+  if S.name then
+    MOTORBIKES[S.name] = true
+    local found = vh.store.get("bikes", {})
+    if type(found) ~= "table" then found = {} end
+    found[S.name] = true
+    vh.store.set("bikes", found)
+  end
+  vh.log(string.format("%s: %s leans into its turns like a motorbike: taken for one from now on (skip_models in " ..
+    "config.lua if it isn't)", TAG, S.name or "this vehicle"))
+  return true
 end
 
 local function readPad()
@@ -1410,7 +1468,7 @@ local function tick(now, dt)
   hello(now)
   if now - S.aliveAt >= 500 then
     S.aliveAt = now
-    vh.emit("vicebike:alive", {version = VERSION, on = cfg.mod_on})
+    vh.emit("vicebike:alive", {version = VERSION, on = cfg.mod_on, has = cfg.mod_on and S.ready and not S.skip})
   end
   if not cfg.mod_on then
     if S.ready then leave(now) end
@@ -1436,6 +1494,9 @@ local function tick(now, dt)
   if not S.ready then setUp(car, me) end
   if S.skip then
     release(car, now)
+    if not S.kind and not (S.name and (NOT_BIKES[S.name] or SKIP[S.name])) and lookAgain(car, me, now, dt) then
+      S.ready = false
+    end
     return
   end
   if not motion(car, now, dt) then return end

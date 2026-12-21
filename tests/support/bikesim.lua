@@ -86,7 +86,10 @@ function H.sim(opts)
   N["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, seat)
     if v == bike and seat == -1 and st.driver then return fake.player end
   end
-  N["PED::IS_PED_ON_ANY_BIKE"] = function() return kind.bike and fake.player_vehicle == bike end
+  -- (opts.gameSaysBike = false: the game's own word is "no", as it was for a Manchez)
+  N["PED::IS_PED_ON_ANY_BIKE"] = function()
+    return opts.gameSaysBike ~= false and kind.bike and fake.player_vehicle == bike
+  end
   N["ENTITY::GET_ENTITY_COORDS"] = function(e) return {x = e.pos.x, y = e.pos.y, z = e.pos.z} end
   N["ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"] = function(e, o)
     local p = e.pos
@@ -157,6 +160,8 @@ function H.sim(opts)
   local function groundAxes(h, p)
     local fwd = {x = math.cos(h), y = math.sin(h), z = 0}
     st.R = {x = math.sin(h), y = -math.cos(h), z = 0}
+    -- st.lean: the bike leant over to its right by so much (radians), as a rider leans it into a turn
+    if (st.lean or 0) ~= 0 then st.R = add(scale(st.R, math.cos(st.lean)), {x = 0, y = 0, z = -math.sin(st.lean)}) end
     st.F = add(scale(fwd, math.cos(p)), {x = 0, y = 0, z = math.sin(p)})
     st.U = cross(st.R, st.F)
   end

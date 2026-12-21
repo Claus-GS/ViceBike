@@ -87,6 +87,9 @@ return {
   quad_models = {             -- quads the mod doesn't know by name ride as motorbikes: name them here for a quad's
     -- "newquad",              -- balance point, hop and gears
   },
+  bike_models = {             -- motorbikes the mod doesn't know by name are found by the way they lean into turns
+    -- "newbike",              -- (a few corners); name one here to have it from the first metre
+  },
   record = true,              -- every tick of a wheelie, a hop or a jump goes to bikelog-<model>.csv beside this file
                               -- (the newest 3000): what the bike did and what the mod pushed, for tuning it
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
