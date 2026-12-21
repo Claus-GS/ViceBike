@@ -101,6 +101,9 @@ return {
   bike_models = {             -- motorbikes the mod doesn't know by name are found by the way they lean into turns
     -- "newbike",              -- (a few corners); name one here to have it from the first metre
   },
+  kickstart = true,           -- getting on a motorbike or a quad its engine is off: the throttle brings up a dial,
+                              -- and the right stick up then down in one quick stroke kicks it over (one to four
+                              -- kicks, by the bike's condition; one on a bike that was running a moment ago)
   record = true,              -- each wheelie, hop and jump goes to bikelog-<model>.csv beside this file (the newest
                               -- thousand rows, saved at most once a minute): what the bike did and what the mod pushed
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log

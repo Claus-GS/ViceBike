@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.5.19 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.6.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -119,6 +119,22 @@ and the front is set down at up to 70 degrees a second (`soft_set_down`), so it 
 A wheelie scores `wheelieRate` points a metre (10 on a motorbike, a stoppie twice that), half as much again with the
 needle in the middle fifth. It joins the combo after 0.8 s as WHEELIE, with its distance in metres, and keeps the
 combo waiting for as long as it lasts.
+
+## The kickstart
+
+A motorbike or quad the rider is seen getting on (never the one he is on when the mod loads, nor one rolling at
+over 3 m/s) has `VEHICLE::SET_VEHICLE_ENGINE_ON(bike, false, true, true)` called on it each frame until it is
+kicked over, then `(bike, true, true, false)` once. Meanwhile the mod does nothing else on the bike and keeps no
+button from the game. The throttle over 0.2 shows the dial for five seconds. A kick is `vh.pad().ry` from past
+0.6 one way to past 0.6 the other within 320 ms of leaving the first end; the first quick stroke fixes the
+kick's direction and strokes the other way are the lever coming back. Kicks needed: 1 + floor(random * (1.6 +
+2.4 * (1 - condition))), at most 4, where condition is the lower of the game's engine and body health over
+1000 (values outside 0 to 1000 are ignored); 1 on the bike last left running within 90 s. Each kick is a 0.5 m/s
+push straight down. None of these natives has been seen working in this game yet, so the mod checks: three
+failed calls, or the bike 4 m/s faster than it was with 0.8 s of throttle behind it, and the kickstart is given
+up on that bike (twice: for the run), the engine handed back running, and `ViceHook.log` says why. Leaving the
+bike unstarted turns the engine off with the game's own start allowed again; turning the mod or the kickstart
+off while sitting on it starts it.
 
 ## The hop
 

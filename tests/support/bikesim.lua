@@ -107,6 +107,15 @@ function H.sim(opts)
   N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(e) return e.pos.z end
   N["ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING"] = function() return false end
   N["VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE"] = function(_, p) st.power = p end
+  -- the engine: running unless turned off (opts.engineStuck: the game takes the call and does nothing)
+  st.engine, st.engineCalls = true, 0
+  N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(v, on)
+    if v ~= bike then return end
+    st.engineCalls = st.engineCalls + 1
+    if not opts.engineStuck then st.engine = on end
+  end
+  N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function() return opts.health or 1000.0 end
+  N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function() return opts.health or 1000.0 end
   N["MISC::GET_FRAME_TIME"] = function() return H.DT end
   N["MISC::SET_TIME_SCALE"] = function(k) st.timeScale = k end
   N["PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE"] = function(_, s) st.knock[#st.knock + 1] = s st.knockNow = s end
@@ -230,7 +239,8 @@ function H.sim(opts)
           -- rolling along the nose
           local s = st.s
           local p = math.max(1, st.power)
-          local a = t * st.accel * p * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
+          local drive = st.engine and t or 0
+          local a = drive * st.accel * p * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
           a = a - math.min(0.25 + 0.003 * s * s, math.abs(s) / dt) * (s >= 0 and 1 or -1)
           s = s + a * dt
           if st.cap > 0 and math.abs(s) > st.cap then s = st.cap * (s > 0 and 1 or -1) end

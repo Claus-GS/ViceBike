@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2026-12-21)
+
+- The kickstart. A motorbike or quad you get on has its engine off whatever is pressed. The throttle brings up a
+  small dial where the balance meter is, and the right stick is the kick lever: up, then down in one quick stroke
+  is a kick. One or two kicks on a bike in good shape, up to four on a wreck (the game's engine and body health),
+  one on a bike that was running in the last minute and a half. "Kickstart" in the menu (`kickstart` in
+  `config.lua`) turns it off. Not seen in the game yet: if the game doesn't keep the engine off the mod gives the
+  kickstart up and the log says so.
+- The menu's GEARS heading is ENGINE AND GEARS, and the line between the wheelie and the hop rows is gone (the
+  headings divide them) so the page still fits the screen.
+
 ## 0.5.19 (2026-12-21)
 
 - A stoppie goes by the wheelie's rules. Its green spot goes with the speed (up the meter while the bike is fast,

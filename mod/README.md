@@ -1,4 +1,4 @@
-# Vice Bike 0.5.19
+# Vice Bike 0.6.0
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
@@ -7,6 +7,7 @@ https://github.com/Claus-GS/ViceBike
 
 | Pad | Keyboard | |
 |---|---|---|
+| Throttle, then right stick up and down in one quick stroke | | Kickstart, on a bike you have just got on |
 | Throttle + left stick back | | Wheelie (first or second gear on a motorbike) |
 | Brake + left stick forward | | Stoppie |
 | Left stick back / forward, throttle, brake | | Keep the balance meter's needle in the middle |
@@ -38,6 +39,13 @@ https://github.com/Claus-GS/ViceBike
   a bail.
 - **Combo score**: every trick adds points and one to the multiplier; the same trick again is worth less. A wheelie
   between jumps keeps the combo going. On the ground it banks after a moment; a bail loses it. Your best is kept.
+- **Kickstart**: a motorbike or quad you get on has its engine off, whatever you press. Touch the throttle and a
+  small dial shows where the balance meter is; the right stick is the kick lever: up, then down in one quick
+  stroke is a kick (a slow push is none). How many it takes isn't shown: one or two on a bike in good shape, up
+  to four on a wreck, always one on a bike that was running in the last minute and a half (after a fall). The
+  camera nods with the stick meanwhile: the mod can't take the right stick from the game. `kickstart = false`
+  (or the menu) leaves the game's own start. If the game doesn't keep the engine off, the mod gives the
+  kickstart up and says so in `ViceHook.log`.
 - **Gears** on motorbikes (6) and quads (5): a real limiter in each gear, a quick shift, refused over-rev downshifts,
   short gears that pull harder, a clutch.
 - The hop button and, with gears, the shift buttons and L1 are kept from the game (needs `ViceShift.asi`).

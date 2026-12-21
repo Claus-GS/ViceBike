@@ -21,6 +21,9 @@ and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift
 - **The combo.** Each trick adds its points and one to the multiplier; the same trick again in a combo is worth less.
   A wheelie between jumps keeps the combo alive. On the ground it banks after a moment (NICE, SICK, INSANE,
   LEGENDARY); a bail or a loop-out loses it. Your best is kept.
+- **Kickstart.** Get on a motorbike or a quad and its engine is off. The throttle brings up a small dial; the
+  right stick up, then down in one quick stroke is a kick. One or two kicks on a bike in good shape, up to four
+  on a wreck, one on a bike that was running a moment ago. The menu turns it off.
 - **Gears** on motorbikes (6) and quads (5): a real limiter in each gear through the bike's own physics speed cap, a
   quick shift up, over-rev downshifts refused, short gears that pull harder, and a clutch on L1: rev it and let it
   out for a clutch-up wheelie. A small gear panel with a rev bar.
@@ -44,14 +47,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.5.19.zip
+install.bat -Mod path\to\ViceBike-0.6.0.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.5.19 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.6.0 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 
