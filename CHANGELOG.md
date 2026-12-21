@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.5 (2026-12-21)
+
+- Let go of the stick and the bike lands. The assist now works the landing out from the way the bike really points
+  and makes one turn to it, wheels down and nose along the way it flies, taking the way round it is already
+  turning when there is time for it. Up to 0.9.4 each axis went to its own nearest whole turn, which after a flip
+  and a spin together left the bike crooked: in the tests' bike, a backflip with the stick a little to one side and
+  then let go landed 6 times in 84, and now 84 in 84.
+- The stick the other way stops a flip or a spin twice as hard as it builds up.
+- Letting go upside down with under half a second of air is still a crash.
+
 ## 0.9.4 (2026-12-21)
 
 - The hop on R3 no longer turns the camera to look behind, with `ViceShift.asi` loaded too (as on the author's

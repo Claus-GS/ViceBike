@@ -49,15 +49,15 @@ Bicycles get everything but the kickstart.
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.9.4.zip
+install.bat -Mod path\to\ViceBike-0.9.5.zip
 ```
 
 Or by hand: copy the zip's `asi\ViceBike.asi` into the mods folder and its `scripts\vice-bike` folder into the
 mods folder's `scripts` folder, so you have `mods\ViceBike.asi` and `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.9.4 loaded: hop on R3 (bicycles R3), F11 opens the menu
-Vice Bike: ViceBike.asi 0.9.4 is there: the mod's buttons are kept from the game
+Vice Bike 0.9.5 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Bike: ViceBike.asi 0.9.5 is there: the mod's buttons are kept from the game
 ```
 
 ## Controls

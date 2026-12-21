@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.4"
+local VERSION = "0.9.5"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1134,11 +1134,43 @@ local LAND_STEADY_MS = 300
 -- The air control works by momentum since 0.9.3 ("rethink the aerials and the air control, more intuitive and
 -- natural feeling"). The stick is a push, not a speed: held, the bike's turning builds up (ACC, degrees a second
 -- each second, up to flip_speed, spin_speed or roll_speed); let go, it carries on and only fades a little (DRAG,
--- a share a second); the stick the other way slows it. The assist no longer grabs a let-go turn at once: it leaves
--- the bike spinning while there is air for it, and only in the last FINISH seconds before the ground takes it on,
--- or back, to the nearest whole turn, as smoothly as the time left allows. Up to 0.9.2 the stick set the turning
--- speed at once and a let-go turn was pulled to the nearest whole one straight away, which felt like a robot.
-local AIR = {ACC = {p = 720, y = 900, r = 720}, DRAG = 0.35, FINISH = 0.8, TRACK = 10}
+-- a share a second); the stick the other way slows it, BRAKE times as hard as it builds up (his recorded jumps are
+-- full of quick pulls the other way before landing). The assist leaves a let-go turn alone while there is air for
+-- it; in the last FINISH seconds it turns the bike to its landing, to be there EARLY seconds before the wheels touch.
+-- Up to 0.9.2 the stick set the turning speed at once and a let-go turn was pulled to a whole one straight away.
+local AIR = {ACC = {p = 720, y = 900, r = 720}, BRAKE = 2, DRAG = 0.35, FINISH = 0.8, EARLY = 0.1, MOST = 450,
+  TRACK = 10}
+
+-- The turning speeds (about the bike's own axes) that bring it from how it is now to its landing, wheels down and
+-- nose along the way it flies, in LEFT seconds and at most MOST rad/s; and how far that is (radians). It is one turn
+-- about one axis, worked out from the way the bike really points: up to 0.9.4 each axis went to its own nearest
+-- whole turn, which after a flip and a spin together is not upright. Of the two ways round, the one the bike's
+-- turning (SPIN) already goes is taken, so a flip well on its way is finished and one just begun is taken back.
+function AIR.toLanding(spin, left, most)
+  local F, R, U = S.F, S.R, S.U
+  local hv = math.sqrt(S.vx * S.vx + S.vy * S.vy)
+  local fx, fy = S.vx, S.vy
+  if hv <= 2 then fx, fy = F.x, F.y end
+  local l = math.sqrt(fx * fx + fy * fy)
+  if l < 0.05 then fx, fy, l = -U.x, -U.y, math.max(0.05, math.sqrt(U.x * U.x + U.y * U.y)) end
+  local slope = math.atan(S.vz, math.max(hv, 1)) * 0.45
+  local c, s = math.cos(slope), math.sin(slope)
+  local tF = {x = fx / l * c, y = fy / l * c, z = s}
+  local tR = {x = fy / l, y = -fx / l, z = 0}
+  local tU = cross(tR, tF)
+  local a1, a2, a3 = cross(F, tF), cross(R, tR), cross(U, tU)
+  local v = {x = (a1.x + a2.x + a3.x) / 2, y = (a1.y + a2.y + a3.y) / 2, z = (a1.z + a2.z + a3.z) / 2}
+  local sin = math.sqrt(dot(v, v))
+  local angle = math.atan(sin, (dot(F, tF) + dot(R, tR) + dot(U, tU) - 1) / 2)
+  local axis = {p = 1, y = 0, r = 0}
+  if sin > 0.02 then axis = {p = dot(v, R) / sin, y = dot(v, U) / sin, r = dot(v, F) / sin} end
+  -- (the long way only when the bike can get round it in time: a flip just past upright is brought back)
+  local now = spin.p * axis.p + spin.y * axis.y + spin.r * axis.r
+  local way, long = angle, angle - 2 * math.pi
+  if -long / left < most * 0.85 and math.abs(long / left - now) < math.abs(angle / left - now) then way = long end
+  local rate = clamp(way / left, -most, most)
+  return {p = axis.p * rate, y = axis.y * rate, r = axis.r * rate}, angle
+end
 
 local function airStart(now, pad)
   local hopped = S.hopAt ~= nil and now - S.hopAt < 400
@@ -1267,40 +1299,24 @@ local function airTick(now, dt, car, pad, held)
   for _, ax in ipairs({"p", "y", "r"}) do
     local w = a.spin[ax]
     if push[ax] ~= 0 then
-      w = w + push[ax] * AIR.ACC[ax] * RAD * dt
+      local acc = AIR.ACC[ax] * RAD * (push[ax] * w < 0 and AIR.BRAKE or 1)
+      w = w + push[ax] * acc * dt
     else
       w = w * math.exp(-AIR.DRAG * dt)
     end
     a.spin[ax] = clamp(w, -top[ax], top[ax])
     want[ax], quick[ax] = a.spin[ax], AIR.TRACK
   end
-  -- with the assist, near the ground a let-go turn finishes on (or goes back to) the nearest whole turn
-  if cfg.air_assist then
-    local left = math.max(toGround, 0.2)
+  -- with the assist, near the ground with the stick let go, the bike turns to its landing
+  if cfg.air_assist and toGround < AIR.FINISH then
+    local need, angle = AIR.toLanding(a.spin, math.max(toGround - AIR.EARLY, 0.12), AIR.MOST * RAD)
+    local free = push.p == 0 and push.y == 0 and push.r == 0
     for _, ax in ipairs({"p", "y", "r"}) do
-      if push[ax] == 0 and toGround < AIR.FINISH and (ax ~= "p" or quadFlips) then
-        local ahead = a[ax] + a.spin[ax] * math.min(left, 0.4)
-        local whole = 2 * math.pi * math.floor(ahead / (2 * math.pi) + 0.5)
-        local need = clamp((whole - a[ax]) / left, -top[ax], top[ax])
-        a.spin[ax] = a.spin[ax] + (need - a.spin[ax]) * math.min(1, dt * 6)
-        want[ax] = a.spin[ax]
+      -- (while the rider still turns it one way, the other ways are only trimmed, and only near upright)
+      if push[ax] == 0 and (free or angle < 1.2) and (ax == "y" or quadFlips) then
+        a.spin[ax] = a.spin[ax] + (need[ax] - a.spin[ax]) * math.min(1, dt * 12)
+        want[ax], quick[ax] = a.spin[ax], 12
       end
-    end
-  end
-  -- just before landing, with the stick let go, the bike lines itself up: wheels down, nose along the way it goes
-  if cfg.air_assist and toGround < 0.7 and airTime > 0.2 then
-    local hv = math.sqrt(S.vx * S.vx + S.vy * S.vy)
-    local near = function(ax) return math.abs(a[ax] - 2 * math.pi * math.floor(a[ax] / (2 * math.pi) + 0.5)) end
-    if sy == 0 and near("p") < 1.2 then
-      local slope = math.atan(S.vz, math.max(hv, 1)) * 0.45
-      want.p, quick.p = clamp((slope - S.pitch) * 5, -4, 4), 10
-    end
-    if sx == 0 and near("r") < 1.2 then
-      want.r, quick.r = clamp(-S.roll * 5, -4, 4), 10
-    end
-    if sx == 0 and hv > 2 and near("y") < 1.2 then
-      local err = wrap(math.atan(S.vy, S.vx) - math.atan(S.F.y, S.F.x))
-      want.y, quick.y = clamp(err * 5, -4, 4), 10
     end
   end
   local steerWant = {}

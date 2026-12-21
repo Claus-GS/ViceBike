@@ -173,13 +173,15 @@ once it is let go, or with over 1.2 s of air left (a ramp). With `air_control` t
 is a push on the bike's turning, by momentum (since 0.9.3): back / forward builds up a flip at 720 degrees a second
 each second, up to `flip_speed` (330 degrees a second), left / right a spin (900, up to `spin_speed`), and with R1
 held left / right a roll (720, up to `roll_speed`). Let go and the turn carries on, fading by a third a second; the
-stick the other way slows it. With `air_assist`, in the last 0.8 s before the ground a let-go turn is taken on (or
-back) to the nearest whole turn, smoothly, so a let-go flip finishes upright; without the assist it carries on.
-(Up to 0.9.2 the stick set the turning speed at once and the assist pulled a let-go turn to a whole one straight
-away.)
+stick the other way slows it, twice as hard as it builds up. (Up to 0.9.2 the stick set the turning speed at once
+and the assist pulled a let-go turn to a whole one straight away.)
 
-With the stick let go and under 0.7 s to the ground (from the height and the falling speed), the assist lines the bike
-up: nose a little down along the way it is falling, no lean, nose along the way it travels.
+With `air_assist`, the stick let go and under 0.8 s to the ground (from the height and the falling speed), the bike
+turns to its landing: no lean, nose along the way it travels and a little down along the way it falls. That is one
+turn about one axis (`AIR.toLanding`), from the way the bike really points, timed to end 0.1 s before the wheels touch
+and at most 450 degrees a second. There are two ways round: the one nearer to how it already turns is taken, the long
+one only if it fits in the time. So a flip well on its way is finished, and one just past upright is brought back.
+While the stick is held one way, the other ways are only trimmed, and only within 70 degrees of the landing.
 
 **The landing.** On touching down the mod looks at the bike's lean from upright and how far its nose points from the
 way it goes. Under 45 and 50 degrees it is clean: the turns are counted (a flip is a whole turn give or take 50

@@ -221,3 +221,33 @@ test("the stick is a push: the turn builds up, carries on when let go, and the s
   w.step(8, 0.5, 0, -1, 0)
   ok(math.abs(w.st.w.y) < before * 0.8, "the stick the other way slows it: " .. math.deg(math.abs(w.st.w.y)))
 end)
+
+test("a flip with the stick a little to one side, let go, lands on its wheels; so do a spin and a diagonal", function()
+  for _, c in ipairs({{0.38, 1, 40}, {0.38, 1, 75}, {1, 0, 35}, {0.8, 0.8, 50}, {0, 1, 60}, {0, -1, 60}}) do
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(15)
+    w.launch(11)
+    local f = 0
+    while w.st.air and f < 300 do
+      local on = f < c[3]
+      w.step(1, 0.4, 0, on and c[1] or 0, on and c[2] or 0)
+      f = f + 1
+    end
+    local what = string.format("stick %.1f across, %.1f back for %d frames: ", c[1], c[2], c[3])
+    ok(w.st.driver, what .. "landed")
+    ok(math.deg(w.st.lastTilt) < 25 and math.deg(w.st.lastYawErr) < 25,
+      what .. math.deg(w.st.lastTilt) .. " leaning, " .. math.deg(w.st.lastYawErr) .. " off its way")
+  end
+end)
+
+test("a quad that doesn't flip still lands with its nose the way it goes", function()
+  local w = H.sim({kind = "quad", config = H.with({quad_flips = false})})
+  w.step(30)
+  w.rollTo(15)
+  w.launch(8)
+  local f = 0
+  while w.st.air and f < 300 do w.step(1, 0.4, 0, f < 30 and 1 or 0, 0) f = f + 1 end
+  ok(w.st.driver and math.deg(w.st.lastYawErr) < 25, "off its way: " .. math.deg(w.st.lastYawErr or 9))
+end)
