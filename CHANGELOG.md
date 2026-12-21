@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.12 (2026-12-21)
+
+- The trick score in the look of the dial: a small dark panel under it, right of the bike (it was big text
+  across the middle of the screen), the points in white, the multiplier in green, the time left for the next
+  trick a thin green line, the tricks' names in one dim line below. No orange.
+
 ## 0.5.11 (2026-12-21)
 
 - The stick tilts the bike at once. Where the stick is moves the needle with it: 0.45 of the meter for the way

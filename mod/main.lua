@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.11"
+local VERSION = "0.5.12"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -1491,30 +1491,39 @@ local function drawHopCharge(g)
   vh.draw.rect(x, y, g.W(w * (S.hop.charge or 0)), g.H(h), (S.hop.charge or 0) >= 1 and GREEN or WHITE)
 end
 
+-- The trick score: a small panel in the look of the dial and Vice Shift's panels, under the dial (right of the
+-- bike, not across it): the points in white, the multiplier in green, the time left to land the next trick as a
+-- thin green line, and the tricks' names in one dim line under it.
 local function drawCombo(g, now)
-  local y = 0.70
   local c = S.combo
-  if c and c.mult > 0 then
-    local from = math.max(1, #c.list - 3)
-    local names = {}
-    for i = from, #c.list do names[#names + 1] = c.list[i] end
-    local text = (from > 1 and "... + " or "") .. table.concat(names, " + ")
-    vh.draw.text(text, 0.5, y, g.H(22), WHITE, 1, 2)
-    vh.draw.text(string.format("%d  x  %d", math.floor(c.pts + 0.5), c.mult), 0.5, y + g.H(28), g.H(30), AMBER, 1, 2)
+  local live = c and c.mult > 0
+  local sh = not live and S.shown and now < S.shown.untilAt and S.shown or nil
+  if not live and not sh then return end
+  local w, h = 190, 40
+  local cx, y = cfg.meter_x, cfg.meter_y + g.H(DIAL.R + 24)
+  local x = cx - g.W(w / 2)
+  if HAS.gradient then
+    vh.draw.gradient(x, y, g.W(w), g.H(h), 0x0A0A0ED8, 0x0A0A0E80, true, g.H(10))
+    vh.draw.gradient(x, y, g.W(w), g.H(h), 0xFFFFFF30, 0xFFFFFF10, true, g.H(10), g.H(1.5))
+  else
+    vh.draw.rect(x, y, g.W(w), g.H(h), 0x0A0A0EB0)
+  end
+  if live then
+    vh.draw.text(tostring(math.floor(c.pts + 0.5)), x + g.W(14), y + g.H(7), g.H(26), WHITE, 0, 2)
+    vh.draw.text("x" .. c.mult, x + g.W(w - 14), y + g.H(9), g.H(22), GREEN, 2, 2)
     if not S.wh and not S.air and c.grace < COMBO_GRACE then
-      local w = 220 * c.grace / COMBO_GRACE
-      vh.draw.rect(0.5 - g.W(w) / 2, y + g.H(64), g.W(w), g.H(3), AMBER)
+      vh.draw.rect(x + g.W(12), y + g.H(h - 5), g.W((w - 24) * c.grace / COMBO_GRACE), g.H(2), GREEN)
     end
-  elseif S.shown and now < S.shown.untilAt then
-    local sh = S.shown
-    if sh.kind == "bank" then
-      vh.draw.text(tostring(sh.total), 0.5, y + g.H(6), g.H(38), WHITE, 1, 2)
-      local word = sh.word
-      if sh.best then word = word == "" and "NEW BEST" or (word .. "  NEW BEST") end
-      if word ~= "" then vh.draw.text(word, 0.5, y + g.H(48), g.H(22), GREEN, 1, 2) end
-    else
-      vh.draw.text(sh.word, 0.5, y + g.H(6), g.H(38), RED, 1, 2)
-    end
+    local from = math.max(1, #c.list - 2)
+    vh.draw.text((from > 1 and "... + " or "") .. table.concat(c.list, " + ", from), cx, y + g.H(h + 5), g.H(14),
+      DIM, 1, 3)
+  elseif sh.kind == "bank" then
+    vh.draw.text(tostring(sh.total), cx, y + g.H(7), g.H(26), WHITE, 1, 2)
+    local word = sh.word
+    if sh.best then word = word == "" and "NEW BEST" or (word .. "  NEW BEST") end
+    if word ~= "" then vh.draw.text(word, cx, y + g.H(h + 5), g.H(14), GREEN, 1, 3) end
+  else
+    vh.draw.text(sh.word, cx, y + g.H(8), g.H(24), RED, 1, 2)
   end
 end
 

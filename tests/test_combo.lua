@@ -75,3 +75,25 @@ test("the score off: no combo and nothing drawn", function()
   eq(state().combo, nil)
   ok(not w.has("BACKFLIP"))
 end)
+
+test("the trick score is a small panel under the dial, in its look: white points, a green multiplier, no orange",
+function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(8)
+  local guard = 0
+  while not (state().wheelie and state().needle) and guard < 120 do w.step(1, 1, 0, 0, 1) guard = guard + 1 end
+  for _ = 1, 70 do w.step(1, state().hold or 0.5, 0, 0, 1) end
+  ok(state().wheelie, "a wheelie long enough to score")
+  local panel, mult, names
+  for _, d in ipairs(fake.draws) do
+    ok(d.color ~= 0xFFB300FF or d.kind ~= "text", "no orange text: " .. tostring(d.text))
+    if d.kind == "gradient" and d.radius > 0 and d.w > 0.08 and d.line == 0 then panel = d end
+    if d.kind == "text" and tostring(d.text):find("^x%d+$") then mult = d end
+    if d.kind == "text" and tostring(d.text):find("^WHEELIE") then names = d end
+  end
+  ok(panel, "the panel")
+  ok(panel.x > 0.5 and panel.y > 0.6 and panel.y + panel.h < 0.72, "right of the bike, under the dial: " .. panel.y)
+  ok(mult and mult.color == 0x6CF08AFF, "the multiplier in green")
+  ok(names and names.y > panel.y + panel.h, "the tricks' names under it")
+end)
