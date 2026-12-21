@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.3.2"
+local VERSION = "0.4.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -37,7 +37,7 @@ local DEFAULTS = {
   protect_downshift = true, low_gear_pull = 1.35, clutch = true, clutch_kick = 1.4, limiter_buzz = true,
   units = "kmh",
   wheelie_assist = true, stoppie_assist = true, balance_point = 34, balance_point_bicycle = 28,
-  balance_point_quad = 24, balance_difficulty = 1.0, balance_assist = 70, loop_out = true, soft_set_down = true,
+  balance_point_quad = 24, balance_difficulty = 1.0, balance_assist = 30, loop_out = true, soft_set_down = true,
   hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
@@ -664,9 +664,10 @@ end
 
 local WH_MIN = 7 * RAD       -- the front this far up (or the back, for a stoppie) with one end on the ground
 local SPAN = 16 * RAD        -- how far the bike's angle moves for a whole needle
-local INST0, INST_GROW = 0.45, 0.13  -- the needle's drift away from the middle (1/s), and its growth each second
+-- the needle a second: at full throttle, with it shut, at the full stick, on the brake
+local GAS, DROP, LEAN, BRAKE = 1.5, 0.45, 0.7, 2.5
+local INST0, INST_GROW = 0.5, 0.1  -- the needle's drift away from the middle (1/s), and its growth each second
 local ASSIST_PULL = 3.0      -- the wheelie assist's pull to the middle at 100 % (1/s)
-local CONTROL = 1.2          -- how hard the stick pushes the needle (needle per second at the full stick)
 local EASE_IN = 1.0          -- seconds over which the needle comes alive
 local SET_DOWN_RATE = 70 * RAD
 local LIFT_RATE = 75 * RAD
@@ -802,25 +803,23 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   wh.tm = wh.tm + dt
   local ease = clamp(wh.tm / EASE_IN, 0.25, 1)
   local diff = cfg.balance_difficulty
-  local inst = (INST0 + INST_GROW * math.min(wh.tm, 14)) * diff * ease
-  local input
-  if stoppie then
-    input = -sy + (brake - 0.5) * 0.3 - throttle * 0.8
-  else
-    input = sy + (throttle - 0.5) * 0.3 - brake * 1.2
-  end
+  local inst = (INST0 + INST_GROW * math.min(wh.tm, 14)) * (0.5 + 0.5 * diff) * ease
+  -- What moves the needle is what moves a real wheelie. The engine carries it: the throttle lifts the front, and
+  -- shut it drops (a third of the throttle holds it at the balance point, lower down it takes more). The brake
+  -- brings it down, and fast: the save when it is going over (Cross counts as the brake too). The rider's weight,
+  -- the stick, only trims. A stoppie the other way round: the brake carries it, the throttle lets it down.
+  local stop = math.max(brake, pad and pad.a and 1 or 0)
+  local gas, lean, off = throttle, sy, stop
+  if stoppie then gas, lean, off = stop, -sy, throttle end
+  local input = GAS * gas - DROP + LEAN * lean - BRAKE * off
   -- the wheelie assist: so much of the needle's running away is taken off and a pull to the middle put in its
   -- place, the wobble and the stick count for less. On the throttle (a stoppie: the brake) the wheelie then holds
   -- by itself; let go and the assist is off and the needle is on its way down.
   local help = cfg.balance_assist / 100
-  local held = (stoppie and brake > 0.15) or (not stoppie and (throttle > 0.15 or sy > 0.2))
-  if not held then
-    help = 0
-    input = input - 0.6
-  end
+  if gas <= 0.15 and lean <= 0.2 then help = 0 end
   local drift = (inst * (1 - help) - ASSIST_PULL * help) * wh.b +
     0.28 * diff * ease * (1 - help) * wobble(wh.t, wh.seed)
-  wh.b = wh.b + (drift + CONTROL * ease * (1 - 0.75 * help) * input) * dt
+  wh.b = wh.b + (drift + ease * (1 - 0.5 * help) * input) * dt
   if wh.b >= 1 then wheelieEnd(now, "loop") return end
   if wh.b <= -1 then wheelieEnd(now, "fall") return end
   -- hold the bike where the needle says

@@ -7,13 +7,19 @@ local RAW = H.with({balance_assist = 0})
 local function state() return fake.mod_vh.exports.state() end
 
 -- a rider who keeps the needle in the middle with the stick
-local function balance(w, frames, throttle)
+local function balance(w, frames)
   for _ = 1, frames do
     local s = state()
-    local ly = 0
-    if s.needle then ly = math.max(-1, math.min(1, -s.needle * 3 - 0.15)) end
-    if s.wheelie == "stoppie" and s.needle then ly = math.max(-1, math.min(1, s.needle * 3)) end
-    w.step(1, throttle or 0.55, 0, 0, ly)
+    local b = s.needle
+    if b and s.wheelie == "stoppie" then
+      -- a stoppie is carried on the brake
+      w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
+    elseif b then
+      -- the throttle carries it (a third holds the balance point), the brake saves it, the stick trims
+      w.step(1, math.max(0, math.min(1, 0.3 - 1.2 * b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
+    else
+      w.step(1, 0.6, 0, 0, 0)
+    end
     if not s.wheelie and not w.st.driver then return end
   end
 end
@@ -157,7 +163,7 @@ end)
 for _, kind in ipairs({"motorbike", "quad", "bicycle"}) do
   test("the wheelie assist holds a wheelie by itself on the throttle, and lets it down when you let go: " .. kind,
   function()
-    local w = H.sim({kind = kind})
+    local w = H.sim({kind = kind, config = H.with({balance_assist = 100})})
     w.step(30)
     w.rollTo(8)
     -- the stick held back and full throttle for three seconds: what a rider who wants a wheelie does
@@ -182,3 +188,45 @@ for _, kind in ipairs({"motorbike", "quad", "bicycle"}) do
     ok(math.abs(w.pitch()) < 2, "both wheels down")
   end)
 end
+
+test("the throttle carries the wheelie: wide open it goes over, a third holds it, shut it drops, the brake saves it",
+function()
+  local function up()
+    local w = H.sim({config = RAW})
+    w.step(30)
+    ok(upIntoWheelie(w))
+    balance(w, 90)
+    return w
+  end
+  -- a third of the throttle, stick let go: near the balance point for two seconds
+  local w = up()
+  w.step(120, 0.3, 0, 0, 0)
+  eq(state().wheelie, "wheelie", "a third of the throttle holds it")
+  -- wide open, stick let go: over the back
+  local guard = 0
+  while state().wheelie and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
+  eq(state().wheelie, nil, "wide open it goes over")
+  ok(w.logged("ended: loop"), "off the back end")
+  ok(guard > 20, "not at once: " .. guard .. " frames")
+  -- shut: the front drops
+  fake.reset()
+  w = up()
+  guard = 0
+  while state().wheelie and guard < 240 do w.step(1, 0, 0, 0, 0) guard = guard + 1 end
+  ok(w.logged("ended: fall"), "throttle shut, the front comes down")
+  -- going over, the brake brings it back
+  fake.reset()
+  w = up()
+  guard = 0
+  while (state().needle or 1) < 0.7 and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
+  ok(state().wheelie and state().needle >= 0.7, "nearly over")
+  w.step(24, 1, 1, 0, 0)
+  ok(state().wheelie and state().needle < 0.5, "the brake brings it back: " .. tostring(state().needle))
+  -- and Cross is a brake too
+  guard = 0
+  while (state().needle or 1) < 0.7 and guard < 240 do w.step(1, 1, 0, 0, 0) guard = guard + 1 end
+  w.hold("a", true)
+  w.step(24, 1, 0, 0, 0)
+  w.hold("a", false)
+  ok(state().wheelie and state().needle < 0.5, "and so does Cross: " .. tostring(state().needle))
+end)

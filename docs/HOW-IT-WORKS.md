@@ -1,6 +1,6 @@
 # How Vice Bike works
 
-Notes for anyone reading the code or tuning it. Vice Bike 0.3.2 is built on what Vice Shift found on GTA VI build
+Notes for anyone reading the code or tuning it. Vice Bike 0.4.0 is built on what Vice Shift found on GTA VI build
 1.0.2.1 under VODKA and larp with ViceHook 0.24.0 (its `docs/HOW-IT-WORKS.md`), and tested offline; nothing here has
 been measured on a bike in the game yet.
 
@@ -72,11 +72,15 @@ no push is over 0.1 m/s at the game's guessed gain, and the bike never leaves th
 Near the balance point (or 0.6 s in) the meter takes over. Its needle `b` runs from -1 (falling back down) through 0
 (the balance point, `balance_point` degrees, 34 on a motorbike) to +1 (over the top). Each frame:
 
-    db/dt = (inst * (1 - help) - 3 * help) * b + (1 - help) * wobble + 1.2 * ease * (1 - 0.75 * help) * input
-    help  = balance_assist / 100 on the throttle (a stoppie: the brake), 0 off it, where input is 0.6 less too
-    inst  = (0.45 + 0.13 * seconds so far, up to 14) * balance_difficulty
-    input = stick (back +) + 0.3 * (throttle - 0.5) - 1.2 * brake     (a stoppie: forward +, brake +)
+    db/dt = (inst * (1 - help) - 3 * help) * b + (1 - help) * wobble + ease * (1 - 0.5 * help) * input
+    inst  = (0.5 + 0.1 * seconds so far, up to 14) * (0.5 + 0.5 * balance_difficulty)
+    input = 1.5 * throttle - 0.45 + 0.7 * stick (back +) - 2.5 * brake     (a stoppie: brake and throttle swapped)
+    help  = balance_assist / 100 on the throttle or with the stick back, 0 otherwise
     ease  = the wheelie's first second, from a quarter up to 1
+
+The input is a real wheelie's: the engine carries it (30 % of the throttle holds the needle at the balance point,
+lower down it takes more, shut it drops), the brake is the save (Cross counts too), the rider's weight only trims.
+Up to 0.3.2 the stick was nearly all of it, and Claus found it "just balancing on the left joystick".
 
 `inst * b` is what makes it a balance: the needle runs away from the middle, faster the further out it is, and
 faster as the wheelie goes on. `wobble` is three slow sines, so it never rests. `help` is the wheelie assist: at the default 70 the needle is pulled to the middle

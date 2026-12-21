@@ -2,11 +2,20 @@
 local H = dofile("tests/support/bikesim.lua")
 local function state() return fake.mod_vh.exports.state() end
 
-local function balance(w, frames, throttle)
+local function balance(w, frames)
   for _ = 1, frames do
     local s = state()
-    local ly = s.needle and math.max(-1, math.min(1, -s.needle * 3 - 0.15)) or 0
-    w.step(1, throttle or 0.55, 0, 0, ly)
+    local b = s.needle
+    if b and s.wheelie == "stoppie" then
+      -- a stoppie is carried on the brake
+      w.step(1, 0, math.max(0, math.min(1, 0.3 - b)), 0, math.max(-1, math.min(1, 3 * b)))
+    elseif b then
+      -- the throttle carries it (a third holds the balance point), the brake saves it, the stick trims
+      w.step(1, math.max(0, math.min(1, 0.3 - 1.2 * b)), b > 0.5 and 1 or 0, 0, math.max(-1, math.min(1, -3 * b)))
+    else
+      w.step(1, 0.6, 0, 0, 0)
+    end
+    if not s.wheelie and not w.st.driver then return end
   end
 end
 
@@ -123,7 +132,8 @@ end)
 
 test("nothing is learnt about which way a push turns the bike: the pitch push never turns round", function()
   -- 0.2.0 took the game's own lean for its push's doing, turned the push round and threw the quad over
-  local w = H.sim({kind = "quad", store = '{"tune":{"blazer4":{"sp":-1,"sy":-1,"sr":-1,"p":0.85,"y":0.79,"r":7.09}}}'})
+  local w = H.sim({kind = "quad", config = H.with({balance_assist = 100}),
+    store = '{"tune":{"blazer4":{"sp":-1,"sy":-1,"sr":-1,"p":0.85,"y":0.79,"r":7.09}}}'})
   w.step(30)
   w.rollTo(8)
   local top = 0
@@ -161,7 +171,7 @@ end)
 -- pitched a bike that faced north, rolled one that faced east and pitched one that faced south the other way.
 for _, heading in ipairs({0, 90, 180, 270, 37}) do
   test("the wheelie holds and the backflip flips whichever way the bike faces: " .. heading .. " degrees", function()
-    local w = H.sim({kind = "quad", heading = heading})
+    local w = H.sim({kind = "quad", heading = heading, config = H.with({balance_assist = 100})})
     w.step(30)
     w.rollTo(8)
     local top, lean = 0, 0

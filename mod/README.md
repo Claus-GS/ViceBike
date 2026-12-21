@@ -1,4 +1,4 @@
-# Vice Bike 0.3.2
+# Vice Bike 0.4.0
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
@@ -17,11 +17,13 @@ https://github.com/Claus-GS/ViceBike
 | L1, held | `key_clutch` | Clutch: let it out with the revs up for a clutch-up wheelie |
 | R1 + D-pad down held half a second | F11 | Menu |
 
-- **Wheelies and stoppies**: once the front is up a balance meter shows. Keep the needle in the middle with the
-  stick (back = more), the throttle (more = further back) and the brake. It gets livelier the longer you hold it.
-  Off the back end the bike loops out (a bail; `loop_out = false` only drops the front); off the front end the front
-  comes down gently. With the **wheelie assist** (70 % by default, a slider in the menu) the wheelie holds by itself
-  while you stay on the throttle, and comes down when you let go; at 0 % the balancing is all yours.
+- **Wheelies and stoppies**: once the front is up a balance meter shows. Ride it like a real one: the **throttle**
+  carries it (more lifts the front, about a third holds it at the balance point, shut it drops), the **brake**
+  (or Cross) brings it down fast when it is going over, and the **stick** only trims. Wide open it goes over the
+  back in about two seconds. It gets livelier the longer you hold it. Off the back end the bike loops out (a bail;
+  `loop_out = false` only drops the front); off the front end the front comes down gently. The **wheelie assist**
+  slider (30 % by default) is how much of the balancing the mod does: at 100 % a wheelie holds by itself on the
+  throttle, at 0 % it is all yours.
 - **Bunny hop**: hold to preload (a bar shows), let go to pop. Works from a wheelie, and just after a ramp's lip for
   a bigger jump.
 - **Air tricks**: flips, spins and barrel rolls. Let go of the stick and the bike finishes the turn and lines itself

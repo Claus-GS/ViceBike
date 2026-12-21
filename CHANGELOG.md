@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+
+First version that rides right in the game, on motorbikes and a quad (wheelies of 20 seconds in the log).
+
+- The wheelie is ridden like a real one: the throttle carries it (more lifts the front, a third holds it at the
+  balance point, shut it drops), the brake (or Cross) brings it down fast, and the stick only trims. Wide open it
+  goes over the back in about two seconds. Before, the stick was nearly all of it.
+- The wheelie assist is 30 % by default (was 70): it forgives a little. 100 % still holds a wheelie by itself.
+- The balance difficulty is gentler at its top end, now that the throttle has to be worked too.
+
 ## 0.3.2 (2026-12-20)
 
 - Motorbikes got nothing: no gears, no wheelie, no hop. The game's own word for "the rider is on a bike"
