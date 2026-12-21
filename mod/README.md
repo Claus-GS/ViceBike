@@ -1,4 +1,4 @@
-# Vice Bike 0.5.6
+# Vice Bike 0.5.7
 
 Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a manual gearbox for motorbikes,
 quads and bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer. The gears need `ViceShift.asi` from Vice
@@ -28,7 +28,8 @@ https://github.com/Claus-GS/ViceBike
   `loop_out = false` only drops the front); off the front end the front comes down gently. The **wheelie difficulty**
   slider in the menu (1 to 10, 5 by default) is how hard it is to keep: at 1 a wheelie holds by itself on the
   throttle, at 10 it is all yours and the needle is lively.
-- **Bunny hop**: hold to preload (a bar shows), let go to pop. Works from a wheelie, and just after a ramp's lip for
+- **Bunny hop**: flick the left stick back and at once forward (the quicker, the higher), or hold R3 to preload
+  (a bar shows) and let go to pop. Works from a wheelie, and just after a ramp's lip for
   a bigger jump.
 - **Air tricks**: flips, spins and barrel rolls. Let go of the stick and the bike finishes the turn and lines itself
   up for the landing (`air_assist`). A clean landing is held steady; a perfect one scores a bonus. Landing crooked is

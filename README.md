@@ -10,7 +10,7 @@ and a **manual gearbox** like [Vice Shift](https://github.com/Claus-GS/ViceShift
   screen. The needle drifts away from the middle by itself, faster the further out it is and the longer the wheelie
   lasts; the stick (back = more wheelie), the throttle and the brake push it back. The mod holds the bike at the
   angle the needle says. Off the back end you loop out, off the front end the front comes down gently.
-- **Bunny hop.** Hold R3 (the right stick pressed in) to preload, let go to pop: a tap is a little hop, a full preload
+- **Bunny hop.** Flick the left stick back and at once forward, or hold R3 (the right stick pressed in) to preload, let go to pop: a tap is a little hop, a full preload
   about a metre. It works out of a wheelie, and just after leaving a ramp's lip for more air.
 - **Air tricks.** In the air the left stick flips the bike (back = backflip, forward = frontflip) and spins it
   (left / right); hold R1 and left / right rolls it instead. Let go and the bike finishes the turn you were in and
@@ -44,14 +44,14 @@ Bicycles get everything but the gears (they keep the game's pedalling).
 Close the game, then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceBike-0.5.6.zip
+install.bat -Mod path\to\ViceBike-0.5.7.zip
 ```
 
 Or by hand: copy the zip's `scripts\vice-bike` folder into the mods folder's `scripts` folder, so you have
 `mods\scripts\vice-bike\main.lua`. Start the game; `ViceHook.log` should say:
 
 ```
-Vice Bike 0.5.6 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
+Vice Bike 0.5.7 loaded: hop on R3 (bicycles R3), Circle up / Square down on motorbikes and quads, F11 opens the menu
 Vice Bike: ViceShift.asi 1.5.0 is there: gears on motorbikes and quads, and the mod's buttons kept from the game
 ```
 

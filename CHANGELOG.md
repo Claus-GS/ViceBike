@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.7 (2026-12-21)
+
+- The bunny hop by a **flick of the left stick**: a quick pull back and at once a push forward, as a rider hops a
+  bike. The quicker the flick the higher the hop. A stick held back and then pushed forward is a wheelie put
+  down, not a hop, and the stick still forward after the flick doesn't front-flip the bike. R3 (hold and let go)
+  still hops. `hop_flick = false` in config.lua turns the flick off.
+
 ## 0.5.6 (2026-12-21)
 
 - The brake can be used a little in a wheelie. A light press hardly moves the needle, a full one on the green

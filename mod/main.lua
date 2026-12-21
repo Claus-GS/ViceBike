@@ -24,7 +24,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.5.6"
+local VERSION = "0.5.7"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceShift.asi says in "viceshift:plugin"
@@ -39,7 +39,8 @@ local DEFAULTS = {
   wheelie_assist = true, stoppie_assist = true, balance_point = 45, balance_point_bicycle = 34,
   balance_point_quad = 36, wheelie_difficulty = 5, balance_difficulty = 1.0, balance_assist = 30, loop_out = true,
   soft_set_down = true,
-  hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
+  hop = true, hop_flick = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1,
+  hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
   landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
@@ -1026,11 +1027,45 @@ local HOP_MIN = 0.3       -- share of the full hop's height from a tap
 local COYOTE = 0.18       -- seconds after leaving the ground that a hop still pops
 local HOP_FRAMES = 2
 
-local function hopTick(now, car, downNow, wasDown)
+-- The hop by a flick of the left stick, as a rider hops a bike: a quick pull back and at once a push forward. The
+-- pull is from rest and short (a stick held back is a wheelie, not a hop), the push follows it at once, and the
+-- quicker the whole flick the higher the hop. Returns the hop's share of its full height when a flick is done.
+local FLICK_BACK, FLICK_FWD = 0.6, -0.5
+local FLICK_REST_MS = 200   -- from rest to pulled back within this
+local FLICK_PULL_MS = 350   -- pulled back no longer than this
+local FLICK_PUSH_MS = 250   -- and pushed forward within this of the pull
+local function hopFlick(now, sy)
+  local f = S.flick
+  if not f then
+    f = {phase = 0}
+    S.flick = f
+  end
+  if f.phase == 0 then
+    if sy < 0.3 then f.rest = now end
+    if sy >= FLICK_BACK and f.rest and now - f.rest <= FLICK_REST_MS then
+      f.phase, f.from, f.back = 1, f.rest, now
+    end
+  elseif f.phase == 1 then
+    if sy >= FLICK_BACK then
+      f.back = now
+      if now - f.from > FLICK_PULL_MS then f.phase = 2 end  -- held back: a wheelie's pull
+    elseif sy <= FLICK_FWD then
+      f.phase, f.rest = 0, nil
+      if now - f.back <= FLICK_PUSH_MS then return clamp(1 - (now - f.from - 150) / 250, 0, 1) end
+    elseif now - f.back > FLICK_PUSH_MS then
+      f.phase = 0
+    end
+  elseif sy < 0.3 then
+    f.phase, f.rest = 0, now
+  end
+  return nil
+end
+
+local function hopTick(now, car, downNow, wasDown, flick)
   if downNow and not wasDown then S.hop = {since = now} end
   if S.hop and downNow then S.hop.charge = clamp((now - S.hop.since) / 1000 / HOP_CHARGE, 0, 1) end
-  if S.hop and not downNow and wasDown then
-    local charge = S.hop.charge or 0
+  if (S.hop and not downNow and wasDown) or (flick and not downNow) then
+    local charge = flick or S.hop.charge or 0
     S.hop = nil
     local justLeft = S.airSince and (now - S.airSince) / 1000 <= COYOTE and not (S.air and S.air.hopped)
     if (not S.inAir or justLeft) and now - S.lastHopAt > 350 and now >= (S.quietUntil or 0) then
@@ -1715,7 +1750,7 @@ local function tick(now, dt)
     S.knockUntil = nil
     knockOff(me, false)
   end
-  hopTick(now, car, hopDown, hopWas)
+  hopTick(now, car, hopDown, hopWas, cfg.hop and cfg.hop_flick and hopFlick(now, stickY(pad)) or nil)
   if S.air then airTick(now, dt, car, pad, held) end
   if not afterWheelie(now, dt, car) and (not S.air or S.wh) then
     if S.landing and (now >= S.landing.untilAt or S.wh) then S.landing = nil end
@@ -1818,8 +1853,8 @@ local function menu()
     checkbox("loop_out", "Too far back flips you off")
     vh.ui.separator()
     vh.ui.label("HOPS AND AIR TRICKS", HEADC)
-    checkbox("hop", "Bunny hop (" .. (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or
-      "no button") .. ")")
+    checkbox("hop", "Bunny hop (" .. (cfg.hop_flick and "stick flick or " or "") ..
+      (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or "no button") .. ")")
     slider(height, "Hop height (m)")
     checkbox("air_control", "Flips and spins in the air")
     if cfg.air_control then

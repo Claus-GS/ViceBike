@@ -42,9 +42,12 @@ return {
                               -- false: it only drops the front back down
   soft_set_down = true,       -- the front comes back down gently when a wheelie ends, not slapped down
 
-  -- Bunny hop: hold the hop button to preload, let go to pop. A longer preload hops higher. Works from a wheelie too,
+  -- Bunny hop: flick the left stick back and at once forward, or hold the hop button to preload and let go to pop
+  -- (a longer preload hops higher). Works from a wheelie too,
   -- and just after leaving a ramp's lip, for a higher jump.
   hop = true,                 -- false: no bunny hop, and its button is the game's again
+  hop_flick = true,           -- the hop by a flick of the left stick: a quick pull back and at once a push forward
+                              -- (the quicker the flick, the higher). false: only the button below hops
   pad_hop = "rs",             -- R3, the right stick pressed in (Cross is the brake). The game doesn't get this
                               -- button on a bike while the hop is on
   pad_hop_bicycle = "rs",     -- and on bicycles

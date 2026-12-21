@@ -147,3 +147,58 @@ test("stay_on keeps the rider on through the air, and lets go after", function()
   w.step(90, 0.5)
   eq(w.st.knockNow, 0, "the game's own again")
 end)
+
+test("a flick of the stick hops: a quick pull back and at once forward, higher the quicker it is", function()
+  local function flick(pull, push)
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(10)
+    w.step(pull, 0.5, 0, 0, 1)     -- pulled back
+    w.step(push, 0.5, 0, 0, -1)    -- and pushed forward
+    local hops = w.st.hops
+    local high = peak(w, 120)
+    return hops, high, w
+  end
+  local hops, quick = flick(3, 2)
+  ok(hops > 0, "it hops")
+  ok(math.abs(quick - 1.1) < 0.25, "a quick flick is the full hop: " .. quick)
+  local _, slow = flick(18, 2)
+  ok(slow > 0.2 and slow < quick - 0.2, "a slower one is lower: " .. slow)
+  -- held back (a wheelie's pull) and then pushed forward: no hop
+  local none = flick(40, 4)
+  eq(none, 0, "a stick held back and then pushed forward is no hop")
+  -- pushed forward alone, or pulled back alone: no hop
+  fake.reset()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(10)
+  w.step(10, 0.5, 0, 0, -1)
+  w.step(10, 0.5, 0, 0, 0)
+  w.step(4, 0.5, 0, 0, 1)
+  w.step(20, 0.5, 0, 0, 0)
+  eq(w.st.hops, 0, "half a flick is none")
+  -- and with hop_flick off the stick doesn't hop
+  fake.reset()
+  w = H.sim({config = H.with({hop_flick = false})})
+  w.step(30)
+  w.rollTo(10)
+  w.step(3, 0.5, 0, 0, 1)
+  w.step(3, 0.5, 0, 0, -1)
+  eq(w.st.hops, 0, "off in config.lua")
+end)
+
+test("the stick still forward from a flick doesn't front-flip the bike in the air", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(10)
+  w.step(3, 0.5, 0, 0, 1)
+  local top = 0
+  for _ = 1, 40 do
+    w.step(1, 0.5, 0, 0, -1)  -- the stick kept forward all the way through the hop
+    top = math.max(top, math.abs(w.st.w.p))
+  end
+  ok(w.st.hops > 0, "it hopped")
+  ok(top < 0.6, "and wasn't flipped: " .. top)
+  ok(w.st.driver, "still on")
+end)
