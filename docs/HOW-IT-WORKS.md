@@ -141,7 +141,8 @@ combo waiting for as long as it lasts.
 A motorbike or quad the rider is seen getting on (never the one he is on when the mod loads, nor one rolling at
 over 3 m/s) has `VEHICLE::SET_VEHICLE_ENGINE_ON(bike, false, true, true)` called on it each frame until it is
 kicked over, then `(bike, true, true, false)` once. Meanwhile the mod does nothing else on the bike and keeps no
-button from the game. The throttle over 0.2 shows the dial for five seconds. A kick is `vh.pad().ly` (`ry` with `kick_stick = "right"`) from past
+button from the game. The throttle over 0.2 shows the dial for five seconds: the arc with
+the lever's dot, and in the middle an L3 with an arrow for the way the stick has to go next (`KICK.way`), no words. A kick is `vh.pad().ly` (`ry` with `kick_stick = "right"`) from past
 0.6 one way to past 0.6 the other within 320 ms of leaving the first end; the first quick stroke fixes the
 kick's direction and strokes the other way are the lever coming back. Kicks needed, every time the player gets on:
 1 on a bike he has been on this run (by its handle, the last 25 kept), 1 + floor(random * 3) on a new one. The

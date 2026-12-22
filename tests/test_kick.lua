@@ -32,6 +32,21 @@ local function stroke(w, frames, throttle)
   w.step(2, throttle)
 end
 
+-- the arrow on the dial: "up", "down", or nil for none; and the colour of the L3 in its middle
+local function arrow(w)
+  local way
+  for _, d in ipairs(fake.draws) do
+    if d.kind == "poly" then way = d.points[6] < d.points[2] and "up" or "down" end
+  end
+  local t = w.text(function(d) return d.text == "L3" end)
+  local color = t and (t.color or type(t.style) == "number" and fake.text_styles[t.style + 1].color)
+  return way, color
+end
+local WHITE, GREEN, RED = 0xFFFFFFFF, 0x6CF08AFF, 0xFF3B30FF
+local function words(w)
+  return w.text(function(d) return type(d.text) == "string" and d.text:find("%a%a") end)
+end
+
 test("a bike the mod loads on is running: only one the rider gets on needs a kick", function()
   local w = H.sim()
   w.step(30, 1)
@@ -44,12 +59,18 @@ test("getting on, the engine is off whatever is pressed; the throttle brings up 
   local w = getOn()
   ok(state().kick, "a kickstart is waiting")
   ok(not w.st.engine, "the engine is off")
-  ok(not state().kick.shown and not w.has("KICK"), "no dial until the throttle is touched")
+  ok(not state().kick.shown and not w.has("L3"), "no dial until the throttle is touched")
   w.step(90, 1)
   ok(w.speed() < 0.5, "full throttle and the bike stands: " .. w.speed())
   ok(not w.st.engine, "still off")
-  ok(state().kick.shown and w.has("KICK"), "the dial is up")
-  ok(w.has("LEFT STICK UP, THEN DOWN"), "and says what to do")
+  ok(state().kick.shown and w.has("L3"), "the dial is up")
+  local way, color = arrow(w)
+  ok(way == "up" and color == WHITE, "the stick with an arrow up: " .. tostring(way))
+  ok(not words(w), "and no words")
+  fake.pad_state.ly = 1
+  w.step(3, 1)
+  eq(arrow(w), "down", "with the stick up the arrow points down")
+  fake.pad_state.ly = 0
   eq(state().wheelie, nil)
   eq(w.st.hide, 0, "nothing is kept from the game meanwhile")
 end)
@@ -60,7 +81,8 @@ test("one quick stroke of the left stick is a kick; a bike in good shape starts 
   w.step(5, 0.6)
   stroke(w, 4)
   ok(w.st.engine, "kicked over: the engine runs")
-  ok(w.has("STARTED"), "the dial says so")
+  local way, color = arrow(w)
+  ok(way == nil and color == GREEN and not words(w), "the dial is green, no arrow")
   w.step(80, 1)
   eq(state().kick, nil, "and the dial is gone")
   ok(w.speed() > 3, "it drives: " .. w.speed())
@@ -72,7 +94,7 @@ test("one quick stroke of the left stick is a kick; a bike in good shape starts 
   stroke(w, 4)
   ok(not w.st.engine, "one kick isn't enough this time")
   eq(state().kick.done, 1)
-  ok(w.has("AGAIN"), "the dial asks for another")
+  ok(arrow(w) == "up" and not words(w), "the arrow asks for another")
   stroke(w, 4)
   ok(not w.st.engine, "nor two")
   stroke(w, 4)
@@ -88,7 +110,7 @@ test("a slow push of the stick is no kick, and nothing counts before the throttl
   stroke(w, 40)
   ok(not w.st.engine, "a slow stroke doesn't start it")
   eq(state().kick.done, 0)
-  ok(w.has("HARDER"), "the dial says to kick harder")
+  ok(select(2, arrow(w)) == RED and not words(w), "the dial is red: too slow")
   stroke(w, 5)
   ok(w.st.engine, "a quick one does")
 end)

@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.12.0"
+local VERSION = "0.12.1"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1779,7 +1779,18 @@ function KICK.tick(now, dt, car, pad, throttle)
   return not k.startedAt
 end
 
--- the dial: the lever's way as an arc of dots down its right side, the lever a bright dot on it
+-- Which way the stick has to go next: 1 up, -1 down, 0 nowhere (it has started). The end the stroke starts from,
+-- then the other: up and then down, unless the first kick went the other way.
+function KICK.way(k)
+  if k.startedAt then return 0 end
+  local down = k.dir or -1
+  return k.side == -down and down or -down
+end
+
+-- The dial has no words ("make it so there's no text, and in the middle the L3 with the direction it has to be
+-- moved"): the lever's way as an arc of dots down its right side, the lever a bright dot on it, and in the middle the
+-- stick, a ring marked L3, with an arrow over it (up) or under it (down). Red for a moment: too slow, no kick. The
+-- arrow back up: another kick. Green: started.
 function KICK.draw(g, now)
   local k = S.kick
   if not k or not ((k.showUntil or 0) > now or k.startedAt) then return end
@@ -1788,13 +1799,29 @@ function KICK.draw(g, now)
     local x, y = DIAL.at(g, cx, cy, 0.1 + 0.1 * i)
     DIAL.dot(g, x, y, 4, 0xFFFFFFB0)
   end
+  local slow = (k.wordUntil or 0) > now and k.word == "HARDER"
+  local color = k.startedAt and GREEN or slow and RED or WHITE
   local x, y = DIAL.at(g, cx, cy, 0.5 - 0.4 * clamp(k.ry or 0, -1, 1))
-  DIAL.dot(g, x, y, 11, k.startedAt and GREEN or WHITE)
-  DIAL.write("KICK", cx - g.W(8), cy - g.H(9), g.H(18), k.startedAt and GREEN or WHITE, 1, 2)
-  local word = (k.wordUntil or 0) > now and k.word or
-    (cfg.kick_stick == "right" and "RIGHT STICK UP, THEN DOWN" or "LEFT STICK UP, THEN DOWN")
-  DIAL.write(word, cx, cy + g.H(DIAL.R + 20), g.H(14), word == "STARTED" and GREEN or
-    (word == "HARDER" and RED or DIM), 1, 3)
+  DIAL.dot(g, x, y, 11, color)
+  -- the stick, a little left of the middle, clear of the arc
+  local sx = cx - g.W(8)
+  if HAS.gradient then
+    local function ring(d, line, c)
+      vh.draw.gradient(sx - g.W(d / 2), cy - g.H(d / 2), g.W(d), g.H(d), c, c, false, g.H(d / 2), g.H(line))
+    end
+    ring(28, 4, DIAL.OUTLINE)
+    ring(26, 2, color)
+  end
+  DIAL.write(cfg.kick_stick == "right" and "R3" or "L3", sx, cy - g.H(6.5), g.H(13), color, 1, 2)
+  local way = KICK.way(k)
+  if way ~= 0 then
+    local function arrow(half, from, to, c)
+      vh.draw.poly({sx - g.W(half), cy - way * g.H(from), sx + g.W(half), cy - way * g.H(from),
+        sx, cy - way * g.H(to)}, c)
+    end
+    arrow(9.5, 16.5, 29.5, DIAL.OUTLINE)
+    arrow(7, 18, 27, color)
+  end
 end
 
 local function drawHopCharge(g)

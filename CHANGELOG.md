@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 (2026-12-21)
+
+- The kickstart's dial has no words any more: in its middle is the stick, a ring marked L3, with an arrow the way it has
+  to go next (up, then down). The arrow back up is another kick, red is too slow, green is started.
+
 ## 0.12.0 (2026-12-21)
 
 - Bonuses for two turns in one jump: a flip with a spin is also OFF-AXIS, a flip or a spin with a barrel roll is also
