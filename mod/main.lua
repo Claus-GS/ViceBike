@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.8"
+local VERSION = "0.10.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -41,7 +41,7 @@ local DEFAULTS = {
   hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   air_control = true, pad_roll = "rb", flip_speed = 330, spin_speed = 400, roll_speed = 360, air_assist = true,
-  landing_assist = true, stay_on = true, quad_flips = true, trick_slowmo = false,
+  landing_assist = true, stay_on = true, ride_backwards = true, quad_flips = true, trick_slowmo = false,
   score = true, hud = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
   pad_menu = "rb+down", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, debug = false, record = true, kickstart = true,
@@ -63,6 +63,7 @@ local MENU_KEYS = {
   hop = true, hop_height = true,
   hop_height_bicycle = true, hop_height_quad = true, air_control = true, flip_speed = true, spin_speed = true,
   roll_speed = true, air_assist = true, landing_assist = true, stay_on = true, quad_flips = true,
+  ride_backwards = true,
   trick_slowmo = true, score = true, hud = true, record = true, kickstart = true, wheelie_guide = true,
 }
 
@@ -1169,6 +1170,30 @@ function AIR.apart(w, last)
   if math.abs(S.U.z) > 0.3 then y = w.y / S.U.z end
   return {p = w.p - y * S.R.z, y = y, r = w.r - y * S.F.z}
 end
+-- Whether a let-go spin is to land backwards (a 180, a 540; "expand on the tricks"): when it is on its way to within
+-- 45 degrees of a half turn. Told from the turns so far, not from where the nose points: halfway round a flip that
+-- points backwards too. A jump begun rolling backwards is the other way about: its half turn lands forwards.
+function AIR.toBack(a, left)
+  local half = (a.y + a.spin.y * math.min(left, 0.35)) / math.pi
+  local whole = math.floor(half + 0.5)
+  local near = math.abs(half - whole) < 1 / 4
+  if a.fromBack then return cfg.ride_backwards and not (whole % 2 == 1 and near) end
+  return cfg.ride_backwards and whole % 2 == 1 and near
+end
+-- How fast the bike rolls along its nose (m/s, under zero: backwards).
+function AIR.rolling() return S.vx * S.F.x + S.vy * S.F.y end
+-- Rolling backwards after such a landing: held upright, no wheelie, and the combo waits, until the bike rolls
+-- forwards again, has all but stopped, or MOST_BACK ms have gone by. A hop with a half turn in it (or the game's own
+-- turning) brings it round. True while it lasts.
+AIR.MOST_BACK = 4000
+function AIR.fakie(now, dt, car)
+  local f = S.fakie
+  if not f then return false end
+  if now - f.since > AIR.MOST_BACK or AIR.rolling() > -1 then S.fakie = nil return false end
+  if cfg.landing_assist and S.kind ~= KIND.quad then steer(car, {r = clamp(-S.roll * 4, -3, 3)}, dt, 14, 0.14) end
+  return true
+end
+
 -- WANT with a share added that brings the bike level across (nothing once it lies well over).
 function AIR.level(want)
   if math.abs(S.R.z) > 0.7 then return end
@@ -1190,14 +1215,15 @@ end
 -- from the way the bike really points: up to 0.9.4 each axis went to its own nearest whole turn, which after a flip
 -- and a spin together is not upright. Of the two ways round, the one the bike's turning (SPIN) already goes is
 -- taken, so a flip well on its way is finished and one just begun is taken back.
-function AIR.toLanding(spin, left, most)
+function AIR.toLanding(spin, left, most, back)
   local F, R, U = S.F, S.R, S.U
   local hv = math.sqrt(S.vx * S.vx + S.vy * S.vy)
   local fx, fy = S.vx, S.vy
   if hv <= 2 then fx, fy = F.x, F.y end
   local l = math.sqrt(fx * fx + fy * fy)
+  if back and hv > 2 then fx, fy = -fx, -fy end
   if l < 0.05 then fx, fy, l = -U.x, -U.y, math.max(0.05, math.sqrt(U.x * U.x + U.y * U.y)) end
-  local slope = math.atan(S.vz, math.max(hv, 1)) * 0.45
+  local slope = math.atan(S.vz, math.max(hv, 1)) * (back and -0.45 or 0.45)
   local c, s = math.cos(slope), math.sin(slope)
   local tF = {x = fx / l * c, y = fy / l * c, z = s}
   local tR = {x = fy / l, y = -fx / l, z = 0}
@@ -1224,7 +1250,7 @@ local function airStart(now, pad)
     (S.whEndAt ~= nil and now - S.whEndAt < 400))
   S.air = {since = now, p = 0, y = 0, r = 0, hopped = hopped, hopH = hopped and S.hopH or nil,
     lip = hopped and S.hopLip or false, maxZ = S.pos and S.pos.z or 0, fromZ = S.pos and S.pos.z or 0,
-    latch = pulled}
+    latch = pulled, fromBack = S.fakie ~= nil and AIR.rolling() < -1}
   S.airFrames = 0
   if cfg.stay_on then knockOff(S.me, true) end
 end
@@ -1271,17 +1297,19 @@ local function airLand(now)
   if hv > 2 and fl > 0.2 then
     yawErr = math.abs(wrap(math.atan(S.F.y, S.F.x) - math.atan(S.vy, S.vx)))
   end
+  local back = cfg.ride_backwards and yawErr > 130 * RAD
+  if back then yawErr = math.pi - yawErr end
   local clean = tilt < 45 * RAD and yawErr < 50 * RAD
   local tricks = landTricks(a, airTime)
   if (S.airSaid or 0) < 40 then
     S.airSaid = (S.airSaid or 0) + 1
     vh.log(string.format("%s: %.1f s in the air, turned %.0f / %.0f / %.0f degrees (flip / spin / roll), landed " ..
-      "leaning %.0f and %.0f off its way: %s", TAG, airTime, a.p / RAD, a.y / RAD, a.r / RAD, tilt / RAD,
-      yawErr / RAD, clean and "clean" or "a bail"))
+      "leaning %.0f and %.0f off its way%s: %s", TAG, airTime, a.p / RAD, a.y / RAD, a.r / RAD, tilt / RAD,
+      yawErr / RAD, back and " (backwards)" or "", clean and "clean" or "a bail"))
   end
   if not clean then
     knockOff(S.me, false)
-    S.landing = nil
+    S.landing, S.fakie = nil, nil
     comboLose(now, "BAIL", #tricks > 0)
     return
   end
@@ -1294,6 +1322,10 @@ local function airLand(now)
   for _, t in ipairs(tricks) do base = base + addTrick(t[1], t[2], t[3]) end
   if #tricks == 0 and not a.hopped and airTime >= 0.6 then base = base + addTrick("AIR", airPts, "air")
   elseif #tricks > 0 and S.combo then S.combo.pts = S.combo.pts + math.floor(airPts) end
+  -- landed rolling backwards, or brought round forwards again out of that
+  if back and not a.fromBack then base = base + addTrick("FAKIE", 300, "fakie")
+  elseif a.fromBack and not back then base = base + addTrick("REVERT", 400, "revert") end
+  S.fakie = back and {since = now} or nil
   if perfect and (#tricks > 0 or airTime >= 0.8) then
     local bonus = math.floor(math.max(base, airPts) * 0.25 + 50)
     addTrick("PERFECT LANDING", bonus, "perfect")
@@ -1301,7 +1333,7 @@ local function airLand(now)
     if S.combo and #tricks > 0 then S.combo.list[#S.combo.list] = S.combo.list[#S.combo.list] .. " (SKETCHY)" end
   end
   if cfg.landing_assist and S.kind ~= KIND.quad then S.landing = {untilAt = now + LAND_STEADY_MS} end
-  S.knockUntil = now + 900
+  S.knockUntil = now + (back and 2500 or 900)
 end
 
 -- Seconds until the bike is back on the ground, from its height and how fast it rises or falls. The height is the
@@ -1351,6 +1383,7 @@ local function airTick(now, dt, car, pad, held)
     a.spin[ax] = clamp(w, -top[ax], top[ax])
     quick[ax] = AIR.TRACK
   end
+  if push.p ~= 0 or push.y ~= 0 or push.r ~= 0 then a.back = nil end
   local want = AIR.together(a.spin)
   -- with the assist, a bike that isn't rolled is kept level across, flips and spins and all
   if cfg.air_assist and quadFlips and push.r == 0 and math.abs(a.spin.r) < 0.5 then AIR.level(want) end
@@ -1358,7 +1391,8 @@ local function airTick(now, dt, car, pad, held)
   -- held only the nose comes level, and the spin stays flat
   if cfg.air_assist and toGround < AIR.FINISH then
     if push.p == 0 and push.y == 0 and push.r == 0 then
-      local need = AIR.toLanding(want, math.max(toGround - AIR.EARLY, 0.12), AIR.MOST * RAD)
+      if a.back == nil then a.back = AIR.toBack(a, toGround) end
+      local need = AIR.toLanding(want, math.max(toGround - AIR.EARLY, 0.12), AIR.MOST * RAD, a.back)
       for _, ax in ipairs({"p", "y", "r"}) do
         if ax == "y" or quadFlips then
           want[ax] = want[ax] + (need[ax] - want[ax]) * math.min(1, dt * 12)
@@ -1816,6 +1850,7 @@ local function setUp(car, me)
   S.kind = kind
   S.skip = kind == nil or (name and SKIP[name]) == true
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.air, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
+  S.fakie = nil
   S.prevO, S.w, S.vz, S.airSince = nil, {p = 0, y = 0, r = 0}, 0, nil
   S.gain, S.sign, S.neg, S.learnt = {p = 3.0, y = 3.0, r = 3.0}, {p = 1, y = 1, r = 1}, {}, false
   S.pcWas = false
@@ -1992,6 +2027,7 @@ local function leave(now)
   release(S.car, now)
   if S.combo then comboBank(now) end
   S.wh, S.air, S.lift, S.setDown, S.hop, S.hopPush, S.landing, S.loopOut = nil, nil, nil, nil, nil, nil, nil, nil
+  S.fakie = nil
   S.pc, S.pushed = nil, nil
   recWrite(now)
 end
@@ -2084,15 +2120,15 @@ local function tick(now, dt)
   if not afterWheelie(now, dt, car) and (not S.air or S.wh) then
     if S.landing and (now >= S.landing.untilAt or S.wh) then S.landing = nil end
     -- a clean landing held upright for a moment (two-wheelers)
-    if S.landing then steer(car, {r = clamp(-S.roll * 4, -3, 3)}, dt, 14, 0.14) end
-    wheelieTick(now, dt, car, pad, throttle, brake)
+    if S.landing and not S.fakie then steer(car, {r = clamp(-S.roll * 4, -3, 3)}, dt, 14, 0.14) end
+    if not AIR.fakie(now, dt, car) then wheelieTick(now, dt, car, pad, throttle, brake) end
   end
   if not S.pcUsed then S.pc = nil end
   S.pcWas = S.pcUsed
 
   -- the combo waits on the ground for the next trick
   local c = S.combo
-  if c and not S.air and not S.wh then
+  if c and not S.air and not S.wh and not S.fakie then
     c.grace = c.grace - dt
     if c.grace <= 0 then comboBank(now) end
   end
@@ -2199,6 +2235,7 @@ local function menu()
       checkbox("air_assist", "Level the bike before it lands")
     end
     checkbox("landing_assist", "Steady the bike as it lands")
+    checkbox("ride_backwards", "Land a 180 and ride it out backwards")
     checkbox("stay_on", "Stay on through hard landings")
     vh.ui.label("ENGINE", HEADC)
     checkbox("kickstart", "Kickstart: engine off until kicked (R2, then " ..

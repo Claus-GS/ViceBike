@@ -195,7 +195,8 @@ function H.sim(opts)
       yawErr = math.abs((d + math.pi) % (2 * math.pi) - math.pi)
     end
     st.lastTilt, st.lastYawErr = tilt, yawErr
-    if tilt > 60 * RAD or yawErr > 70 * RAD then
+    local back = yawErr > 110 * RAD  -- wheels first and backwards: it rolls on backwards
+    if tilt > 60 * RAD or (yawErr > 70 * RAD and not back) then
       st.crashed, st.driver = true, false
       fake.enter(nil)
       st.v = {x = 0, y = 0, z = 0}
@@ -204,7 +205,7 @@ function H.sim(opts)
     local h = math.atan(st.F.y, st.F.x)
     st.pitch = 0
     groundAxes(h, 0)
-    local s = math.max(0, hv * math.cos(yawErr))
+    local s = hv * math.cos(yawErr)
     st.v, st.s = {x = st.F.x * s, y = st.F.y * s, z = 0}, s
     st.w = {p = 0, y = 0, r = 0}
   end

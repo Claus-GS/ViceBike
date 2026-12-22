@@ -190,6 +190,9 @@ turns to its landing: no lean, nose along the way it travels and a little down a
 turn about one axis (`AIR.toLanding`), from the way the bike really points, timed to end 0.1 s before the wheels touch
 and at most 450 degrees a second. There are two ways round: the one nearer to how it already turns is taken, the long
 one only if it fits in the time. So a flip well on its way is finished, and one just past upright is brought back.
+With `ride_backwards` (since 0.10.0) a let-go spin on its way to within 45 degrees of a half turn lands backwards
+instead (`AIR.toBack`), and on the ground `AIR.fakie` holds the bike upright, starts no wheelie and keeps the combo
+waiting while it rolls backwards (4 s at most). How the game's bikes roll backwards at speed hasn't been recorded yet.
 While a spin is still held, only the nose is brought level; while a flip or a roll is held, nothing is.
 
 **The landing.** On touching down the mod looks at the bike's lean from upright and how far its nose points from the

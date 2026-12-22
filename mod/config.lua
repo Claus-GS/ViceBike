@@ -57,6 +57,8 @@ return {
   air_assist = true,          -- with the stick let go just before landing, the bike turns wheels down, nose the way it
                               -- is going; and flips and spins are kept level across
   landing_assist = true,      -- a clean landing is held steady for a moment, so the bike doesn't tip or wobble off
+  ride_backwards = true,      -- a spin let go near a half turn (180, 540) lands backwards and is ridden out: a FAKIE.
+                              -- Hop and spin another 180 to come round: a REVERT. false: landing backwards is a bail
   stay_on = true,             -- the rider isn't thrown off by a hard landing from a trick (a bad one still bails)
   quad_flips = true,          -- quads flip and roll too (false: they only spin)
   trick_slowmo = false,       -- slow motion while you do a trick in the air (off by default)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 (2026-12-21)
+
+- Ride out a 180. A spin let go near a half turn (180, 540) now lands backwards instead of being a bail: the bike is
+  held upright while it rolls backwards, the combo waits, and it scores FAKIE. A hop with another half turn brings it
+  round: REVERT. "Land a 180 and ride it out backwards" in the menu (`ride_backwards`) turns it off.
+
 ## 0.9.8 (2026-12-21)
 
 - The hop keeps its height after a hop on a ramp. The mod learns how strong the game makes its push from each hop,

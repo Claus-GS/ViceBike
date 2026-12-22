@@ -243,7 +243,7 @@ test("a flip with the stick a little to one side, let go, lands on its wheels; s
 end)
 
 test("a quad that doesn't flip still lands with its nose the way it goes", function()
-  local w = H.sim({kind = "quad", config = H.with({quad_flips = false})})
+  local w = H.sim({kind = "quad", config = H.with({quad_flips = false, ride_backwards = false})})
   w.step(30)
   w.rollTo(15)
   w.launch(8)
@@ -329,4 +329,51 @@ test("a hop on a ramp teaches the hop nothing", function()
   ok(w.st.hops > 0, "it hopped")
   ok(not w.logged("a hop asked for"), "and learnt nothing")
   ok(not w.store():find('"hop"', 1, true), "nothing kept")
+end)
+
+-- a jump with the stick to one side for so many frames, then let go
+local function spinFor(w, frames)
+  w.launch(10)
+  local f = 0
+  while w.st.air and f < 300 do w.step(1, 0, 0, f < frames and 1 or 0, 0) f = f + 1 end
+end
+local function halfTurn(config)
+  for frames = 14, 60 do
+    fake.reset()
+    local w = H.sim({config = config})
+    w.step(30)
+    w.rollTo(15)
+    spinFor(w, frames)
+    if w.st.driver and w.st.s < 0 then return w end
+  end
+end
+
+test("a 180 lands backwards and rides out, and a hop with another 180 brings it round", function()
+  local w = halfTurn()
+  ok(w, "a spin lands backwards")
+  ok(math.deg(w.st.lastYawErr) > 155 and math.deg(w.st.lastTilt) < 20, "squarely: " .. math.deg(w.st.lastYawErr))
+  local c = state().combo
+  ok(c and c.tricks:find("180", 1, true) and c.tricks:find("FAKIE", 1, true), tostring(c and c.tricks))
+  w.step(100, 0)  -- longer than a combo waits
+  ok(state().combo, "the combo waits while it rolls backwards")
+  eq(w.st.knockNow, 1, "and the rider stays on")
+  -- the way round again
+  for frames = 14, 60 do
+    fake.reset()
+    w = halfTurn()
+    spinFor(w, frames)
+    if w.st.driver and w.st.s > 0 then break end
+  end
+  ok(w.st.driver and w.st.s > 0, "forwards again")
+  c = state().combo
+  ok(c and c.tricks:find("REVERT", 1, true), tostring(c and c.tricks))
+end)
+
+test("a short spin comes back forwards, and with ride_backwards off nothing lands backwards on purpose", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(15)
+  spinFor(w, 15)
+  ok(w.st.driver and w.st.s > 0, "a short one: forwards")
+  ok(halfTurn(H.with({ride_backwards = false})) == nil, "off: never backwards")
 end)
