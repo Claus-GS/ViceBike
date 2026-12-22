@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.7"
+local VERSION = "0.9.8"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1036,6 +1036,9 @@ local HOP_CHARGE = 0.35   -- seconds of preload for the full hop
 local HOP_MIN = 0.3       -- share of the full hop's height from a tap
 local COYOTE = 0.18       -- seconds after leaving the ground that a hop still pops
 local HOP_FRAMES = 2
+-- m/s up or down: the hop's push is learnt only from a hop on flatter ground than this. On a ramp the ramp's own lift
+-- was taken for the push (recorded: "asked for 5.2 m/s up and got 8.7", climbing at 10), and the next hops were low.
+local HOP_FLAT = 1
 
 -- The hop by a flick of the left stick, as a rider hops a bike: a quick pull back and at once a push forward. The
 -- pull is from rest and short (a stick held back is a wheelie, not a hop), the push follows it at once, and the
@@ -1083,7 +1086,7 @@ local function hopTick(now, car, downNow, wasDown, flick)
       local vz = math.sqrt(2 * G * h)
       local add = justLeft and vz * 0.75 or vz  -- off a lip: on top of what the ramp gave
       S.hopPush = {left = HOP_FRAMES, each = add * S.hopGain / HOP_FRAMES, want = add, fromVz = S.vz, at = now,
-        h = h, frames = 0, best = S.vz}
+        h = h, frames = 0, best = S.vz, flat = not justLeft and math.abs(S.vz) < HOP_FLAT}
       S.lastHopAt = now
       S.hopAt, S.hopH, S.hopLip = now, h, justLeft
       if S.air then S.air.hopped, S.air.hopH, S.air.lip = true, h, justLeft end
@@ -1102,7 +1105,7 @@ local function hopTick(now, car, downNow, wasDown, flick)
       hp.best = math.max(hp.best, S.vz + G * (now - hp.at) / 1000)
       if hp.frames >= 3 then
         local got = hp.best - hp.fromVz
-        if got > 0.2 and hp.want > 0.5 then
+        if hp.flat and got > 0.2 and hp.want > 0.5 then
           local ratio = got / hp.want
           if math.abs(ratio - 1) > 0.08 then
             S.hopGain = clamp(S.hopGain / (1 + (ratio - 1) * 0.7), 0.25, 4)

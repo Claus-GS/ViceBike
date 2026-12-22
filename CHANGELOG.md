@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.8 (2026-12-21)
+
+- The hop keeps its height after a hop on a ramp. The mod learns how strong the game makes its push from each hop,
+  and took a ramp's own lift for it: after one hop on a ramp the next pushed only 0.71 times as hard. It now learns on
+  flat ground only.
+
 ## 0.9.7 (2026-12-21)
 
 - Flat spins: left / right in the air spins the bike about the line straight up from the ground, however its nose

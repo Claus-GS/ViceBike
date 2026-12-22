@@ -311,3 +311,22 @@ test("a spin off a ramp, nose up, stays flat and counts whole", function()
   ok(whole >= 360 and c and c.tricks:find(tostring(whole), 1, true),
     "it turned " .. math.deg(true_turn) .. ", counted " .. tostring(c and c.tricks))
 end)
+
+test("a hop on a ramp teaches the hop nothing", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(10)
+  w.hold("rs", true)
+  w.step(30, 0.5)
+  w.launch(9)  -- the ramp's lift, as the hop is let go at its lip
+  w.step(1, 0.5)
+  w.hold("rs", false)
+  for _ = 1, 3 do
+    w.st.v.z = w.st.v.z + 1.5  -- the ramp goes on lifting while the hop pushes
+    w.step(1, 0.5)
+  end
+  w.step(200, 0.5)
+  ok(w.st.hops > 0, "it hopped")
+  ok(not w.logged("a hop asked for"), "and learnt nothing")
+  ok(not w.store():find('"hop"', 1, true), "nothing kept")
+end)

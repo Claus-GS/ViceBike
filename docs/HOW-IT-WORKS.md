@@ -162,7 +162,8 @@ leaving it (a ramp's lip), and the bike gets an upward change of velocity of `sq
 
 Three frames on, the mod compares the upward speed the bike got with what it asked for and scales the next hop by
 it, kept for each model in `store.json` (`hop`): in the stand-in, a game that gives half of each push is hopping the
-full height by the third hop. The log says the first three corrections.
+full height by the third hop. The log says the first three corrections. Only a hop from
+flat ground counts (since 0.9.8): on a ramp the ramp lifts the bike too.
 
 ## The air
 
