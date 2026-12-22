@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 (2026-12-21)
+
+- Two moves for smaller jumps: a WHIP (throw the nose 35 degrees or more to one side and bring it back before
+  landing; from 75 a BIG WHIP) and a TABLETOP (the same with R1 held: the bike laid over 40 degrees or more).
+
 ## 0.10.0 (2026-12-21)
 
 - Ride out a 180. A spin let go near a half turn (180, 540) now lands backwards instead of being a bail: the bike is

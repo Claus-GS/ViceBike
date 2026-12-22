@@ -377,3 +377,28 @@ test("a short spin comes back forwards, and with ride_backwards off nothing land
   ok(w.st.driver and w.st.s > 0, "a short one: forwards")
   ok(halfTurn(H.with({ride_backwards = false})) == nil, "off: never backwards")
 end)
+
+test("thrown out and brought back: a whip to one side, a tabletop with R1", function()
+  local function names(roll, frames)
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(15)
+    w.launch(9)
+    w.hold("rb", roll)
+    local f = 0
+    while w.st.air and f < 300 do
+      -- out, then the stick the other way to stop it, then let go
+      w.step(1, 0, 0, f < frames and 1 or f < frames + 5 and -1 or 0, 0)
+      f = f + 1
+    end
+    local c = state().combo
+    ok(w.st.driver and w.st.s > 0, "landed forwards")
+    return c and c.tricks or ""
+  end
+  local whip, table_top = names(false, 24), names(true, 26)
+  ok(whip:find("WHIP", 1, true), "a whip: " .. whip)
+  ok(table_top:find("TABLETOP", 1, true), "a tabletop: " .. table_top)
+  local plain = names(false, 0)
+  ok(not plain:find("WHIP", 1, true) and not plain:find("TABLETOP", 1, true), "a plain jump is neither: " .. plain)
+end)

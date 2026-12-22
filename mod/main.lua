@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.10.0"
+local VERSION = "0.11.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1208,6 +1208,8 @@ function AIR.count(a, dt)
     w = {p = w.p - m.y * S.R.z, y = up - m.p * S.R.z - m.r * S.F.z, r = w.r - m.y * S.F.z}
   end
   a.p, a.y, a.r = a.p + w.p * dt, a.y + w.y * dt, a.r + w.r * dt
+  -- the furthest it was thrown out each way, for the whips and the tabletops
+  a.mostY, a.mostR = math.max(a.mostY or 0, math.abs(a.y)), math.max(a.mostR or 0, math.abs(a.r))
 end
 
 -- The turning speeds (about the bike's own axes) that bring it from how it is now to its landing, wheels down and
@@ -1275,6 +1277,15 @@ local function landTricks(a, airTime)
   local rolls = turns(a.r, 2 * math.pi, 50 * RAD)
   if rolls > 0 then
     list[#list + 1] = {(MULTI[rolls] or (rolls .. "x ")) .. "BARREL ROLL", 850 * rolls ^ 1.4, "roll" .. rolls}
+  end
+  -- thrown out to one side and brought back before landing: the nose (a whip), or the bike laid flat (a tabletop)
+  if flips == 0 and halves == 0 and rolls == 0 then
+    local y, r = (a.mostY or 0) / RAD, (a.mostR or 0) / RAD
+    if y >= 35 and y >= r and math.abs(a.y) < 35 * RAD then
+      list[#list + 1] = y >= 75 and {"BIG WHIP", 500, "whip"} or {"WHIP", 300, "whip"}
+    elseif r >= 40 and math.abs(a.r) < 35 * RAD then
+      list[#list + 1] = {"TABLETOP", 450, "tabletop"}
+    end
   end
   if airTime >= 2.2 then list[#list + 1] = {"BIG AIR", 150 * airTime, "bigair"} end
   return list

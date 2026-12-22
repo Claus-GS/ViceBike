@@ -202,6 +202,9 @@ the combo is lost, and so it is when the rider comes off mid-trick. `stay_on` ke
 off (`SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` never) from take-off until 0.9 s after a clean landing; a bad landing gives
 the game its own rules back at once.
 
+With no whole turn made, the furthest the bike was thrown out counts if it came back to within 35 degrees: a WHIP from
+35 degrees of spin (300 points), a BIG WHIP from 75 (500), a TABLETOP from 40 degrees of roll (450).
+
 Points: backflip 1000, frontflip 1200, 180 a half turn, barrel roll 850 (more than twice for a double), BIG AIR for
 over 2.2 s, a hop 60 to about 210, a plain jump of over 0.6 s AIR. The same trick again in one combo is worth 70, 45 and
 then 25 %.
