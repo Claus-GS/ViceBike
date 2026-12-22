@@ -33,14 +33,15 @@ jobs:
           awk -v v="$v" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > build/notes.md
           {
             echo
-            echo "**Install:** close the game, then \`install.bat -Mod ViceBike-$v.zip\` from ViceHook's folder."
-            echo "Or by hand: \`asi\\ViceBike.asi\` and \`scripts\\vice-bike\` into the mods folder (the one with"
-            echo "\`ViceHook.dll\`). Needs ViceHook 0.24.0 or newer, and nothing of Vice Shift's."
+            echo "**Install:** close the game, then \`install.bat -Mod ViceWheelie-$v.zip\` from ViceHook's folder."
+            echo "Or by hand: \`asi\\ViceWheelie.asi\` and \`scripts\\vice-wheelie\` into the mods folder (the one"
+            echo "with \`ViceHook.dll\`). Needs ViceHook 0.24.0 or newer and nothing else. Coming from Vice Bike:"
+            echo "take out \`ViceBike.asi\` and \`scripts\\vice-bike\` first."
           } >> build/notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.version.outputs.v }}
-          gh release create "v$v" "dist/ViceBike-$v.zip" "dist/ViceBike-$v.zip.sha256" \
-            --target "$GITHUB_SHA" --title "Vice Bike $v" --notes-file build/notes.md
+          gh release create "v$v" "dist/ViceWheelie-$v.zip" "dist/ViceWheelie-$v.zip.sha256" \
+            --target "$GITHUB_SHA" --title "Vice Wheelie $v" --notes-file build/notes.md

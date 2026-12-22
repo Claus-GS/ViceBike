@@ -21,5 +21,5 @@ jobs:
         run: scripts/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: ViceBike
+          name: ViceWheelie
           path: dist/*

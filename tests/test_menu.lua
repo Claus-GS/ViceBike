@@ -1,6 +1,7 @@
 -- The F11 menu: it opens from the keyboard and the pad, fits on the screen, and its changes are kept.
 local H = dofile("tests/support/bikesim.lua")
 
+local function state() return fake.mod_vh.exports.state() end
 local function onScreen()
   for _, d in ipairs(fake.draws) do
     if d.y ~= nil then
@@ -15,37 +16,85 @@ local function label(s)
   end
   return false
 end
+-- any text on the screen with S in it
+local function says(s)
+  for _, d in ipairs(fake.draws) do
+    if (d.kind == "text" or d.kind == "text_styled") and type(d.text) == "string" and d.text:find(s, 1, true) then
+      return d.text
+    end
+  end
+  return nil
+end
+local function tap(w, k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
+-- The rows that can be stood on, from the top, with the wheelie the mod carries and the hop on: 1 the top switch,
+-- 2 the guide, 3 wheelie, 4 stoppie, 5 the difficulty, 6 the loop-out, 7 the hop, 8 its height, 9 the dial,
+-- 10 each wheelie's length, 11 the recorder, 12 Reset all settings, 13 Close.
+local function open(w, row)
+  fake.press("F11")
+  w.step(3)
+  for _ = 2, row or 1 do tap(w, "DOWN") end
+end
+
+-- what the mod no longer has: none of it is on the page
+local GONE = {"HOPS AND AIR TRICKS", "ENGINE", "Flips and spins in the air", "Show trick score",
+  "Kickstart: engine off until kicked (R2, then left stick)", "Manual gears (Circle / Square)", "Number of gears",
+  "Wheelie angle (degrees)"}
 
 test("F11 opens it, with everything on one page that fits the screen", function()
-  -- as the mod comes: the game's own wheelie with the guide, and none of the carried wheelie's settings
-  local w = H.sim({config = H.GUIDE})
+  -- as the mod comes: the wheelie the mod carries, with its settings
+  local w = H.sim()
   w.step(10)
-  fake.press("F11")
-  w.step(2)
-  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
-    "HOPS AND AIR TRICKS", "Bunny hop (R3)", "ENGINE", "Show trick score", "Close (F11)"}) do
+  open(w)
+  for _, l in ipairs({"Vice Wheelie (everything)", "Longest wheelie 0 m, stoppie 0 m", "WHEELIES",
+    "Game's own wheelie, the dial as a guide", "Wheelie: throttle + stick back", "Stoppie: brake + stick forward",
+    "Wheelie difficulty (1 - 10)", "   5 of 10: normal (higher is harder)", "Too far back flips you off",
+    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Show the balance dial", "Show each wheelie's length",
+    "Record rides (for tuning)", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
-  ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off"),
-    "the carried wheelie's settings aren't shown with the guide on")
+  for _, l in ipairs(GONE) do ok(not label(l), "not on the page: " .. l) end
+  ok(not says("Vice Bike") and not says("Vice Shift") and not says("gear"), "and not a word of another mod or gears")
   onScreen()
-  -- with the wheelie the mod carries: its settings too, and the page still fits
+  -- with the guide: none of the carried wheelie's settings, and the page still fits
+  fake.reset()
+  w = H.sim({config = H.GUIDE})
+  w.step(10)
+  open(w)
+  for _, l in ipairs({"Vice Wheelie (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
+    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Show the balance dial", "Close (F11)"}) do
+    ok(label(l), "on the page: " .. l)
+  end
+  ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off") and
+    not label("Wheelie: throttle + stick back"), "the carried wheelie's settings aren't shown with the guide on")
+  onScreen()
+end)
+
+test("the line under the top switch says what the rider needs to know", function()
+  -- not on a bike
+  fake.load("mod")
+  fake.frame(5)
+  fake.press("F11")
+  fake.frame(3)
+  ok(label("Get on a bike, a quad or a bicycle"), "on foot")
+  -- no plugin: the hop button is the game's too
+  fake.reset()
+  local w = H.sim({plugin = false})
+  w.step(2000)  -- (it asks for half a minute before it takes the plugin for missing)
+  open(w)
+  ok(label("No ViceWheelie.asi: the hop button does its usual job too"), "no plugin: " .. tostring(says("ViceWheelie")))
+  -- no controller
   fake.reset()
   w = H.sim()
+  w.st.noPad = true
+  w.step(90)
+  open(w)
+  ok(label("No controller: the game's own wheelie, the dial as a guide"), "no controller")
+  -- and the longest wheelie so far
+  fake.reset()
+  w = H.sim({store = '{"best":{"wheelie":212,"stoppie":18}}'})
   w.step(10)
-  fake.press("F11")
-  w.step(2)
-  for _, l in ipairs({"Vice Bike (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
-    "Wheelie difficulty (1 - 10)",
-    "   5 of 10: normal (higher is harder)",
-    "Too far back flips you off", "HOPS AND AIR TRICKS", "Bunny hop (R3)", "Hop height (m)",
-    "Flips and spins in the air", "ENGINE", "Kickstart: engine off until kicked (R2, then left stick)",
-    "Show trick score", "Record rides (for tuning)", "Reset all settings", "Close (F11)"}) do
-    ok(label(l), "on the page: " .. l)
-  end
-  ok(not label("Wheelie angle (degrees)"), "no angle to set: it is the green spot's")
-  ok(not label("Manual gears (Circle / Square)") and not label("Number of gears"), "no gears: Vice Shift's job")
-  onScreen()
+  open(w)
+  ok(label("Longest wheelie 212 m, stoppie 18 m"), "the longest: " .. tostring(says("Longest")))
 end)
 
 test("R1 + D-pad down held half a second open it and close it again", function()
@@ -67,16 +116,28 @@ test("the menu's changes are kept in store.json and come back after a restart", 
   local w = H.sim()
   w.step(10)
   fake.mod_vh.store.set("menu", {wheelie_difficulty = 8, loop_out = false})
-  fake.restart()
+  fake.restart(true)
   w = H.sim({store = fake.files["store.json"]})
   w.step(10)
-  fake.press("F11")
-  w.step(2)
+  open(w)
   ok(w.store():find('"wheelie_difficulty":8', 1, true), "kept")
   ok(label("   8 of 10: very hard (higher is harder)"), "and shown")
-  local s = fake.mod_vh.exports.state()
+  local s = state()
   eq(s.assist, 5, "little help at 8")
   eq(s.difficulty, 1.8, "and a lively needle")
+end)
+
+test("a store with settings this mod doesn't have is no trouble: they are left alone", function()
+  -- (a store.json brought over from the mod this one grew out of)
+  local w = H.sim({store = '{"menu":{"score":true,"kickstart":true,"air_control":true,"wheelie_difficulty":7,' ..
+    '"hop_height":1.4,"wheelie_guide":false,"mod_on":true},"hop":{"akuma":1.03},"bikes2":{"alvinov1":true}}'})
+  w.step(30)
+  local s = state()
+  eq(s.level, 7, "the difficulty is taken")
+  ok(math.abs(s.hopGain - 1.03) < 1e-9, "and what the hop learnt: " .. s.hopGain)
+  ok(not w.logged("error") and not w.logged("stopped"), "nothing goes wrong")
+  open(w)
+  ok(label("   7 of 10: hard (higher is harder)"), "and the menu shows it: " .. tostring(says(" of 10")))
 end)
 
 test("a mistake in config.lua gives the defaults and says so", function()
@@ -84,6 +145,7 @@ test("a mistake in config.lua gives the defaults and says so", function()
   w.step(5)
   ok(fake.noted("config.lua has a mistake"), "a note")
   ok(w.logged("loaded"), "it still runs")
+  eq(state().level, 5, "on the defaults")
 end)
 
 test("bad values are kept in range or ignored", function()
@@ -96,13 +158,20 @@ test("the top switch turns everything off and on again, and it's kept", function
   local w = H.sim()
   w.step(10)
   fake.mod_vh.store.set("menu", {mod_on = false})
-  fake.restart()
+  fake.restart(true)
   w = H.sim({store = fake.files["store.json"]})
   w.step(30)
   eq(w.st.hide, 0, "nothing kept from the game")
-  fake.press("F11")
-  w.step(3)
-  ok(label("Vice Bike (everything)"), "the menu still opens to turn it on")
+  w.rollTo(8)
+  for _ = 1, 90 do w.step(1, 1, 0, 0, 1) end
+  eq(state().wheelie, nil, "no wheelie of the mod's")
+  eq(w.st.turnPushes, 0, "and nothing pushed")
+  w.press("rs", 20, 0.5)
+  w.step(30, 0.5)
+  eq(w.st.hops, 0, "no hop")
+  open(w)
+  ok(label("Vice Wheelie (everything)"), "the menu still opens to turn it on")
+  ok(not label("WHEELIES"), "with nothing else on it")
 end)
 
 test("one difficulty, harder upwards: easier levels help more and the needle is no livelier", function()
@@ -111,7 +180,7 @@ test("one difficulty, harder upwards: easier levels help more and the needle is 
     fake.reset()
     local w = H.sim({config = H.with({wheelie_difficulty = level})})
     w.step(5)
-    local s = fake.mod_vh.exports.state()
+    local s = state()
     eq(s.level, level)
     if was then
       ok(s.assist <= was.assist and s.difficulty >= was.difficulty,
@@ -123,28 +192,10 @@ test("one difficulty, harder upwards: easier levels help more and the needle is 
   eq(was.assist, 0, "10 is all the rider's")
 end)
 
-test("the two sliders of the menu up to 0.4.1 become the difficulty that rides the same", function()
-  local w = H.sim()
-  w.step(10)
-  -- (the ride of Dec 20: help 45 %, difficulty 0.3)
-  fake.mod_vh.store.set("menu", {balance_assist = 45, balance_difficulty = 0.3, balance_point = 56})
-  fake.restart()
-  w = H.sim({store = fake.files["store.json"]})
-  w.step(10)
-  local s = fake.mod_vh.exports.state()
-  eq(s.level, 3)
-  eq(s.assist, 45, "the same help")
-  eq(s.difficulty, 0.3, "the same needle")
-  ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept as the difficulty")
-  ok(not w.store():find("balance_assist", 1, true), "the old two are gone from the store")
-  ok(w.store():find('"balance_point":56', 1, true), "the rest of the menu is kept")
-  ok(w.logged("are now wheelie difficulty 3 of 10"), "and the log says so")
-end)
-
 test("config.lua can still set the help and the liveliness itself, until the menu's slider is moved", function()
   local w = H.sim({config = H.with({balance_assist = 0})})
   w.step(5)
-  local s = fake.mod_vh.exports.state()
+  local s = state()
   eq(s.assist, 0, "as written")
   eq(s.difficulty, 1.0, "the other from the difficulty")
 end)
@@ -152,12 +203,9 @@ end)
 test("the difficulty slider moved in the menu sets the help and the liveliness, and is kept", function()
   local w = H.sim()
   w.step(10)
-  fake.press("F11")
-  w.step(3)
-  local function tap(k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
-  for _ = 1, 4 do tap("DOWN") end  -- the top switch, the guide, wheelie, stoppie: the fifth row that can be stood on
-  tap("LEFT") tap("LEFT")
-  local s = fake.mod_vh.exports.state()
+  open(w, 5)
+  tap(w, "LEFT") tap(w, "LEFT")
+  local s = state()
   eq(s.level, 3)
   eq(s.assist, 45, "more help further down")
   eq(s.difficulty, 0.3)
@@ -165,27 +213,58 @@ test("the difficulty slider moved in the menu sets the help and the liveliness, 
   ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept")
 end)
 
+test("the guide is switched on in the menu, and the carried wheelie's settings go from the page", function()
+  local w = H.sim()
+  w.step(10)
+  open(w, 2)
+  tap(w, "RETURN")
+  w.step(2)
+  ok(state().guide, "the guide is on")
+  ok(w.store():find('"wheelie_guide":true', 1, true), "kept")
+  ok(not label("Wheelie difficulty (1 - 10)"), "no difficulty to set")
+  fake.press("F11")
+  w.step(3)
+  w.rollTo(8)
+  for _ = 1, 90 do w.step(1, 1, 0, 0, 1) end
+  eq(w.st.turnPushes, 0, "and from then on the mod pushes nothing")
+end)
+
+test("Reset all settings puts every setting back and keeps the longest wheelies", function()
+  local w = H.sim({store = '{"menu":{"wheelie_difficulty":9,"hop":false,"hud":false},"best":{"wheelie":140,' ..
+    '"stoppie":9}}'})
+  w.step(10)
+  eq(state().level, 9, "as kept")
+  -- (the hop is off: its height isn't on the page, and Reset is the eleventh row)
+  open(w, 11)
+  ok(not label("Hop height (m)"), "the hop is off")
+  tap(w, "RETURN")
+  w.step(3)
+  eq(state().level, 5, "the difficulty is back at 5")
+  ok(label("Hop height (m)"), "the hop is on again")
+  ok(not w.store():find('"menu"', 1, true), "the menu's part of the store is gone")
+  ok(w.store():find('"wheelie":140', 1, true), "the longest wheelie is still there")
+  eq(state().best.wheelie, 140)
+  ok(fake.noted("every setting is back at its default"), "and it says so")
+end)
+
 test("turned off in the menu, nothing stays kept from the game: not the menu's buttons, not the hop", function()
   local w = H.sim()
   w.step(10)
   ok(w.st.hide ~= 0, "riding, the mod's buttons are kept from the game")
-  fake.press("F11")
+  open(w)
+  tap(w, "RETURN")  -- the top row: Vice Wheelie (everything)
   w.step(3)
-  local function tap(k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
-  tap("RETURN")  -- the top row: Vice Bike (everything)
-  w.step(3)
-  ok(w.logged("Vice Bike OFF") or true)
+  ok(fake.noted("Vice Wheelie OFF"), "it says so")
   fake.press("F11")  -- and the menu closed
   w.step(20)
-  eq(w.st.hide, 0, "every button is the game's again (0.5.2 and before left the D-pad and the face buttons kept)")
+  eq(w.st.hide, 0, "every button is the game's again")
 end)
 
-test("the menu is the same window as Vice Shift's in its own colour: sea green, not plum", function()
+test("the menu is a window in the mod's own colour: sea green", function()
   fake.text_styles = {}  -- (the fake keeps the styles of every test before this one: ViceHook keeps a mod's own)
   local w = H.sim()
   w.step(10)
-  fake.press("F11")
-  w.step(2)
+  open(w)
   local green, plum = false, false
   for _, d in ipairs(fake.draws) do
     for _, c in ipairs({d.color, d.c, d.a, d.b}) do
@@ -194,12 +273,12 @@ test("the menu is the same window as Vice Shift's in its own colour: sea green, 
     end
   end
   ok(green, "the window and its title bar are sea green")
-  ok(not plum, "and not Vice Shift's plum")
-  -- and Vice Shift's lettering: the rows in Impact (font 1), the title outlined
+  ok(not plum, "and no other mod's colour")
+  -- the lettering: the rows in Impact (font 1), the title outlined
   local row, title
   for _, d in ipairs(fake.draws) do
-    if d.kind == "text" and d.text == "Vice Bike (everything)" then row = d end
-    if d.kind == "text_styled" and d.text == "VICE BIKE" then title = d end
+    if d.kind == "text" and d.text == "Vice Wheelie (everything)" then row = d end
+    if d.kind == "text_styled" and d.text == "VICE WHEELIE" then title = d end
   end
   ok(row and row.font == 1, "the rows in Impact")
   ok(title, "the title outlined")

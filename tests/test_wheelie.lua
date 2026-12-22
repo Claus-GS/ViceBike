@@ -1,4 +1,4 @@
--- Wheelies and stoppies, and the balance meter that keeps them going.
+-- Wheelies and stoppies, and the balance dial that keeps them going.
 local H = dofile("tests/support/bikesim.lua")
 
 -- the needle as it is with no assist: these tests are about the balance itself
@@ -75,7 +75,7 @@ test("the meter is a small round dial right of the bike: a layer, the green spot
   eq(#fake.layers, made, "the layer is made once, not each frame")
 end)
 
-test("kept in the middle, a wheelie goes on, scores by the metre and keeps the combo", function()
+test("kept in the middle, a wheelie goes on, and its metres are counted on the dial", function()
   local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
@@ -84,8 +84,7 @@ test("kept in the middle, a wheelie goes on, scores by the metre and keeps the c
   eq(s.wheelie, "wheelie", "still up after eight seconds")
   ok(w.st.driver, "still on the bike")
   ok(s.distance > 40, "distance " .. tostring(s.distance))
-  ok(s.combo and s.combo.tricks:find("WHEELIE", 1, true), "the combo has it")
-  ok(s.combo.points > 300, "points " .. tostring(s.combo and s.combo.points))
+  ok(w.has(math.floor(s.distance) .. " m"), "the dial's middle shows them")
 end)
 
 test("left alone, the needle runs off within a few seconds and it gets livelier with time", function()
@@ -97,7 +96,7 @@ test("left alone, the needle runs off within a few seconds and it gets livelier 
   ok(frames < 60 * 6, "the wheelie lasted " .. frames .. " frames with nobody balancing")
 end)
 
-test("the needle off the front end sets the front down gently: no crash, the combo banks", function()
+test("the needle off the front end sets the front down gently: no crash, and the wheelie counts", function()
   local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
@@ -109,10 +108,10 @@ test("the needle off the front end sets the front down gently: no crash, the com
   ok(w.st.driver, "still on the bike")
   ok(math.abs(w.pitch()) < 1, "both wheels down: " .. w.pitch())
   local s = state()
-  ok(s.shown and s.shown.kind == "bank" and s.shown.total > 0, "the combo banked")
+  ok(s.shown and s.shown.metres and s.shown.metres > 0 and not s.shown.lost, "its metres are shown")
 end)
 
-test("the needle off the back end loops the bike out, a bail", function()
+test("the needle off the back end loops the bike out, and the wheelie is lost", function()
   local w = H.sim({config = RAW})
   w.step(30)
   ok(upIntoWheelie(w))
@@ -129,7 +128,8 @@ test("the needle off the back end loops the bike out, a bail", function()
   ok(w.st.looped, "over the back")
   ok(most < 0.3, "it tips over, it isn't thrown: " .. most)
   eq(w.st.airFrames, 0, "and never leaves the ground")
-  ok(w.has("LOOPED OUT") or (state().shown and state().shown.word == "LOOPED OUT"), "the combo is lost")
+  ok(w.logged("ended: loop"), "off the back end")
+  eq(state().best.wheelie, 0, "and it doesn't count")
 end)
 
 test("with loop_out off the needle off the back only brings the front down", function()
@@ -303,7 +303,7 @@ function()
   guard = 0
   while state().wheelie and guard < 240 do w.step(1, 0, 0, 0, 0) guard = guard + 1 end
   ok(w.logged("ended: fall"), "throttle shut, the front comes down")
-  -- a quarter of the throttle is too little, even with the stick held right back (the 0.4.0 ride: 40 km/h in the green)
+  -- a quarter of the throttle is too little, even with the stick held right back
   fake.reset()
   w = up()
   guard = 0
@@ -619,8 +619,8 @@ end)
 test("the rider chooses the speed: the needle is held by the throttle he has been riding on, a little or a lot",
 function()
   -- (a sanchez's rides in the game: shut it loses 2 m/s2, on a third it keeps its speed, on three quarters it
-  -- gains 1 to 3. Up to 0.7.1 the needle stood still on one throttle, a half and more: always gaining, and a
-  -- steady three quarters took the needle up and over.)
+  -- gains 1 to 3. A needle that stands still on one throttle only, a half and more, has the bike always gaining,
+  -- and a steady three quarters takes the needle up and over.)
   -- a wheelie begins on a throttle the bike about keeps its speed on, the stick held back
   local w = H.sim({config = RAW})
   w.step(30)

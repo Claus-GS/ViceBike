@@ -11,18 +11,25 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Vice Bike, ViceHook, and your runner (VODKA, larp, ...) with its version
-      placeholder: Vice Bike 0.1.0, ViceHook 0.24.0, VODKA 0.5.5
+      description: Vice Wheelie, ViceHook, and your runner (VODKA, larp, ...) with its version
+      placeholder: Vice Wheelie 1.0.0, ViceHook 0.24.0, VODKA 0.5.5
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: ViceHook.log
-      description: The lines with "Vice Bike" or "ViceShift.asi" in them (ViceHook.log is in the mods folder)
+      description: The lines with "Vice Wheelie" or "ViceWheelie.asi" in them (ViceHook.log is in the mods folder)
       render: text
   - type: input
     id: car
     attributes:
       label: Vehicle
       description: The bike's name as ViceHook.log gives it, if it's about one bike
+  - type: textarea
+    id: recording
+    attributes:
+      label: Ride recording (optional)
+      description: >-
+        For a wheelie or a hop that rides wrong: turn on "Record rides (for tuning)" in the menu, ride it, and attach
+        bikelog-<model>.csv from scripts\vice-wheelie

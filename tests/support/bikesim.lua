@@ -1,4 +1,4 @@
--- The stand-in world for Vice Bike's offline tests (tests/*.lua load it with dofile).
+-- The stand-in world for Vice Wheelie's offline tests (tests/*.lua load it with dofile).
 --
 -- A small rigid-body bike stands in for the game's. It knows its place, its velocity and its three axes in the world
 -- (x right, y ahead, z up), and its turning speed about each of its own axes. On the ground it rolls along its nose
@@ -9,8 +9,8 @@
 -- The pushes are taken as the mod means them: an impulse (kind 1) scaled by mass is a change of velocity, at the
 -- middle (APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS) or, off the middle (APPLY_FORCE_TO_ENTITY), a turn: the turning
 -- impulse (where x push) over the bike's inertia about each axis. opts.turnGain / opts.hopGain make each stronger or
--- weaker, a game that reads the numbers another way. A stand-in for ViceShift.asi applies the speed cap the mod asks
--- for one frame later.
+-- weaker, a game that reads the numbers another way. A stand-in for ViceWheelie.asi answers the mod's hello and
+-- notes which buttons it is asked to keep from the game (w.st.hide).
 
 local H = {}
 
@@ -21,9 +21,9 @@ local function readFile(p)
   f:close()
   return t
 end
--- H.GUIDE is config.lua as it comes (the game's own wheelie with the dial as a guide); H.CONFIG, what a sim gets
--- unless told, is the same with the wheelie the mod carries itself: most of the tests are about that one
-H.GUIDE = assert(readFile("mod/config.lua"), "run the tests from the repository's root")
+-- H.CONFIG, what a sim gets unless told, is config.lua as it comes (the balance wheelie the mod carries); H.GUIDE
+-- is the same with the game's own wheelie and the dial as a guide
+H.CONFIG = assert(readFile("mod/config.lua"), "run the tests from the repository's root")
 H.DT = 1 / 60
 local RAD = math.pi / 180
 local G = 9.81
@@ -71,7 +71,7 @@ local KINDS = {
   quad = {name = "blazer4", bike = false, ride = 0.7, inertia = {p = 0.5, y = 0.6, r = 0.35}, natural = 40},
 }
 
-H.CONFIG = H.with({wheelie_guide = false}, H.GUIDE)
+H.GUIDE = H.with({wheelie_guide = true})
 
 function H.sim(opts)
   opts = opts or {}
@@ -85,10 +85,10 @@ function H.sim(opts)
   local st = {
     kind = kind, v = {x = 0, y = 0, z = 0}, F = {x = math.sin(hdg), y = math.cos(hdg), z = 0},
     R = {x = math.cos(hdg), y = -math.sin(hdg), z = 0},
-    U = {x = 0, y = 0, z = 1}, w = {p = 0, y = 0, r = 0}, air = false, pitch = 0, power = 1, cap = 0, hide = 0,
+    U = {x = 0, y = 0, z = 1}, w = {p = 0, y = 0, r = 0}, air = false, pitch = 0, hide = 0,
     states = 0, plugin = opts.plugin ~= false, driver = true, crashed = false, accel = opts.accel or 7, vmax = 75,
-    turnPushes = 0, hops = 0, hopped = 0, knock = {}, timeScale = 1, landings = 0, natural = kind.natural * RAD,
-    gameLift = opts.gameLift or 0, gt = 0, blip = 0, mostPush = 0, airFrames = 0,
+    turnPushes = 0, airPushes = 0, hops = 0, hopped = 0, landings = 0, natural = kind.natural * RAD,
+    gameLift = opts.gameLift or 0, gt = 0, blip = 0, mostPush = 0, airFrames = 0, others = {},
   }
   local N = fake.natives
   N["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, seat)
@@ -110,19 +110,19 @@ function H.sim(opts)
   N["VEHICLE::IS_VEHICLE_ON_ALL_WHEELS"] = function() return not st.air and math.abs(st.pitch) < 0.5 * RAD end
   N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(e) return e.pos.z end
   N["ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING"] = function() return false end
-  N["VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE"] = function(_, p) st.power = p end
-  -- the engine: running unless turned off (opts.engineStuck: the game takes the call and does nothing)
-  st.engine, st.engineCalls = true, 0
-  N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(v, on)
-    if v ~= bike then return end
-    st.engineCalls = st.engineCalls + 1
-    if not opts.engineStuck then st.engine = on end
-  end
-  N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function() return opts.health or 1000.0 end
-  N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function() return opts.health or 1000.0 end
   N["MISC::GET_FRAME_TIME"] = function() return H.DT end
-  N["MISC::SET_TIME_SCALE"] = function(k) st.timeScale = k end
-  N["PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE"] = function(_, s) st.knock[#st.knock + 1] = s st.knockNow = s end
+  -- the game's own controls, as the keys press them for a rider with no controller
+  N["PAD::IS_CONTROL_PRESSED"] = function(_, control)
+    if not st.noPad then return false end
+    local joaat = fake.mod_vh.joaat
+    return (control == joaat("INPUT_VEH_ACCELERATE") and st.keyGas)
+      or (control == joaat("INPUT_VEH_BRAKE") and st.keyBrake) or false
+  end
+  -- what the mod has no business with: the engine, the rider's seat, the game's speed (st.others counts each call)
+  for _, name in ipairs({"VEHICLE::SET_VEHICLE_ENGINE_ON", "PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE",
+      "MISC::SET_TIME_SCALE", "VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE", "VEHICLE::SET_VEHICLE_FORWARD_SPEED"}) do
+    N[name] = function() st.others[name] = (st.others[name] or 0) + 1 end
+  end
   N["ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS"] = function(e, k, v, _, rel, byMass)
     if e ~= bike or k ~= 1 or not byMass then st.badPush = true return end
     local dv = rel and add(scale(st.R, v.x), add(scale(st.F, v.y), scale(st.U, v.z))) or v
@@ -134,7 +134,9 @@ function H.sim(opts)
   N["ENTITY::APPLY_FORCE_TO_ENTITY"] = function(e, k, v, at, _, rel, relAt, byMass)
     if e ~= bike or k ~= 1 or not rel or not relAt or not byMass then st.badPush = true return end
     st.turnPushes = st.turnPushes + 1
+    if st.air then st.airPushes = st.airPushes + 1 end
     st.mostPush = math.max(st.mostPush, math.abs(v.x), math.abs(v.z))
+    if math.abs(v.x) > 1e-9 or math.abs(v.y) > 1e-9 then st.badPush = true end  -- only ever a pitch push
     -- where the push is made is along the world's axes, as the game takes it (rides' recordings); the push itself
     -- is in the bike's
     local atBody = opts.bodyOffsets and at or {x = dot(at, st.R), y = dot(at, st.F), z = dot(at, st.U)}
@@ -149,14 +151,15 @@ function H.sim(opts)
 
   fake.load(opts.dir or "mod")
   fake.enter(bike)
-  if st.plugin then fake.event("vicebike:plugin", opts.pluginJson or '{"version":2,"build":"0.8.0","hooked":true}') end
+  if st.plugin then
+    fake.event("vicewheelie:plugin", opts.pluginJson or '{"version":1,"build":"1.0.0","hooked":true}')
+  end
 
   local seen = 0
   local function plugin()
     for i = seen + 1, #fake.emitted do
       local e = fake.emitted[i]
-      if e.name == "vicebike:state" and st.plugin then
-        st.cap = tonumber(e.json:match('"cap":([%d%.e%-]+)')) or 0
+      if e.name == "vicewheelie:state" and st.plugin then
         st.hide = tonumber(e.json:match('"hide":(%d+)')) or 0
         st.states = st.states + 1
       end
@@ -243,12 +246,9 @@ function H.sim(opts)
         else
           -- rolling along the nose
           local s = st.s
-          local p = math.max(1, st.power)
-          local drive = st.engine and t or 0
-          local a = drive * st.accel * p * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
+          local a = t * st.accel * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
           a = a - math.min(0.25 + 0.003 * s * s, math.abs(s) / dt) * (s >= 0 and 1 or -1)
           s = s + a * dt
-          if st.cap > 0 and math.abs(s) > st.cap then s = st.cap * (s > 0 and 1 or -1) end
           if b > 0 and s < 0 then s = 0 end
           local h = heading() - (pad.lx or 0) * math.min(1, math.abs(s) / 8) * 0.9 * dt
           -- leant over, a two-wheeler turns that way, as hard as the lean means (st.slope: it only stands on a slope)
@@ -286,7 +286,11 @@ function H.sim(opts)
           bike.pos = add(bike.pos, scale({x = st.v.x, y = st.v.y, z = st.air and st.v.z or 0}, dt))
         end
       end
+      -- (st.noPad, no controller: the mod sees none, and the keys ride the bike)
+      st.keyGas, st.keyBrake = t > 0.5, b > 0.5
+      if st.noPad then fake.pad_state = nil end
       fake.frame(1)
+      if st.noPad then fake.pad_state = pad end
       plugin()
     end
   end

@@ -1,70 +1,62 @@
-# Vice Bike 0.13.0
+# Vice Wheelie 1.0.0
 
-Wheelies with a balance meter, bunny hops, flips and spins, a trick combo score and a kickstart for motorbikes,
-quads and bicycles in GTA VI story mode. No gears (those are Vice Shift's). Needs ViceHook 0.24.0 or newer and
-nothing else. Its own `ViceBike.asi`, in the mods folder beside `ViceHook.dll`, keeps the hop button from the game;
-the rest works without it.
-https://github.com/Claus-GS/ViceBike
+Balance wheelies and stoppies with a small round dial, and a bunny hop, for motorbikes, quads and bicycles in GTA VI
+story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
+`ViceHook.dll`, keeps the hop button from the game's look-behind camera; everything else works without it.
+https://github.com/Claus-GS/ViceWheelie
 
 | Pad | Keyboard | |
 |---|---|---|
-| Throttle, then left stick up and down in one quick stroke | | Kickstart, on a bike whose engine is off |
 | Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
-| Left stick back / forward, throttle, brake | | Keep the balance meter's needle in the middle |
-| R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop (the menu turns it off) |
-| Left stick in the air | | Back / front flip, spin left / right |
-| R1 + left stick left / right in the air | | Barrel roll |
+| Throttle, brake, left stick | | Keep the dial's needle on the green spot |
+| R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
 | R1 + D-pad down held half a second | F11 | Menu |
 
-- **The guide** (as the mod comes; "Game's own wheelie, the dial as a guide" in the menu): the wheelie and the
-  stoppie are the game's own and the mod pushes nothing. Once the front is up the dial shows where the nose
-  really is, from 6 degrees at DOWN to 62 at OVER, and a green spot where the wheelie is at its best at the speed
-  you are going: about 44 degrees up to 30 km/h, 37 at 55, 30 at 80 and 24 from 100 (measured on a Sanchez: over
-  that angle the game gives the bike less and less drive). Keep the dot in the green and the wheelie keeps
-  pulling; it scores more there too. Turn the guide off for the wheelie the mod carries itself:
-- **Wheelies and stoppies** (the mod's own, with the guide off): once the front is up a balance meter shows (a small round dial just right of the bike;
-  `meter_x` and `meter_y` in `config.lua` move it), with a **green spot** where the bike
-  balances just now. The spot goes with the speed, like a gauge: the faster the wheelie, the further up the meter
-  it is and the higher the nose rides; slow down and it comes back down. Keep the needle on it. The **stick** is
-  the quick correction (a flick counts at once), and pushed forward it pulls the front down. Ride it like a real one: the **throttle**
-  carries it (more lifts the front and gathers speed, less drops it and slows; what holds the needle still is about
-  what holds the speed), the **brake**
-  (or Cross) brings it down fast when it is going over, and the **stick** only trims. Wide open it goes over the
-  back in about two seconds. A **stoppie** goes by the same rules the other way round: the brake with the stick
-  forward starts and carries it, the throttle lets it down, and its spot comes down the meter as the bike slows. It gets livelier the longer you hold it. Off the back end the bike loops out (a bail;
-  `loop_out = false` only drops the front); off the front end the front comes down gently. The **wheelie difficulty**
-  slider in the menu (1 to 10, 5 by default) is how hard it is to keep: at 1 a wheelie holds by itself on the
-  throttle, at 10 it is all yours and the needle is lively.
-- **Bunny hop**: (`hop_flick = true` in `config.lua`: a flick of the left stick back and at once forward hops
-  too, the quicker the higher.) Hold R3 to preload
-  (a bar shows) and let go to pop. Works from a wheelie, and just after a ramp's lip for
-  a bigger jump.
-- **Air tricks**: flips, spins and barrel rolls, by momentum: hold the stick and the turn builds up, let go and it
-  carries on, push the other way to slow it. Near the ground the bike finishes the turn and lines itself up for
-  the landing (`air_assist`). A clean landing is held steady; a perfect one scores a bonus. Landing crooked is
-  a bail.
-- **Combo score**: every trick adds points and one to the multiplier; the same trick again is worth less. A wheelie
-  between jumps keeps the combo going. On the ground it banks after a moment; a bail loses it. Your best is kept.
-- **Kickstart**: a motorbike or quad you get on has its engine off, whatever you press. Touch the throttle and a
-  small dial shows where the balance meter is; the left stick is the kick lever: up, then down in one quick
-  stroke is a kick (a slow push is none). How many it takes isn't shown: every time you get on, one on a bike
-  you've been on before, one to three at random on a new one. (`kick_stick = "right"` puts the kick on the right stick, where it moves the
-  camera too.) `kickstart = false`
-  (or the menu) leaves the game's own start. If the game doesn't keep the engine off, the mod gives the
-  kickstart up and says so in `ViceHook.log`.
-- The hop button (and the menu's, while it is open) is kept from the game (needs `ViceBike.asi`).
+- **The wheelie.** Full throttle with the left stick pulled back brings the front up, and a small round dial shows
+  just right of the bike, with the metres ridden in its middle. From there the mod holds the bike at the angle the
+  dial's needle says, and the needle is yours to keep on the **green spot**:
+  - the **throttle** carries it: more lifts the front, less drops it. What holds the needle still is about what
+    holds the bike's speed, and it follows the throttle you have been riding on, so a wheelie can be ridden slow
+    or fast;
+  - the **brake** (or Cross) brings the front down: gently on the spot, hard when the needle is well over it. It
+    is the save when the bike is going over;
+  - the **stick** trims: held back it helps a little, pushed forward it pulls the front down fast, and a flick
+    counts at once.
+
+  The spot goes with the speed: the faster the wheelie, the further up the dial it sits and the higher the nose
+  rides. The needle gets livelier the longer the wheelie lasts. Off the dial's top end the bike loops out over its
+  back wheel ("Too far back flips you off" in the menu: off, the front only drops); off the bottom end the front
+  is set down and the wheelie is over.
+- **The stoppie** is the same the other way round: a hard brake with the stick pushed forward lifts the back, the
+  brake carries it, the throttle lets it down, and its spot comes down the dial as the bike slows.
+- **Wheelie difficulty** (the menu's slider, 1 to 10, 5 as the mod comes; higher is harder): at 1 a wheelie holds
+  itself on the throttle, at 10 it is all yours and the needle is lively.
+- **Each wheelie's length** stands for a moment under where the dial was when it is over, with your longest so far
+  (kept between sessions), or NEW BEST. One that loops out, or goes over on its side, doesn't count.
+- **The guide** ("Game's own wheelie, the dial as a guide" in the menu): the wheelie and the stoppie are the
+  game's own and the mod pushes nothing. The dial shows where the nose really is, from 6 degrees at its bottom end
+  to 62 at its top, and the green is the best angle at the speed you are going, as high as the nose can ride while
+  the engine still drives the bike: about 44 degrees up to 30 km/h, 37 at 55, 30 at 80 and 24 from 100 (measured
+  on a Sanchez). With no controller the mod always rides this way: the balance wheelie needs a stick.
+- **Bunny hop.** Hold R3 to preload (a bar shows) and let go to pop: a tap is a small hop, a third of a second's
+  hold the full one (the menu's slider sets its height). It works from a wheelie, and just after leaving a ramp's
+  lip for a higher jump. In the air the bike is the game's. The menu turns the hop off, and R3 is the game's again.
+- **ViceWheelie.asi** keeps R3 (and the open menu's buttons) from the game while you ride with the hop on; without
+  it R3 also looks behind, as it always does. It goes through the hook ViceHook already has on the pad's buttons
+  and changes no code of the game's. It needs a runner that reads the pad through SDL 3 (VODKA and larp do; a
+  DualSense under VODKA: Controls, Controller, PlayStation controller input: SDL). It loads when the game starts.
+- **Coming from Vice Bike?** Vice Wheelie takes its place: take out `ViceBike.asi` and the folder
+  `scripts\vice-bike`. While Vice Bike is still there and switched on, Vice Wheelie waits and says so.
 
 The menu's changes are kept, also through updates. `config.lua` has the starting values and what the menu doesn't
-(buttons, keys, `skip_models`). Save it while the game runs and the mod reloads. With Vice Shift installed too, it
-leaves bikes, quads and bicycles to Vice Bike (Vice Shift 1.5.0 or newer).
-
-If something's off, `ViceHook.log` in the mods folder has a line from `Vice Bike` saying why. `debug = true` logs
-what the mod sees ten times a second.
-
-MIT licence (LICENSE). A fan-made mod, not affiliated with Rockstar Games or Take-Two Interactive.
+(buttons, keys, where the dial sits and how big it is, `skip_models`). Save it while the game runs and the mod
+reloads.
 
 ## If something feels wrong
 
-The mod records every wheelie, hop and jump to `bikelog-<model>.csv` in this folder ("Record rides (for tuning)" in the
-menu turns that off), and `ViceHook.log` gets a line for each wheelie saying how it ended. Send both with your report.
+`ViceHook.log` in the mods folder has a line from `Vice Wheelie` saying what it found, and one for each wheelie
+saying how it ended. For a report, turn on "Record rides (for tuning)" in the menu, ride, and send
+`bikelog-<model>.csv` from this folder with those lines: it holds what the bike did and what the mod pushed.
+
+MIT licence (LICENSE). A fan-made mod, not affiliated with Rockstar Games or Take-Two Interactive.

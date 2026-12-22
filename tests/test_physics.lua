@@ -1,4 +1,5 @@
--- What the first ride in the game showed up: the wheelie must not pop the bike off the ground, float it or flip it.
+-- What rides in the game showed up: the wheelie must not pop the bike off the ground, float it or flip it; and in
+-- the air the bike is the game's.
 local H = dofile("tests/support/bikesim.lua")
 local function state() return fake.mod_vh.exports.state() end
 
@@ -57,11 +58,10 @@ test("a bump the game reads as air mid-wheelie, stick back, is no backflip", fun
   ok(w.st.driver, "still on")
   ok(math.abs(w.pitch() - before) < 15, "the bike held its angle: " .. before .. " to " .. w.pitch())
   ok(most < 0.3, "no hard push: " .. most)
-  local c = state().combo
-  ok(not (c and c.tricks:find("BACKFLIP", 1, true)), "no backflip scored")
+  eq(state().wheelie, "wheelie", "and the wheelie goes on")
 end)
 
-test("a hop with the stick still held back stays level, a ramp with the stick back flips", function()
+test("a hop is one push straight up: nothing turns the bike, whatever the stick does", function()
   local w = H.sim()
   w.step(30)
   w.rollTo(10)
@@ -77,33 +77,52 @@ test("a hop with the stick still held back stays level, a ramp with the stick ba
   end
   ok(w.st.airFrames > 5, "it hopped")
   ok(w.st.driver, "landed on the wheels")
-  ok(top < 50, "no flip off a hop: " .. top)
-  w.step(120, 0.5)
-  w.launch(10)
-  local frames = 0
-  while w.st.air and frames < 300 do
-    w.step(1, 0.5, 0, 0, frames < 70 and 1 or 0)
-    frames = frames + 1
-  end
-  local c = state().combo
-  ok(c and c.tricks:find("BACKFLIP", 1, true), "the ramp's backflip: " .. tostring(c and c.tricks))
+  ok(top < 1, "level all the way: " .. top)
+  eq(w.st.airPushes, 0, "not one turning push in the air")
 end)
 
-test("no speed cap ever: the mod has no gears", function()
+test("in the air the bike is the game's: off a ramp nothing is pushed, with the stick held any way", function()
+  for _, stick in ipairs({{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {0.7, 0.7}}) do
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(14)
+    local before = w.st.turnPushes
+    w.launch(9)
+    local frames = 0
+    while w.st.air and frames < 300 do
+      fake.pad_state.rb = frames % 40 < 20  -- (what was the roll button, too)
+      w.step(1, 0.5, 0, stick[1], stick[2])
+      frames = frames + 1
+    end
+    ok(frames > 60, "a real jump: " .. frames .. " frames")
+    eq(w.st.turnPushes, before, "nothing pushed in the air, stick " .. stick[1] .. " / " .. stick[2])
+    eq(w.st.hops, 0, "and no hop")
+    ok(w.st.driver, "landed as the game lands it")
+    eq(state().wheelie, nil, "no wheelie out of it")
+  end
+end)
+
+test("the mod has no gears and leaves the engine, the rider's seat and the game's speed alone", function()
   local w = H.sim()
   w.step(30)
   w.rollTo(25)
-  eq(w.st.cap, 0, "no cap on the ground")
+  for _ = 1, 50 do w.step(1, 1, 0, 0, 1) end
+  balance(w, 200)
   w.launch(8)
-  w.step(6, 0.5)
-  eq(w.st.cap, 0, "nor in the air")
-  for _ = 1, 30 do w.step(1, 1) end
-  eq(w.st.cap, 0, "nor on full throttle")
-  ok(not w.logged("gears"), "and the log says nothing of gears")
+  w.step(90, 0.5)
+  w.press("rs", 20, 0.5)
+  w.step(120, 1)
+  ok(next(w.st.others) == nil, "no native of the engine, the seat, the power or the game's speed is called")
+  for _, e in ipairs(fake.emitted) do
+    ok(e.name:find("^vicewheelie:"), "only the mod's own events go out: " .. e.name)
+    ok(not e.json:find("cap", 1, true) and not e.json:find("gear", 1, true), "and none speaks of a cap or a gear")
+  end
+  ok(not w.logged("gear"), "and the log says nothing of gears")
 end)
 
-test("the ride recorder writes what the bike did to bikelog-<model>.csv", function()
-  local w = H.sim({config = H.with({balance_assist = 0})})
+test("the ride recorder, switched on, writes what the bike did to bikelog-<model>.csv", function()
+  local w = H.sim({config = H.with({balance_assist = 0, record = true})})
   w.step(30)
   w.rollTo(8)
   for _ = 1, 50 do w.step(1, 1, 0, 0, 1) end
@@ -116,11 +135,19 @@ test("the ride recorder writes what the bike did to bikelog-<model>.csv", functi
   ok(text:find("^t_ms,dt_ms,mode,"), "with its header")
   local _, rows = text:gsub("\n", "\n")
   ok(rows > 100, "and the wheelie's frames: " .. rows)
-  ok(w.logged("Vice Bike: wheelie "), "and a line in the log for the wheelie")
+  -- every row has as many fields as the header
+  local head
+  for line in text:gmatch("[^\n]+") do
+    local _, commas = line:gsub(",", ",")
+    head = head or commas
+    eq(commas, head, "fields in a row")
+  end
+  ok(text:find(",wheelie,", 1, true) and text:find(",ride,", 1, true), "the wheelie and the ride before it")
+  ok(w.logged("Vice Wheelie: wheelie "), "and a line in the log for the wheelie")
 end)
 
 test("the recorder stays light: the file is saved at most once a minute and keeps about a thousand rows", function()
-  local w = H.sim({config = H.with({balance_assist = 100})})
+  local w = H.sim({config = H.with({balance_assist = 100, record = true})})
   local vh, saves, biggest = fake.mod_vh, {}, 0
   local write = vh.write_file
   vh.write_file = function(name, text)
@@ -147,18 +174,21 @@ test("the recorder stays light: the file is saved at most once a minute and keep
   ok(biggest > 300 and biggest <= 1202, "rows in the file: " .. biggest)
 end)
 
-test("record = false keeps no file", function()
-  local w = H.sim({config = H.with({record = false})})
+test("as the mod comes nothing is recorded: no file", function()
+  local w = H.sim()
   w.step(30)
   w.rollTo(8)
   for _ = 1, 50 do w.step(1, 1, 0, 0, 1) end
   balance(w, 120)
   w.step(600, 0.3)
   eq(fake.files["bikelog-akuma.csv"], nil)
+  for name in pairs(fake.files) do
+    ok(name == "config.lua" or name == "store.json", "only the mod's own two files: " .. name)
+  end
 end)
 
 test("nothing is learnt about which way a push turns the bike: the pitch push never turns round", function()
-  -- 0.2.0 took the game's own lean for its push's doing, turned the push round and threw the quad over
+  -- (an early version took the game's own lean for its push's doing, turned the push round and threw the quad over)
   local w = H.sim({kind = "quad", config = H.with({balance_assist = 100}),
     store = '{"tune":{"blazer4":{"sp":-1,"sy":-1,"sr":-1,"p":0.85,"y":0.79,"r":7.09}}}'})
   w.step(30)
@@ -169,10 +199,9 @@ test("nothing is learnt about which way a push turns the bike: the pitch push ne
     top = math.max(top, w.pitch())
   end
   local s = state()
-  eq(s.sign.p, 1, "the pitch push as it is")
-  eq(s.gain.p, 3, "and its strength")
   eq(s.wheelie, "wheelie", "the wheelie holds")
   ok(top < 55, "and the front never shoots up: " .. top)
+  ok(not w.st.badPush, "every push is a pitch push, taken as the mod means it")
 end)
 
 test("the hop is on R3, leaves Cross to the game, and can be turned off", function()
@@ -194,10 +223,10 @@ test("the hop is on R3, leaves Cross to the game, and can be turned off", functi
   eq(off.st.airFrames, 0, "hop = false: no hop")
 end)
 
--- In the game a push's place is given along the world's axes: 0.3.0 gave it in the bike's own, and the pitch push
--- pitched a bike that faced north, rolled one that faced east and pitched one that faced south the other way.
+-- In the game a push's place is given along the world's axes: given in the bike's own, the pitch push pitched a
+-- bike that faced north, rolled one that faced east and pitched one that faced south the other way.
 for _, heading in ipairs({0, 90, 180, 270, 37}) do
-  test("the wheelie holds and the backflip flips whichever way the bike faces: " .. heading .. " degrees", function()
+  test("the wheelie holds whichever way the bike faces: " .. heading .. " degrees", function()
     local w = H.sim({kind = "quad", heading = heading, config = H.with({balance_assist = 100})})
     w.step(30)
     w.rollTo(8)
@@ -207,21 +236,8 @@ for _, heading in ipairs({0, 90, 180, 270, 37}) do
       top, lean = math.max(top, w.pitch()), math.max(lean, math.abs(w.st.w.r), math.abs(w.st.w.y))
     end
     eq(state().wheelie, "wheelie", "the wheelie holds")
-    ok(top < 50, "the front stays down: " .. top)
+    ok(top > 15 and top < 50, "the front is up, and stays down: " .. top)
     ok(lean < 0.3, "no roll or yaw from the pitch push: " .. lean)
-    fake.reset()
-    w = H.sim({heading = heading})
-    w.step(30)
-    w.rollTo(12)
-    w.launch(10)
-    local frames = 0
-    while w.st.air and frames < 300 do
-      w.step(1, 0.5, 0, 0, frames < 70 and 1 or 0)
-      frames = frames + 1
-    end
-    ok(w.st.driver, "landed on the wheels")
-    local c = state().combo
-    ok(c and c.tricks:find("BACKFLIP", 1, true), "a backflip: " .. tostring(c and c.tricks))
   end)
 end
 
@@ -236,6 +252,5 @@ test("pushes that roll the bike instead of holding it are rested, not turned rou
     most = math.max(most, math.abs(w.st.w.r))
   end
   ok(w.logged("the pushes aren't holding the bike"), "the log says so")
-  eq(state().sign.p, 1, "nothing turned round")
   ok(most < 6, "and the roll they gave stays small: " .. most)
 end)
