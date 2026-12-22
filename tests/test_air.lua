@@ -402,3 +402,25 @@ test("thrown out and brought back: a whip to one side, a tabletop with R1", func
   local plain = names(false, 0)
   ok(not plain:find("WHIP", 1, true) and not plain:find("TABLETOP", 1, true), "a plain jump is neither: " .. plain)
 end)
+
+test("a flip with a spin in one jump is OFF-AXIS too, and a flip alone isn't", function()
+  local function names(x)
+    fake.reset()
+    local w = H.sim()
+    w.step(30)
+    w.rollTo(15)
+    w.launch(13)
+    local f = 0
+    while w.st.air and f < 300 do
+      local on = f < 80
+      w.step(1, 0, 0, on and x or 0, on and 1 or 0)
+      f = f + 1
+    end
+    ok(w.st.driver, "landed")
+    local c = state().combo
+    return c and c.tricks or ""
+  end
+  local both, one = names(1), names(0)
+  ok(both:find("FLIP", 1, true) and both:find("OFF-AXIS", 1, true), "both: " .. both)
+  ok(one:find("FLIP", 1, true) and not one:find("OFF-AXIS", 1, true), "one: " .. one)
+end)

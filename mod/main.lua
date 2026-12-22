@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.11.0"
+local VERSION = "0.12.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1278,6 +1278,10 @@ local function landTricks(a, airTime)
   if rolls > 0 then
     list[#list + 1] = {(MULTI[rolls] or (rolls .. "x ")) .. "BARREL ROLL", 850 * rolls ^ 1.4, "roll" .. rolls}
   end
+  -- two kinds of turn in one jump, or all three
+  if flips > 0 and halves > 0 and rolls > 0 then list[#list + 1] = {"TRIPLE THREAT", 1500, "three"}
+  elseif rolls > 0 and (flips > 0 or halves > 0) then list[#list + 1] = {"CORKSCREW", 600, "cork"}
+  elseif flips > 0 and halves > 0 then list[#list + 1] = {"OFF-AXIS", 500, "offaxis"} end
   -- thrown out to one side and brought back before landing: the nose (a whip), or the bike laid flat (a tabletop)
   if flips == 0 and halves == 0 and rolls == 0 then
     local y, r = (a.mostY or 0) / RAD, (a.mostR or 0) / RAD

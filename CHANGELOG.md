@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 (2026-12-21)
+
+- Bonuses for two turns in one jump: a flip with a spin is also OFF-AXIS, a flip or a spin with a barrel roll is also
+  a CORKSCREW, and all three together a TRIPLE THREAT. Each adds points and one more to the multiplier.
+
 ## 0.11.0 (2026-12-21)
 
 - Two moves for smaller jumps: a WHIP (throw the nose 35 degrees or more to one side and bring it back before
