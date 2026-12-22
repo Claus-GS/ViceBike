@@ -284,3 +284,30 @@ test("the stick held back since a hop stays ignored while it is also pushed to o
   for _ = 1, 12 do w.step(1, 0.5, 0, 0, 1) top = math.max(top, math.abs(w.st.w.p)) end
   ok(math.deg(top) < 60, "no flip from the hop's own pull: " .. math.deg(top))
 end)
+
+test("a spin off a ramp, nose up, stays flat and counts whole", function()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(15)
+  w.launch(12)
+  -- the nose 30 degrees up, as a ramp's lip leaves it
+  local h, p = math.atan(w.st.F.y, w.st.F.x), math.rad(30)
+  w.st.F = {x = math.cos(h) * math.cos(p), y = math.sin(h) * math.cos(p), z = math.sin(p)}
+  w.st.R = {x = math.sin(h), y = -math.cos(h), z = 0}
+  w.st.U = {x = -math.cos(h) * math.sin(p), y = -math.sin(h) * math.sin(p), z = math.cos(p)}
+  local lean, f, true_turn, was = 0, 0, 0, h
+  while w.st.air and f < 300 do
+    w.step(1, 0.4, 0, f < 75 and 1 or 0, 0)
+    local now = math.atan(w.st.F.y, w.st.F.x)
+    true_turn = true_turn + (now - was + math.pi) % (2 * math.pi) - math.pi
+    was = now
+    if f < 75 then lean = math.max(lean, math.deg(math.abs(math.asin(w.st.R.z)))) end
+    f = f + 1
+  end
+  ok(lean < 8, "leant over " .. lean)
+  ok(w.st.driver, "landed: " .. math.deg(w.st.lastTilt) .. ", " .. math.deg(w.st.lastYawErr))
+  local c = state().combo
+  local whole = math.floor(math.abs(math.deg(true_turn)) / 360 + 0.5) * 360
+  ok(whole >= 360 and c and c.tricks:find(tostring(whole), 1, true),
+    "it turned " .. math.deg(true_turn) .. ", counted " .. tostring(c and c.tricks))
+end)

@@ -47,14 +47,15 @@ return {
   hop_height_quad = 0.7,
 
   -- In the air: the left stick flips (back = backflip, forward = frontflip) and spins (left / right); with R1 held,
-  -- left / right rolls instead (a barrel roll). Let go of the stick and the bike stops turning.
+  -- left / right rolls instead (a barrel roll). Held, the turn builds up; let go, it carries on;
+  -- the other way slows it.
   air_control = true,
   pad_roll = "rb",            -- the button that turns left / right into a roll in the air
   flip_speed = 330,           -- degrees a second at the full stick
   spin_speed = 400,
   roll_speed = 360,
-  air_assist = true,          -- with the stick let go just before landing, the bike lines itself up with the way it
-                              -- is going, wheels down
+  air_assist = true,          -- with the stick let go just before landing, the bike turns wheels down, nose the way it
+                              -- is going; and flips and spins are kept level across
   landing_assist = true,      -- a clean landing is held steady for a moment, so the bike doesn't tip or wobble off
   stay_on = true,             -- the rider isn't thrown off by a hard landing from a trick (a bad one still bails)
   quad_flips = true,          -- quads flip and roll too (false: they only spin)

@@ -179,12 +179,17 @@ and the assist pulled a let-go turn to a whole one straight away.)
 The stick's smaller direction counts only from half the larger one (`AIR.straight`, since 0.9.6): pulled back and a
 third to one side is a straight flip, and a diagonal is both.
 
+Since 0.9.7 the rider steers a flip about the bike's side-to-side axis, a spin about the line straight up from the ground
+and a roll about its length (`AIR.together` turns those into the bike's own axes, `AIR.apart` back), so a spin is flat
+with the nose up too, and the trick counter counts the same three. With `air_assist` a small push brings the bike
+level across while it isn't rolled.
+
 With `air_assist`, the stick let go and under 0.8 s to the ground (from the height and the falling speed), the bike
 turns to its landing: no lean, nose along the way it travels and a little down along the way it falls. That is one
 turn about one axis (`AIR.toLanding`), from the way the bike really points, timed to end 0.1 s before the wheels touch
 and at most 450 degrees a second. There are two ways round: the one nearer to how it already turns is taken, the long
 one only if it fits in the time. So a flip well on its way is finished, and one just past upright is brought back.
-While the stick is held one way, the other ways are only trimmed, and only within 70 degrees of the landing.
+While a spin is still held, only the nose is brought level; while a flip or a roll is held, nothing is.
 
 **The landing.** On touching down the mod looks at the bike's lean from upright and how far its nose points from the
 way it goes. Under 45 and 50 degrees it is clean: the turns are counted (a flip is a whole turn give or take 50

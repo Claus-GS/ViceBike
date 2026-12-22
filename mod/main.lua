@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.9.6"
+local VERSION = "0.9.7"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1139,7 +1139,7 @@ local LAND_STEADY_MS = 300
 -- it; in the last FINISH seconds it turns the bike to its landing, to be there EARLY seconds before the wheels touch.
 -- Up to 0.9.2 the stick set the turning speed at once and a let-go turn was pulled to a whole one straight away.
 local AIR = {ACC = {p = 720, y = 900, r = 720}, BRAKE = 2, DRAG = 0.35, FINISH = 0.8, EARLY = 0.1, MOST = 450,
-  TRACK = 10}
+  TRACK = 10, LEVEL = 5}
 
 -- The stick pulled back is seldom straight back: in his recorded backflips it sat 0.35 to 0.4 to one side all the
 -- way, which twisted every flip at 80 degrees a second. So the smaller of the two only counts from SIDE of the larger,
@@ -1152,11 +1152,41 @@ function AIR.straight(sy, sx)
   return sy < 0 and -y or y, sx < 0 and -x or x
 end
 
+-- What the rider steers (a.spin) is a flip about the bike's own side-to-side axis (p), a spin about the line straight
+-- up from the ground (y) and a roll about its length (r). So a spin is flat however the bike sits, and a flip with a
+-- spin stays level across. Up to 0.9.6 the spin was about the bike's own up: off a ramp, nose 30 degrees up, half a
+-- turn leant it 60 degrees over (both of the bails in a recorded ride). together: those three as turning speeds about
+-- the bike's own axes, which is what steer pushes. apart: the other way round (LAST where it can't be told, with the
+-- bike on its side or its nose straight up).
+function AIR.together(m)
+  return {p = m.p + m.y * S.R.z, y = m.y * S.U.z, r = m.r + m.y * S.F.z}
+end
+function AIR.apart(w, last)
+  local y = last.y
+  if math.abs(S.U.z) > 0.3 then y = w.y / S.U.z end
+  return {p = w.p - y * S.R.z, y = y, r = w.r - y * S.F.z}
+end
+-- WANT with a share added that brings the bike level across (nothing once it lies well over).
+function AIR.level(want)
+  if math.abs(S.R.z) > 0.7 then return end
+  want.r = want.r + AIR.LEVEL * S.R.z * S.U.z
+  want.y = want.y - AIR.LEVEL * S.R.z * S.F.z
+end
+-- The turns of the jump so far, for the tricks: the bike's measured turning, told apart the same way.
+function AIR.count(a, dt)
+  local w, m = S.w, a.spin
+  if m then
+    local up = w.p * S.R.z + w.y * S.U.z + w.r * S.F.z  -- its turning about the line straight up
+    w = {p = w.p - m.y * S.R.z, y = up - m.p * S.R.z - m.r * S.F.z, r = w.r - m.y * S.F.z}
+  end
+  a.p, a.y, a.r = a.p + w.p * dt, a.y + w.y * dt, a.r + w.r * dt
+end
+
 -- The turning speeds (about the bike's own axes) that bring it from how it is now to its landing, wheels down and
--- nose along the way it flies, in LEFT seconds and at most MOST rad/s; and how far that is (radians). It is one turn
--- about one axis, worked out from the way the bike really points: up to 0.9.4 each axis went to its own nearest
--- whole turn, which after a flip and a spin together is not upright. Of the two ways round, the one the bike's
--- turning (SPIN) already goes is taken, so a flip well on its way is finished and one just begun is taken back.
+-- nose along the way it flies, in LEFT seconds and at most MOST rad/s. It is one turn about one axis, worked out
+-- from the way the bike really points: up to 0.9.4 each axis went to its own nearest whole turn, which after a flip
+-- and a spin together is not upright. Of the two ways round, the one the bike's turning (SPIN) already goes is
+-- taken, so a flip well on its way is finished and one just begun is taken back.
 function AIR.toLanding(spin, left, most)
   local F, R, U = S.F, S.R, S.U
   local hv = math.sqrt(S.vx * S.vx + S.vy * S.vy)
@@ -1180,7 +1210,7 @@ function AIR.toLanding(spin, left, most)
   local way, long = angle, angle - 2 * math.pi
   if -long / left < most * 0.85 and math.abs(long / left - now) < math.abs(angle / left - now) then way = long end
   local rate = clamp(way / left, -most, most)
-  return {p = axis.p * rate, y = axis.y * rate, r = axis.r * rate}, angle
+  return {p = axis.p * rate, y = axis.y * rate, r = axis.r * rate}
 end
 
 local function airStart(now, pad)
@@ -1285,7 +1315,7 @@ local function airTick(now, dt, car, pad, held)
   local a = S.air
   if not a then return end
   S.airFrames = S.airFrames + 1
-  a.p, a.y, a.r = a.p + S.w.p * dt, a.y + S.w.y * dt, a.r + S.w.r * dt
+  AIR.count(a, dt)
   if S.pos then a.maxZ = math.max(a.maxZ, S.pos.z) end
   if not cfg.air_control or S.noRot or S.wh or now < (S.quietUntil or 0) or now - a.since < AIR_CTRL_MS then
     return
@@ -1300,13 +1330,13 @@ local function airTick(now, dt, car, pad, held)
   local rollHeld = cfg.pad_roll ~= "" and held[cfg.pad_roll]
   local top = {p = cfg.flip_speed * RAD, y = cfg.spin_speed * RAD, r = cfg.roll_speed * RAD}
   -- the turning the rider has built up: from what the bike was doing when the control began
-  if not a.spin then a.spin = {p = S.w.p, y = S.w.y, r = S.w.r} end
+  if not a.spin then a.spin = AIR.apart(S.w, {p = 0, y = 0, r = 0}) end
   local push = {p = 0, y = 0, r = 0}
   if quadFlips and sy ~= 0 then push.p = sy end
   if sx ~= 0 then
     if rollHeld and quadFlips then push.r = sx else push.y = -sx end
   end
-  local want, quick = {}, {}
+  local quick = {}
   for _, ax in ipairs({"p", "y", "r"}) do
     local w = a.spin[ax]
     if push[ax] ~= 0 then
@@ -1316,18 +1346,27 @@ local function airTick(now, dt, car, pad, held)
       w = w * math.exp(-AIR.DRAG * dt)
     end
     a.spin[ax] = clamp(w, -top[ax], top[ax])
-    want[ax], quick[ax] = a.spin[ax], AIR.TRACK
+    quick[ax] = AIR.TRACK
   end
-  -- with the assist, near the ground with the stick let go, the bike turns to its landing
+  local want = AIR.together(a.spin)
+  -- with the assist, a bike that isn't rolled is kept level across, flips and spins and all
+  if cfg.air_assist and quadFlips and push.r == 0 and math.abs(a.spin.r) < 0.5 then AIR.level(want) end
+  -- with the assist, near the ground with the stick let go, the bike turns to its landing; while a spin is still
+  -- held only the nose comes level, and the spin stays flat
   if cfg.air_assist and toGround < AIR.FINISH then
-    local need, angle = AIR.toLanding(a.spin, math.max(toGround - AIR.EARLY, 0.12), AIR.MOST * RAD)
-    local free = push.p == 0 and push.y == 0 and push.r == 0
-    for _, ax in ipairs({"p", "y", "r"}) do
-      -- (while the rider still turns it one way, the other ways are only trimmed, and only near upright)
-      if push[ax] == 0 and (free or angle < 1.2) and (ax == "y" or quadFlips) then
-        a.spin[ax] = a.spin[ax] + (need[ax] - a.spin[ax]) * math.min(1, dt * 12)
-        want[ax], quick[ax] = a.spin[ax], 12
+    if push.p == 0 and push.y == 0 and push.r == 0 then
+      local need = AIR.toLanding(want, math.max(toGround - AIR.EARLY, 0.12), AIR.MOST * RAD)
+      for _, ax in ipairs({"p", "y", "r"}) do
+        if ax == "y" or quadFlips then
+          want[ax] = want[ax] + (need[ax] - want[ax]) * math.min(1, dt * 12)
+          quick[ax] = 12
+        end
       end
+      a.spin = AIR.apart(want, a.spin)
+    elseif push.p == 0 and push.r == 0 and quadFlips and S.U.z > 0.5 and math.abs(a.spin.p) < 1.5 then
+      a.spin.p = clamp(-S.pitch * 4, -1.5, 1.5)
+      want = AIR.together(a.spin)
+      AIR.level(want)
     end
   end
   local steerWant = {}

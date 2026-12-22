@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.7 (2026-12-21)
+
+- Flat spins: left / right in the air spins the bike about the line straight up from the ground, however its nose
+  points, so a spin off a ramp no longer tips it on its side. Up to 0.9.6 it was about the bike's own up: in a
+  recorded ride a spin off a ramp leant it over 40 and 77 degrees, and both ended in a bail.
+- With `air_assist` ("Level the bike before it lands") flips and spins are kept level across, and while a spin is
+  held near the ground the nose comes level.
+- The spin counted for the 180, 360, 540 is the turn about that line too.
+
 ## 0.9.6 (2026-12-21)
 
 - Straight flips: with the stick mostly back or forward, a little to one side no longer twists the flip (and a spin
