@@ -192,7 +192,8 @@ turn about one axis (`AIR.toLanding`), from the way the bike really points, time
 and at most 450 degrees a second. There are two ways round: the one nearer to how it already turns is taken, the long
 one only if it fits in the time. So a flip well on its way is finished, and one just past upright is brought back.
 With `ride_backwards` (since 0.10.0) a let-go spin on its way to within 45 degrees of a half turn lands backwards
-instead (`AIR.toBack`), and on the ground `AIR.fakie` holds the bike upright, starts no wheelie and keeps the combo
+instead (`AIR.toBack`; since 0.13.0 it chooses among the half turns the bike can still reach before the ground, so a
+spin let go late takes the 180 when the 360 is too far, and the spin is counted to match the way the bike landed), and on the ground `AIR.fakie` holds the bike upright, starts no wheelie and keeps the combo
 waiting while it rolls backwards (4 s at most). How the game's bikes roll backwards at speed hasn't been recorded yet.
 While a spin is still held, only the nose is brought level; while a flip or a roll is held, nothing is.
 
@@ -203,8 +204,9 @@ the combo is lost, and so it is when the rider comes off mid-trick. `stay_on` ke
 off (`SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` never) from take-off until 0.9 s after a clean landing; a bad landing gives
 the game its own rules back at once.
 
-With no whole turn made, the furthest the bike was thrown out counts if it came back to within 35 degrees: a WHIP from
-35 degrees of spin (300 points), a BIG WHIP from 75 (500), a TABLETOP from 40 degrees of roll (450).
+With no whole turn made, the furthest the stick threw the bike out counts if it came back to under half of that and
+under 30 degrees: a WHIP from 35 degrees of spin (300 points), a BIG WHIP from 75 (500), a TABLETOP from 40 degrees
+of roll (450).
 
 Two kinds of turn in one jump add a trick of their own: OFF-AXIS (flip and spin, 500), CORKSCREW (a roll with either,
 600), TRIPLE THREAT (all three, 1500).

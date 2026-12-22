@@ -25,7 +25,7 @@
 -- towards the turning speed it wants; how much turn a push gives is learnt in the air, where nothing else turns the
 -- bike, so it fits every bike and whatever the game makes of the numbers. A hop is one push straight up.
 
-local VERSION = "0.12.1"
+local VERSION = "0.13.0"
 local TAG = "Vice Bike"
 local MENU = "Vice Bike " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceBike.asi says in "vicebike:plugin"
@@ -1170,15 +1170,37 @@ function AIR.apart(w, last)
   if math.abs(S.U.z) > 0.3 then y = w.y / S.U.z end
   return {p = w.p - y * S.R.z, y = y, r = w.r - y * S.F.z}
 end
--- Whether a let-go spin is to land backwards (a 180, a 540; "expand on the tricks"): when it is on its way to within
--- 45 degrees of a half turn. Told from the turns so far, not from where the nose points: halfway round a flip that
--- points backwards too. A jump begun rolling backwards is the other way about: its half turn lands forwards.
+-- Whether a let-go spin is to land backwards (a 180, a 540; "expand on the tricks"). Told from the turns so far, not
+-- from where the nose points: halfway round a flip that points backwards too. The landings it can choose from are
+-- the half turns about where the spin is now; a jump begun rolling backwards is the other way about, its half turn
+-- lands forwards. Of those the bike can still get round to in the air it has left, it takes the one the spin is on
+-- its way to, and an odd half turn only from within 45 degrees of it (ODD_LESS: a whip let go a little late comes
+-- back, it doesn't land backwards). In reach: no further than it can turn before the ground, where turning round
+-- against its spin costs TURN_ROUND seconds of that spin, and NEAR_ENOUGH degrees short still lands. Up to 0.12.1
+-- what it could reach wasn't asked: a spin let go between a 180 and a 360 on a small jump went for the 360, didn't
+-- get there and was a bail. With none in reach, the nearest.
+AIR.ODD_LESS, AIR.TURN_ROUND, AIR.NEAR_ENOUGH = 90, 0.2, 30
 function AIR.toBack(a, left)
-  local half = (a.y + a.spin.y * math.min(left, 0.35)) / math.pi
-  local whole = math.floor(half + 0.5)
-  local near = math.abs(half - whole) < 1 / 4
-  if a.fromBack then return cfg.ride_backwards and not (whole % 2 == 1 and near) end
-  return cfg.ride_backwards and whole % 2 == 1 and near
+  local reach = AIR.MOST * RAD * math.max(left - 0.05, 0.05) + AIR.NEAR_ENOUGH * RAD
+  local to = a.y + a.spin.y * math.min(left, 0.35)
+  local near = math.floor(a.y / math.pi + 0.5)
+  local best, least
+  for pass = 1, 2 do
+    for k = near - 2, near + 2 do
+      local odd = k % 2 == 1
+      local back = odd ~= (a.rolledBack == true)
+      -- how far it is, and against the way it spins the turning round as well
+      local need = k * math.pi - a.y
+      if need * a.spin.y < 0 then need = math.abs(need) + math.abs(a.spin.y) * AIR.TURN_ROUND
+      else need = math.abs(need) end
+      if (cfg.ride_backwards or not back) and (pass == 2 or need <= reach) then
+        local cost = pass == 2 and need or math.abs(k * math.pi - to) + (odd and AIR.ODD_LESS * RAD or 0)
+        if not least or cost < least then best, least = back, cost end
+      end
+    end
+    if least then break end
+  end
+  return best == true
 end
 -- How fast the bike rolls along its nose (m/s, under zero: backwards).
 function AIR.rolling() return S.vx * S.F.x + S.vy * S.F.y end
@@ -1250,9 +1272,11 @@ local function airStart(now, pad)
   -- backflip. That pull doesn't count until the stick is let go once, or the jump turns out to be a big one.
   local pulled = stickY(pad) ~= 0 and (S.wh ~= nil or S.lift ~= nil or S.loopOut ~= nil or hopped or
     (S.whEndAt ~= nil and now - S.whEndAt < 400))
-  S.air = {since = now, p = 0, y = 0, r = 0, hopped = hopped, hopH = hopped and S.hopH or nil,
+  S.air = {since = now, p = 0, y = 0, r = 0, threw = {}, hopped = hopped, hopH = hopped and S.hopH or nil,
     lip = hopped and S.hopLip or false, maxZ = S.pos and S.pos.z or 0, fromZ = S.pos and S.pos.z or 0,
-    latch = pulled, fromBack = S.fakie ~= nil and AIR.rolling() < -1}
+    latch = pulled, rolled = math.abs(AIR.rolling()) > 1, rolledBack = AIR.rolling() < -1}
+  -- (out of a 180 that was ridden out: coming round again is a REVERT)
+  S.air.fromBack = S.fakie ~= nil and S.air.rolledBack
   S.airFrames = 0
   if cfg.stay_on then knockOff(S.me, true) end
 end
@@ -1262,7 +1286,11 @@ local function turns(acc, full, slack)
 end
 
 local MULTI = {"", "DOUBLE ", "TRIPLE ", "QUAD "}
-local function landTricks(a, airTime)
+-- ROUND: whether the bike landed the other way round than it took off (nil: not known). The spin is counted to
+-- match it, an odd number of half turns or an even one, where the count is within 60 degrees of that: a bike that
+-- lands backwards has done its 180, however early the count stopped (up to 0.12.1 a 180 on a small jump could score
+-- FAKIE with no 180).
+local function landTricks(a, airTime, round)
   local list = {}
   local flips = turns(a.p, 2 * math.pi, 50 * RAD)
   if flips > 0 then
@@ -1271,6 +1299,11 @@ local function landTricks(a, airTime)
       word .. flips}
   end
   local halves = turns(a.y, math.pi, 35 * RAD)
+  if round ~= nil then
+    local n = math.abs(a.y) / math.pi
+    local fit = round and 2 * math.floor(n / 2) + 1 or 2 * math.floor((n + 1) / 2)
+    if math.abs(fit - n) <= 1 / 3 then halves = fit end
+  end
   if halves > 0 then
     list[#list + 1] = {tostring(halves * 180), 220 * halves ^ 1.3, "spin" .. halves}
   end
@@ -1282,12 +1315,15 @@ local function landTricks(a, airTime)
   if flips > 0 and halves > 0 and rolls > 0 then list[#list + 1] = {"TRIPLE THREAT", 1500, "three"}
   elseif rolls > 0 and (flips > 0 or halves > 0) then list[#list + 1] = {"CORKSCREW", 600, "cork"}
   elseif flips > 0 and halves > 0 then list[#list + 1] = {"OFF-AXIS", 500, "offaxis"} end
-  -- thrown out to one side and brought back before landing: the nose (a whip), or the bike laid flat (a tabletop)
+  -- thrown out to one side and brought back before landing: the nose (a whip), or the bike laid flat (a tabletop).
+  -- Thrown by the stick (a bike a ramp sent crooked hasn't whipped), and brought back: to under half of how far it
+  -- went, and under 30 degrees.
   if flips == 0 and halves == 0 and rolls == 0 then
-    local y, r = (a.mostY or 0) / RAD, (a.mostR or 0) / RAD
-    if y >= 35 and y >= r and math.abs(a.y) < 35 * RAD then
+    local y, r = a.threw.y and (a.mostY or 0) / RAD or 0, a.threw.r and (a.mostR or 0) / RAD or 0
+    local function back(most, now) return math.abs(now) / RAD <= math.min(most / 2, 30) end
+    if y >= 35 and y >= r and back(y, a.y) then
       list[#list + 1] = y >= 75 and {"BIG WHIP", 500, "whip"} or {"WHIP", 300, "whip"}
-    elseif r >= 40 and math.abs(a.r) < 35 * RAD then
+    elseif r >= 40 and back(r, a.r) then
       list[#list + 1] = {"TABLETOP", 450, "tabletop"}
     end
   end
@@ -1312,10 +1348,13 @@ local function airLand(now)
   if hv > 2 and fl > 0.2 then
     yawErr = math.abs(wrap(math.atan(S.F.y, S.F.x) - math.atan(S.vy, S.vx)))
   end
+  -- (the other way round than it took off, where both ways are known)
+  local round
+  if hv > 2 and fl > 0.2 and a.rolled then round = (yawErr > math.pi / 2) ~= a.rolledBack end
   local back = cfg.ride_backwards and yawErr > 130 * RAD
   if back then yawErr = math.pi - yawErr end
   local clean = tilt < 45 * RAD and yawErr < 50 * RAD
-  local tricks = landTricks(a, airTime)
+  local tricks = landTricks(a, airTime, round)
   if (S.airSaid or 0) < 40 then
     S.airSaid = (S.airSaid or 0) + 1
     vh.log(string.format("%s: %.1f s in the air, turned %.0f / %.0f / %.0f degrees (flip / spin / roll), landed " ..
@@ -1338,7 +1377,7 @@ local function airLand(now)
   if #tricks == 0 and not a.hopped and airTime >= 0.6 then base = base + addTrick("AIR", airPts, "air")
   elseif #tricks > 0 and S.combo then S.combo.pts = S.combo.pts + math.floor(airPts) end
   -- landed rolling backwards, or brought round forwards again out of that
-  if back and not a.fromBack then base = base + addTrick("FAKIE", 300, "fakie")
+  if back and not a.rolledBack then base = base + addTrick("FAKIE", 300, "fakie")
   elseif a.fromBack and not back then base = base + addTrick("REVERT", 400, "revert") end
   S.fakie = back and {since = now} or nil
   if perfect and (#tricks > 0 or airTime >= 0.8) then
@@ -1399,6 +1438,8 @@ local function airTick(now, dt, car, pad, held)
     quick[ax] = AIR.TRACK
   end
   if push.p ~= 0 or push.y ~= 0 or push.r ~= 0 then a.back = nil end
+  if push.y ~= 0 then a.threw.y = true end
+  if push.r ~= 0 then a.threw.r = true end
   local want = AIR.together(a.spin)
   -- with the assist, a bike that isn't rolled is kept level across, flips and spins and all
   if cfg.air_assist and quadFlips and push.r == 0 and math.abs(a.spin.r) < 0.5 then AIR.level(want) end

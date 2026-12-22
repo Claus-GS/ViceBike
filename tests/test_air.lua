@@ -424,3 +424,41 @@ test("a flip with a spin in one jump is OFF-AXIS too, and a flip alone isn't", f
   ok(both:find("FLIP", 1, true) and both:find("OFF-AXIS", 1, true), "both: " .. both)
   ok(one:find("FLIP", 1, true) and not one:find("OFF-AXIS", 1, true), "one: " .. one)
 end)
+
+-- a jump off a lift of VZ with the stick to one side for so many frames, then let go: the tricks it scored ("" for
+-- none), and the sim
+local function spun(vz, frames, before)
+  fake.reset()
+  local w = H.sim()
+  w.step(30)
+  w.rollTo(15)
+  w.launch(vz)
+  if before then before(w) end
+  local f = 0
+  while w.st.air and f < 400 do w.step(1, 0, 0, f < frames and 1 or 0, 0) f = f + 1 end
+  local c = state().combo
+  return c and c.tricks or "", w
+end
+
+test("a spin let go anywhere between a 180 and a 360 on a small jump lands on the one it can reach", function()
+  -- (up to 0.12.1 it went for the 360 from 225 degrees on, however little air was left: from 40 frames on it came
+  -- back round as a whip, landed crooked for nothing, or was a bail)
+  for frames = 30, 54, 2 do
+    local tricks, w = spun(6, frames)
+    ok(w.st.driver, frames .. " frames: still on")
+    ok(tricks:find("180", 1, true) and tricks:find("FAKIE", 1, true), frames .. " frames: " .. tricks)
+  end
+end)
+
+test("a bike that lands backwards has its 180 counted, however short the jump", function()
+  local tricks, w = spun(4, 44)
+  ok(w.st.driver and w.st.s < 0, "backwards")
+  ok(tricks:find("180", 1, true) and tricks:find("FAKIE", 1, true), tricks)
+end)
+
+test("a whip is thrown by the stick: a bike that a ramp sent crooked and the assist straightened is none", function()
+  local tricks, w = spun(10, 0, function(w) w.st.w.y = 1.2 end)
+  ok(w.st.driver and w.st.s > 0, "landed forwards")
+  ok(not tricks:find("WHIP", 1, true), tricks)
+  ok(spun(10, 16):find("WHIP", 1, true), "the same jump with the stick is one")
+end)

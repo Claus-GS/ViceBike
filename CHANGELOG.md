@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0 (2026-12-22)
+
+The tricks of 0.10.0 to 0.12.0 gone over again, from sweeps of jumps in the tests' bike.
+
+- A let-go spin lands on the half turn it can still reach. Up to 0.12.1 a spin let go past 225 degrees went for the
+  360 however little air was left: on a small jump it came back round as a whip, landed crooked for nothing, or was
+  a bail. It now takes the 180 and lands backwards when the 360 is out of reach, and counts turning round against its
+  spin as the time it takes. In 756 swept jumps (spins, with and without a flip): 60 bails and 14 landings that
+  scored nothing, from 69 and 20, and none that got worse.
+- A bike that lands backwards has its 180 counted, and one that lands forwards its 360: the spin is counted to match
+  the way the bike landed. A 180 on a small jump could score FAKIE with no 180 (the count stopped at 133 degrees).
+- A WHIP and a TABLETOP have to be thrown by the stick and brought back to under half of how far they went (and under
+  30 degrees). A bike that a ramp sent crooked and the assist straightened scored a BIG WHIP, and one thrown 36
+  degrees and left at 34 a WHIP.
+- FAKIE is for a bike that turned round in the air: one already rolling backwards when it took off doesn't score it
+  again, and with the stick let go it is landed the way it rolls instead of being spun round.
+
 ## 0.12.1 (2026-12-21)
 
 - The kickstart's dial has no words any more: in its middle is the stick, a ring marked L3, with an arrow the way it has
