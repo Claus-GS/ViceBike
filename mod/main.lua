@@ -166,12 +166,13 @@ local BICYCLES = set({"aphid", "bmx", "cruiser", "crusher", "eboost", "erode", "
 local NOT_BIKES = set({"mobilityscooter", "wheelchair"})
 -- Motorbikes by name: the game's own word (IS_PED_ON_ANY_BIKE) was "no" for a Manchez and a Sanchez in a ride's log.
 -- A motorbike that isn't here is found by the way it rides (lookAgain) and kept in store.json ("bikes").
-local MOTORBIKES = set({"akuma", "avarus", "bagger", "bati", "bati2", "bf400", "carbonrs", "chimera", "cliffhanger",
-  "daemon", "daemon2", "defiler", "diablous", "diablous2", "double", "enduro", "esskey", "faggio", "faggio2",
-  "faggio3", "fcr", "fcr2", "gargoyle", "hakuchou", "hakuchou2", "hexer", "innovation", "lectro", "manchez",
-  "manchez2", "manchez3", "nemesis", "nightblade", "pcj", "powersurge", "ratbike", "reever", "rrocket", "ruffian",
-  "sanchez", "sanchez2", "sanctus", "shinobi", "shotaro", "sovereign", "stryder", "thrust", "vader", "vindicator",
-  "vortex", "wolfsbane", "zombiea", "zombieb"})
+local MOTORBIKES = set({"akuma", "alvinov1", "avarus", "bagger", "bati", "bati2", "bf400", "carbonrs", "chimera",
+  "cliffhanger", "daemon", "daemon2", "defiler", "diablous", "diablous2", "double", "enduro", "esskey", "faggio",
+  "faggio2", "faggio3", "fcr", "fcr2", "gargoyle", "hakuchou", "hakuchou2", "hexer", "innovation", "lectro",
+  "manchez", "manchez2", "manchez3", "nemesis", "nightblade", "nightblade2", "pcj", "powersurge", "pulsebike",
+  "ragno", "ratbike", "reever", "rrocket", "ruffian", "sanchez", "sanchez2", "sanctus", "sfb1000", "shinobi",
+  "shotaro", "sovereign", "sovereign107", "stryder", "thrust", "vader", "vindicator", "vortex", "wolfsbane",
+  "zombiea", "zombieb"})
 for _, n in ipairs(type(cfg.bike_models) == "table" and cfg.bike_models or {}) do
   if type(n) == "string" then MOTORBIKES[n:lower()] = true end
 end
