@@ -27,17 +27,20 @@ local function says(s)
 end
 local function tap(w, k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
 -- The rows that can be stood on, from the top, with the wheelie the mod carries and the hop on: 1 the top switch,
--- 2 the guide, 3 wheelies, 4 stoppies, 5 the difficulty, 6 the loop-out, 7 the hop, 8 its height, 9 the kickstart,
--- 10 the dial, 11 each wheelie's length, 12 Reset all settings, 13 Close.
+-- 2 balance wheelies, 3 the wheelie's start assist, 4 the stoppie's, 5 the difficulty, 6 the flip, 7 the hop, 8 its
+-- height, 9 the kickstart, 10 the dial, 11 each wheelie's length, 12 Reset all settings, 13 Close.
 local function open(w, row)
   fake.press("F11")
   w.step(3)
   for _ = 2, row or 1 do tap(w, "DOWN") end
 end
 
--- what the mod no longer has: none of it is on the page
+-- what the mod no longer has, and what its rows were called before: none of it is on the page
 local GONE = {"HOPS AND AIR TRICKS", "Flips and spins in the air", "Show trick score",
-  "Record rides (for tuning)", "Manual gears (Circle / Square)", "Number of gears", "Wheelie angle (degrees)"}
+  "Record rides (for tuning)", "Manual gears (Circle / Square)", "Number of gears", "Wheelie angle (degrees)",
+  "Game's own wheelie, the dial as a guide", "Wheelies (throttle + stick back)", "Stoppies (brake + stick forward)",
+  "Wheelie difficulty (1 - 10)", "Too far back flips you off", "Hop height (m)", "ENGINE",
+  "Kickstart: engine off until kicked", "Show the balance dial", "Show each wheelie's length"}
 
 test("F11 opens it, with everything on one page that fits the screen", function()
   -- as the mod comes: the wheelie the mod carries, with its settings
@@ -45,28 +48,52 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(10)
   open(w)
   for _, l in ipairs({"Vice Wheelie (everything)", "Longest wheelie 0 m, stoppie 0 m", "WHEELIES",
-    "Game's own wheelie, the dial as a guide", "Wheelies (throttle + stick back)", "Stoppies (brake + stick forward)",
-    "Wheelie difficulty (1 - 10)", "   5 of 10: normal (higher is harder)", "Too far back flips you off",
-    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "ENGINE", "Kickstart: engine off until kicked",
-    "Show the balance dial", "Show each wheelie's length", "Reset all settings", "Close (F11)"}) do
+    "Balance wheelies", "Wheelie start assist", "Stoppie start assist", "Difficulty",
+    "   5 of 10: normal (higher is harder)", "Flip over when too far back",
+    "BUNNY HOP", "Bunny hop (R3)", "Hop height", "KICKSTART", "Bikes need a kick to start",
+    "DISPLAY", "Balance dial", "Wheelie length", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   for _, l in ipairs(GONE) do ok(not label(l), "not on the page: " .. l) end
+  ok(not label("   The game's own wheelie, the dial as a guide"), "nor the line that says the balance wheelie is off")
   ok(not says("Vice Bike") and not says("Vice Shift") and not says("gear"), "and not a word of another mod or gears")
   onScreen()
-  -- with the guide: none of the carried wheelie's settings, and the page still fits
+  -- with the guide: none of the carried wheelie's settings, a line that says what the wheelie then is, and the
+  -- page still fits
   fake.reset()
   w = H.sim({config = H.GUIDE})
   w.step(10)
   open(w)
-  for _, l in ipairs({"Vice Wheelie (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
-    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Kickstart: engine off until kicked", "Show the balance dial",
-    "Close (F11)"}) do
+  for _, l in ipairs({"Vice Wheelie (everything)", "WHEELIES", "Balance wheelies",
+    "   The game's own wheelie, the dial as a guide", "BUNNY HOP", "Bunny hop (R3)", "Hop height", "KICKSTART",
+    "Bikes need a kick to start", "DISPLAY", "Balance dial", "Wheelie length", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
-  ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off") and
-    not label("Wheelies (throttle + stick back)"), "the carried wheelie's settings aren't shown with the guide on")
+  ok(not label("Difficulty") and not label("Flip over when too far back") and
+    not label("Wheelie start assist") and not label("Stoppie start assist"),
+    "the carried wheelie's settings aren't shown with the guide on")
   onScreen()
+end)
+
+test("Balance wheelies is ticked when the mod carries the wheelie, and not with the game's own", function()
+  -- (a tick is drawn as a small box in the menu's accent colour inside the row's box: counted on the page)
+  local function ticks()
+    local n = 0
+    for _, d in ipairs(fake.draws) do
+      if d.kind == "rect" and d.color == 0x1FCF96FF and d.w < 0.02 then n = n + 1 end
+    end
+    return n
+  end
+  local w = H.sim()
+  w.step(10)
+  open(w)
+  local carried = ticks()
+  fake.reset()
+  w = H.sim({config = H.GUIDE})
+  w.step(10)
+  open(w)
+  -- with the guide: balance wheelies unticked, and its three switches (both assists, the flip) not on the page
+  eq(carried - ticks(), 4, "one tick fewer for the switch itself, three for the rows that went")
 end)
 
 test("the line under the top switch says what the rider needs to know", function()
@@ -213,20 +240,29 @@ test("the difficulty slider moved in the menu sets the help and the liveliness, 
   ok(w.store():find('"wheelie_difficulty":3', 1, true), "kept")
 end)
 
-test("the guide is switched on in the menu, and the carried wheelie's settings go from the page", function()
+test("Balance wheelies switched off in the menu: the game's own wheelie, and its settings go from the page", function()
   local w = H.sim()
   w.step(10)
   open(w, 2)
+  ok(label("You hold the balance. Off: the game's own wheelie"), "the row says what it is")
   tap(w, "RETURN")
   w.step(2)
   ok(state().guide, "the guide is on")
   ok(w.store():find('"wheelie_guide":true', 1, true), "kept")
-  ok(not label("Wheelie difficulty (1 - 10)"), "no difficulty to set")
+  ok(not label("Difficulty") and not label("Wheelie start assist"), "no difficulty to set, no assists")
+  ok(label("   The game's own wheelie, the dial as a guide"), "and a line says what the wheelie now is")
   fake.press("F11")
   w.step(3)
   w.rollTo(8)
   for _ = 1, 90 do w.step(1, 1, 0, 0, 1) end
   eq(w.st.turnPushes, 0, "and from then on the mod pushes nothing")
+  -- and on again: the cursor is still on the row
+  open(w, 2)
+  tap(w, "RETURN")
+  w.step(2)
+  ok(not state().guide, "switched on again: the mod's wheelie")
+  ok(w.store():find('"wheelie_guide":false', 1, true), "kept")
+  ok(label("Difficulty") and label("Wheelie start assist"), "with its settings on the page again")
 end)
 
 test("Reset all settings puts every setting back and keeps the longest wheelies", function()
@@ -236,11 +272,11 @@ test("Reset all settings puts every setting back and keeps the longest wheelies"
   eq(state().level, 9, "as kept")
   -- (the hop is off: its height isn't on the page, and Reset is the eleventh row)
   open(w, 11)
-  ok(not label("Hop height (m)"), "the hop is off")
+  ok(not label("Hop height"), "the hop is off")
   tap(w, "RETURN")
   w.step(3)
   eq(state().level, 5, "the difficulty is back at 5")
-  ok(label("Hop height (m)"), "the hop is on again")
+  ok(label("Hop height"), "the hop is on again")
   ok(not w.store():find('"menu"', 1, true), "the menu's part of the store is gone")
   ok(w.store():find('"wheelie":140', 1, true), "the longest wheelie is still there")
   eq(state().best.wheelie, 140)
@@ -296,18 +332,30 @@ test("the foot of the menu says what the row under the cursor does", function()
   w.step(10)
   open(w)
   ok(label("The whole mod, on or off"), "the top switch: " .. tostring(says("whole mod")))
-  local want = {"The game's wheelie. The dial is only a guide",
-    "On: throttle + stick back lifts the front wheel", "On: brake + stick forward lifts the back wheel",
-    "Higher: less help and a livelier needle", "Off: the bike never goes over backwards",
-    "Hold the button to crouch, let go to hop", "How high a full hop goes",
-    "Hold R2 and flick the left stick top to bottom", "The round dial beside the bike in a wheelie",
+  local want = {"You hold the balance. Off: the game's own wheelie",
+    "Full throttle + stick back lifts the front wheel", "Hard brake + stick forward lifts the back wheel",
+    "Higher: less help and a livelier needle", "Off: the front only drops, the bike never flips",
+    "Hold the button to crouch, let go to hop", "How high a full hop goes, in metres",
+    "Hold the throttle: left stick up, then down", "The round dial beside the bike in a wheelie",
     "Its metres and your best, as a wheelie ends", "Every setting back to the config file's value", "Closes the menu"}
+  local last, close
   for i, line in ipairs(want) do
     tap(w, "DOWN")
     ok(label(line), "row " .. (i + 1) .. ": " .. line)
+    ok(#line <= 49, "short enough for the window's width: " .. line)
     for j, other in ipairs(want) do
       if j ~= i then ok(not label(other), "and only that one: " .. other) end
     end
+  end
+  -- the line is the page's last, straight under Close, in the menu's own pale green: a description, not a row
+  for _, d in ipairs(fake.draws) do
+    if d.kind == "text" and d.text == "Closes the menu" then last = d end
+    if d.kind == "text" and d.text == "Close (F11)" then close = d end
+  end
+  ok(last and close and last.y > close.y, "under Close")
+  eq(last.color, 0xC2ECDFFF, "pale green")
+  for _, d in ipairs(fake.draws) do
+    if d.kind == "text" then ok(d.y <= last.y, "and nothing of the page under it: " .. tostring(d.text)) end
   end
   onScreen()
   -- the mod switched off: the two rows that are left say what they do too

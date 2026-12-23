@@ -14,8 +14,13 @@ finished is gone.
   the kick goes from the top to the bottom only; the engine, kicked over, is kept running for a second and a half
   (the game's own start, asked for by the held throttle, otherwise takes it down once more); getting off a bike
   that wasn't started no longer starts it; a rider on the keyboard, the controller untouched as he gets on, has
-  the game's own start; and the first time ever that a rider sits on the throttle with the dial up, a line says
-  what the dial wants.
+  the game's own start; and the first time ever that a rider sits on the throttle without kicking, a note says
+  whose kickstart it is and that the menu switches it off.
+- The kick's display is the one the kickstart first had, with a straight lever: the word KICK, beside it a row of
+  dots from top to bottom with the lever on it (a bright dot, up and down with the left stick), and under them
+  LEFT STICK UP, THEN DOWN; AGAIN after a kick that didn't start it, HARDER in red after a slow stroke, and
+  STARTED, all of it green, as the engine fires. (Vice Bike's last one was a ring marked L3 with an arrow, no
+  words, the lever on an arc.)
 - Gone: air control and air tricks, the trick and combo score and the landing helps. In the air the bike is the
   game's.
 - As the mod comes, the wheelie is the balance wheelie the mod carries (Vice Bike came with the guide). The menu's
@@ -26,9 +31,13 @@ finished is gone.
 - New: with no controller the mod rides as the guide, since the balance wheelie needs a stick and triggers.
 - The ride recorder is off as the mod comes and is no longer in the menu: `record = true` in `config.lua` turns
   it on.
-- The menu says what each row does, in a line at its foot for the row under the cursor. The two rows that bring a
-  wheelie and a stoppie up are named for what they switch: "Wheelies (throttle + stick back)" and "Stoppies (brake
-  + stick forward)".
+- The menu's rows have short names under a heading each, and a line at the menu's foot says what the row under
+  the cursor does. WHEELIES: "Balance wheelies" (off: the game's own wheelie with the dial as a guide), "Wheelie
+  start assist", "Stoppie start assist", "Difficulty", "Flip over when too far back". BUNNY HOP: "Bunny hop", "Hop
+  height". KICKSTART: "Bikes need a kick to start". DISPLAY: "Balance dial", "Wheelie length".
+- Nothing of the mod's lies over the game's own screens: the menu shuts when the game is paused (the pause menu,
+  the map) and doesn't open over it, and over a pause or a screen faded to black the dial, the hop's bar, the
+  kick's display and a wheelie's length aren't drawn.
 - Switched off in its menu, the mod says so once in a run, the first time a bike is then got on.
 - `ViceWheelie.asi` is the mod's own plugin, with one job: it keeps the hop button (and the open menu's buttons)
   from the game, so R3 doesn't also look behind. It patches no code: it changes one address in the relay that

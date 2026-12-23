@@ -35,20 +35,28 @@ local function stroke(w, frames, throttle)
   w.step(2, throttle)
 end
 
--- the arrow on the dial: "up", "down", or nil for none; and the colour of the L3 in its middle
-local function arrow(w)
-  local way
+-- The kick's display, as it is on the screen just now: the word KICK, the line under it, and the lever's way, a row
+-- of small dots with the lever on it, a bigger dot. Of the lever: where it is on the row, from 1 at its top to -1 at
+-- its bottom, its colour, and how far it is off the row sideways.
+local WHITE, DIM, GREEN, RED = 0xFFFFFFFF, 0xFFFFFFA0, 0x6CF08AFF, 0xFF3B30FF
+local function display(w)
+  local v = {kick = w.text(function(d) return d.text == "KICK" end),
+    line = w.text(function(d) return d.font == 3 end), row = {}}
   for _, d in ipairs(fake.draws) do
-    if d.kind == "poly" then way = d.points[6] < d.points[2] and "up" or "down" end
+    if d.kind == "gradient" then
+      local dot = {x = d.x + d.w / 2, y = d.y + d.h / 2, h = d.h, color = d.from}
+      if d.from == 0xFFFFFFB0 then v.row[#v.row + 1] = dot else v.lever = dot end
+    end
   end
-  local t = w.text(function(d) return d.text == "L3" end)
-  local color = t and (t.color or type(t.style) == "number" and fake.text_styles[t.style + 1].color)
-  return way, color
+  table.sort(v.row, function(a, b) return a.y < b.y end)
+  if v.lever and #v.row > 1 then
+    local top, bottom = v.row[1], v.row[#v.row]
+    v.at = 1 - 2 * (v.lever.y - top.y) / (bottom.y - top.y)
+    v.off = math.abs(v.lever.x - top.x)
+  end
+  return v
 end
-local WHITE, GREEN, RED = 0xFFFFFFFF, 0x6CF08AFF, 0xFF3B30FF
-local function words(w)
-  return w.text(function(d) return type(d.text) == "string" and d.text:find("%a%a%a") end)
-end
+local function near(a, b) return a ~= nil and math.abs(a - b) < 0.02 end
 
 test("a bike the mod loads on is running: only one the rider gets on needs a kick", function()
   local w = H.sim()
@@ -59,22 +67,61 @@ test("a bike the mod loads on is running: only one the rider gets on needs a kic
   eq(w.st.engineCalls, 0, "not once asked for")
 end)
 
-test("getting on, the engine is off whatever is pressed; the throttle brings up the dial", function()
+test("getting on, the engine is off whatever is pressed; the throttle brings up the kick's display", function()
   local w = getOn()
   ok(state().kick, "a kickstart is waiting")
   ok(not w.st.engine, "the engine is off")
-  ok(not state().kick.shown and not w.has("L3"), "no dial until the throttle is touched")
+  ok(not state().kick.shown and not w.has("KICK"), "nothing shown until the throttle is touched")
   w.step(90, 1)
   ok(w.speed() < 0.5, "full throttle and the bike stands: " .. w.speed())
   ok(not w.st.engine, "still off")
-  ok(state().kick.shown and w.has("L3"), "the dial is up")
-  local way, color = arrow(w)
-  ok(way == "up" and color == WHITE, "the stick with an arrow up: " .. tostring(way))
-  ok(not words(w), "and no words")
+  ok(state().kick.shown, "the display is up")
+  local v = display(w)
+  ok(v.kick and v.kick.color == WHITE and v.kick.font == 2, "the word KICK, white, in Bahnschrift")
+  ok(v.line and v.line.text == "LEFT STICK UP, THEN DOWN" and v.line.color == DIM,
+    "and under it what to do: " .. tostring(v.line and v.line.text))
+  eq(state().kick.word, "LEFT STICK UP, THEN DOWN")
+  ok(v.kick.y < v.line.y, "the line is under the word")
+  ok(not w.has("L3"), "no L3 ring")
+  for _, d in ipairs(fake.draws) do ok(d.kind ~= "poly", "and no arrow") end
+end)
+
+test("the lever goes straight from the top to the bottom with the left stick", function()
+  local w = getOn()
+  w.step(20, 1)
+  local v = display(w)
+  eq(#v.row, 9, "its way is a row of nine dots")
+  for i, d in ipairs(v.row) do
+    ok(math.abs(d.x - v.row[1].x) < 1e-9, "one straight under the other: dot " .. i)
+    if i > 1 then ok(d.y > v.row[i - 1].y, "from the top down") end
+  end
+  ok(v.row[1].x > v.kick.x, "right of the word")
+  ok(v.row[#v.row].y + v.lever.h / 2 < v.line.y, "and over the line under it")
+  ok(near(v.at, 0) and v.off < 1e-9 and v.lever.color == WHITE, "the stick at rest: the lever in the middle: " ..
+    tostring(v.at))
   fake.pad_state.ly = 1
   w.step(3, 1)
-  eq(arrow(w), "down", "with the stick at the top the arrow points down")
-  fake.pad_state.ly = 0
+  v = display(w)
+  ok(near(v.at, 1) and v.off < 1e-9, "the stick up: the lever at the top: " .. tostring(v.at))
+  eq(state().kick.lever, 1)
+  fake.pad_state.ly = 0.5
+  w.step(1, 1)
+  v = display(w)
+  ok(near(v.at, 0.5) and v.off < 1e-9, "half way up: half way up the row: " .. tostring(v.at))
+  -- (slowly down, so that it is no kick)
+  for i = 1, 40 do
+    fake.pad_state.ly = 0.5 - 1.5 * i / 40
+    w.step(1, 1)
+    ok(display(w).off < 1e-9, "never off the row sideways")
+  end
+  v = display(w)
+  ok(near(v.at, -1), "the stick down: the lever at the bottom: " .. tostring(v.at))
+  -- and left or right moves nothing
+  fake.pad_state.ly, fake.pad_state.lx = 0, 1
+  w.step(3, 1)
+  v = display(w)
+  ok(near(v.at, 0) and v.off < 1e-9, "the stick to the side: the lever in the middle, on its row")
+  fake.pad_state.lx = 0
 end)
 
 test("until it is kicked over there is no wheelie and no hop, and nothing is kept from the game", function()
@@ -96,10 +143,15 @@ test("one quick stroke of the left stick, top to bottom, is a kick: the engine s
   stroke(w, 4)
   ok(w.st.engine, "kicked over: the engine runs")
   eq(w.st.dips, 1, "and the bike dipped under the kick")
-  local way, color = arrow(w)
-  ok(way == nil and color == GREEN and not words(w), "the dial is green, no arrow")
-  w.step(60, 1)
-  ok(not w.has("L3"), "the dial is gone within a second")
+  local v = display(w)
+  ok(v.kick.color == GREEN and v.lever.color == GREEN and near(v.at, -1), "KICK and the lever green, at the bottom")
+  ok(v.line.text == "STARTED" and v.line.color == GREEN, "and it says STARTED: " .. v.line.text)
+  eq(state().kick.word, "STARTED")
+  fake.pad_state.ly = 0
+  w.step(10, 1)
+  ok(near(display(w).at, -1), "the lever stays down while it says so")
+  w.step(50, 1)
+  ok(not w.has("KICK") and not w.has("STARTED"), "the display is gone within a second")
   w.step(60, 1)
   eq(state().kick, nil, "and the kickstart is over")
   ok(w.speed() > 3, "it drives: " .. w.speed())
@@ -112,7 +164,11 @@ test("one quick stroke of the left stick, top to bottom, is a kick: the engine s
   stroke(w, 4)
   ok(not w.st.engine, "one kick isn't enough this time")
   eq(state().kick.done, 1)
-  ok(arrow(w) == "up" and not words(w), "the arrow asks for another")
+  local line = display(w).line
+  ok(line.text == "AGAIN" and line.color == DIM, "it asks for another: " .. line.text)
+  ok(display(w).kick.color == WHITE, "KICK still white")
+  w.step(60, 0.6)
+  eq(display(w).line.text, "LEFT STICK UP, THEN DOWN", "and then says how once more")
   stroke(w, 4)
   ok(not w.st.engine, "nor two")
   stroke(w, 4)
@@ -128,7 +184,9 @@ test("a slow push of the stick is no kick, and nothing counts before the throttl
   stroke(w, 40)
   ok(not w.st.engine, "a slow stroke doesn't start it")
   eq(state().kick.done, 0)
-  ok(select(2, arrow(w)) == RED and not words(w), "the dial is red: too slow")
+  local v = display(w)
+  ok(v.line.text == "HARDER" and v.line.color == RED, "too slow: HARDER, in red: " .. v.line.text)
+  ok(v.kick.color == WHITE and v.lever.color == WHITE, "the rest as it was")
   stroke(w, 5)
   ok(w.st.engine, "a quick one does")
 end)
@@ -142,7 +200,7 @@ test("the kick goes from the top to the bottom: the stick thrown up from the bot
   w.step(3, 0.6)
   ok(not w.st.engine, "up is no kick")
   eq(state().kick.done, 0)
-  eq(arrow(w), "down", "the arrow now points down")
+  ok(near(display(w).at, 1), "the lever is at the top")
   fake.pad_state.ly = -1
   w.step(3, 0.6)
   ok(w.st.engine, "and down from there is")
@@ -225,12 +283,12 @@ test("the menu has the kickstart's switch: turned off while the engine waits, it
   ok(not w.st.engine)
   fake.press("F11")
   w.step(3)
-  ok(w.has("Kickstart: engine off until kicked"), "the row is there")
-  ok(w.has("Engine off: R2, then the left stick top to bottom"), "and the line under the top says why it stands")
-  -- (rows that can be stood on: 1 the top switch, 2 the guide, 3 wheelies, 4 stoppies, 5 the difficulty,
-  -- 6 the loop-out, 7 the hop, 8 its height, 9 the kickstart)
+  ok(w.has("KICKSTART") and w.has("Bikes need a kick to start"), "the row is there, under its own heading")
+  ok(w.has("Engine off: hold the throttle and kick it over"), "and the line under the top says why it stands")
+  -- (rows that can be stood on: 1 the top switch, 2 balance wheelies, 3 and 4 the two start assists, 5 the
+  -- difficulty, 6 the flip, 7 the hop, 8 its height, 9 the kickstart)
   for _ = 2, 9 do fake.key("DOWN", true) w.step(1) fake.key("DOWN", false) w.step(1) end
-  ok(w.has("Hold R2 and flick the left stick top to bottom"), "the foot of the menu says how")
+  ok(w.has("Hold the throttle: left stick up, then down"), "the foot of the menu says how")
   fake.key("RETURN", true) w.step(1) fake.key("RETURN", false) w.step(1)
   w.step(3)
   ok(w.st.engine, "switched off: the engine runs")
@@ -399,13 +457,13 @@ test("the kickstart says in the log what it does, and never floods it", function
   ok(lines <= 80, "no more than eighty lines in a run: " .. lines)
 end)
 
-test("the first time ever, a rider who sits on the throttle is told what the dial wants; never again", function()
+test("the first time ever, a rider who sits on the throttle is told whose kickstart it is; never again", function()
   local w = getOn()
   w.step(100, 1)
-  ok(not fake.noted("kick it over"), "not at once")
+  ok(not fake.noted("kickstart"), "not at once")
   w.step(100, 1)
-  ok(fake.noted("the engine is off. Left stick up, then flick it down to kick it over (F11: menu)"),
-    "told: " .. tostring(fake.last_note()))
+  eq(fake.last_note(), "Vice Wheelie kickstart: the F11 menu switches it off")
+  ok(#fake.last_note() <= 52, "short enough for a note's one line")
   local notes = #fake.notes
   w.step(400, 1)
   eq(#fake.notes, notes, "once")
@@ -416,14 +474,23 @@ test("the first time ever, a rider who sits on the throttle is told what the dia
   w = getOn({store = store})
   w.step(400, 1)
   ok(state().kick and not w.st.engine, "it waits for its kick")
-  ok(not fake.noted("kick it over"), "and says nothing: he has been told")
+  ok(not fake.noted("kickstart"), "and says nothing: he has been told")
   -- a rider who kicks it over at once is never told
   fake.reset()
   w = getOn(nil, 0)
   w.step(5, 0.6)
   stroke(w, 4)
   w.step(300, 1)
-  ok(not fake.noted("kick it over"), "no need")
+  ok(not fake.noted("kickstart"), "no need")
+  -- with no key for the menu the note names the pad's buttons, and with neither the config file
+  fake.reset()
+  w = getOn({config = H.with({key_menu = '""'})})
+  w.step(200, 1)
+  eq(fake.last_note(), "Vice Wheelie kickstart: the R1 + D-pad down menu switches it off")
+  fake.reset()
+  w = getOn({config = H.with({key_menu = '""', pad_menu = '""'})})
+  w.step(200, 1)
+  eq(fake.last_note(), "Vice Wheelie kickstart: config.lua switches it off")
 end)
 
 test("a bike that is gone from under him ends the kickstart, and is no mark against it", function()

@@ -173,9 +173,13 @@ R3 is also the game's look-behind camera. The mod asks the game not to look back
 
 A motorbike or a quad the rider is seen getting on (on foot one frame, in its driver's seat later) at a standstill
 has its engine turned off: `SET_VEHICLE_ENGINE_ON(vehicle, false, true, true)`, on every frame, since the game
-starts it again by itself otherwise. The throttle brings up the kick's dial (`KICK.draw`: no words, a ring marked
-L3 and an arrow), and the left stick is the lever: at its top, then at its bottom no more than 320 ms later, is a
-kick (`KICK.tick`). A bike already ridden this run takes one, a new one one to three at random. On the last kick the
+starts it again by itself otherwise. The throttle brings up the kick's display where the balance dial sits
+(`KICK.draw`): the word KICK, beside it the lever's way, a straight row of dots from top to bottom with the lever
+on it, a bright dot that goes where the stick goes, and under them what to do (`KICK.says`: LEFT STICK UP, THEN
+DOWN; AGAIN after a kick that didn't start it; HARDER, in red, after a stroke too slow to be one; STARTED, all of
+it green, as the engine fires). Its lettering is Bahnschrift, ViceHook's fonts 2 and 3. The left stick is the
+lever: at its top, then at its bottom no more than 320 ms later, is a kick (`KICK.tick`). A bike already ridden
+this run takes one, a new one one to three at random. On the last kick the
 engine is turned on, and for 1.5 s more the game is asked on every frame to keep it on: the throttle, held all the
 while, has asked the game for a start of its own, which otherwise runs on after the kick and takes the engine
 through its starter once more. Each kick is one small push down on the bike (`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`).
@@ -186,7 +190,9 @@ throttle with its engine "off" is given up on (twice, and the kickstart is off f
 Getting off a bike that wasn't started leaves its engine off and free to start by itself; switching the mod or the
 kickstart off under the rider starts it. With no controller, or one nobody has touched in the quarter of a minute
 before getting on (a rider on the keyboard), there is no kickstart: its lever is a stick. Until the kick there are
-no wheelies and no hops, and no button is kept from the game.
+no wheelies and no hops, and no button is kept from the game. The first time ever that a rider sits on the throttle
+without kicking, a note says whose kickstart it is and that the menu switches it off (`KICK.hint`; a note is one
+line of some fifty letters).
 
 ## Which vehicles
 
@@ -250,19 +256,28 @@ closes it touches nothing.
 If the runner doesn't read the pad through SDL 3 there is no line to join: the plugin says so in `ViceHook.log`
 after two minutes, the menu says the hop button isn't kept, and everything else works.
 
-## The pause, the menu and Vice Bike
+## The game's own screens, the menu and Vice Bike
 
-The game's own clock standing still for 150 ms is a pause: the buttons go back to the game and nothing runs. With
-the mod switched off in the menu, on foot or in a car it keeps no button either (anything the mod holds, a button
-or an engine, is given back the moment it stops using it). Switched off, it says so once in a run, the first time
-the rider is then seen getting on a bike: the menu opens with its cursor on that switch, and a slip there would
-otherwise never be noticed.
+Nothing of the mod's lies over the game's own screens. The game's own clock standing still for 150 ms is a pause
+(the pause menu, the map): the buttons go back to the game, nothing runs and nothing is drawn, and the mod's menu,
+if it was open, is shut (`DIAL.menuShut`) and stays shut until it is opened again with the game running; its key
+and the pad's buttons don't open it over a pause. A screen faded to black (a respawn, a shop, a mission's cut:
+`CAM::IS_SCREEN_FADED_OUT`, asked every 150 ms, `DIAL.fade`) is drawn over by nothing either: no dial, no hop bar,
+no kick's display, and a wheelie's result from before the fade doesn't come back after it.
+
+With the mod switched off in the menu, on foot or in a car it keeps no button either (anything the mod holds, a
+button or an engine, is given back the moment it stops using it). Switched off, it says so once in a run, the first
+time the rider is then seen getting on a bike: the menu opens with its cursor on that switch, and a slip there
+would otherwise never be noticed.
 
 The menu is a ViceHook window with colours of its own (sea green). What it changes is kept in `store.json`
-(`menu`) on top of `config.lua`. ViceHook's window draws with the mod's own `vh.draw`, so `DIAL.window()` stands
-in for `vh.draw.text` and `vh.draw.rect` while it draws: the rows come out in Impact, and the row under the cursor
-is known (its highlight is drawn just before its label), which is what the line at the menu's foot, saying what
-that row does, goes by (`DIAL.tip`).
+(`menu`) on top of `config.lua`. Its rows have short names that say what a thing is ("Balance wheelies", "Wheelie
+start assist", "Bikes need a kick to start") under a heading each (WHEELIES, BUNNY HOP, KICKSTART, DISPLAY), and
+what a row does is said in one line at the menu's foot for the row under the cursor (`DIAL.TIPS`, `DIAL.tip`).
+ViceHook's window draws with the mod's own `vh.draw`, so `DIAL.window()` stands in for `vh.draw.text` and
+`vh.draw.rect` while it draws: the rows come out in Impact, and the row under the cursor is known (its highlight
+is drawn just before its label), which is what that line goes by. "Balance wheelies" is `wheelie_guide` the other
+way round: ticked, the mod carries the wheelie.
 
 Vice Bike, the mod this one grew out of, moves the same bikes and has the same menu keys. It says every half
 second that it is there (`vicebike:alive`). While it is switched on Vice Wheelie leaves the bike to it, so the two
@@ -286,8 +301,8 @@ such recordings.
 `tests/support/bikesim.lua`, a small rigid-body bike: it rolls along its nose, pitches up about either wheel with
 gravity pulling it back down, flies, and takes the mod's pushes as changes of velocity (stronger or weaker on
 request, for a game that makes more or less of them), and has an engine that can be off. The tests ride it:
-wheelies at each difficulty, stoppies, hops, the kickstart, the guide, the menu, the events, a rider with no
-controller, Vice Bike beside it.
+wheelies at each difficulty, stoppies, hops, the kickstart, the guide, the menu, the game's own screens (a pause,
+a fade), the events, a rider with no controller, Vice Bike beside it.
 
 `plugin/test/hook_test.cpp` builds the plugin's source for the host with a stub `windows.h` and plays the line at
 `SDL_GetGamepadButton`: ViceHook's hook, other plugins that hook over the jump or put a bare filter into a relay,
