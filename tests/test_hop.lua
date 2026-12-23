@@ -239,3 +239,92 @@ test("R3 is kept from the game only while the mod has a use for it", function()
   w.step(30)
   eq(w.st.hide, 0, "on foot: nothing kept")
 end)
+
+-- The stick at LY (over zero: pulled back) for FRAMES, on THROTTLE and BRAKE.
+local function stick(w, ly, frames, throttle, brake, lx) w.step(frames, throttle or 0.5, brake or 0, lx or 0, ly) end
+local function flick(w, throttle, brake)
+  stick(w, 1, 4, throttle, brake)
+  stick(w, 0, 2, throttle, brake)
+  stick(w, -1, 4, throttle, brake)
+  stick(w, 0, 1, throttle, brake)
+end
+local function rolling(opts, v)
+  fake.reset()
+  local w = H.sim(opts)
+  w.step(30)
+  w.rollTo(v or 10)
+  return w
+end
+
+test("the left stick flicked from bottom to top is a full hop, on every kind of bike and at any throttle", function()
+  for kind, height in pairs({motorbike = 1.1, bicycle = 1.0, quad = 0.7}) do
+    for _, throttle in ipairs({0, 0.5, 1}) do
+      local w = rolling({kind = kind}, 8)
+      flick(w, throttle)
+      ok(w.st.hops == 2, kind .. " at " .. throttle .. " throttle: one hop, " .. w.st.hops .. " pushes")
+      local top = peak(w, 120)
+      ok(math.abs(top - height) < 0.25, kind .. " at " .. throttle .. " throttle: " .. top)
+      ok(w.st.driver, "still on")
+      eq(w.st.hops, 2, "and only the one")
+    end
+  end
+end)
+
+test("a second flick after landing hops again, and R3 still hops", function()
+  local w = rolling()
+  flick(w)
+  w.step(120, 0.5, 0, 0, 0)
+  flick(w)
+  w.step(120, 0.5, 0, 0, 0)
+  eq(w.st.hops, 4, "two hops")
+  w.press("rs", 30, 0.5)
+  w.step(4, 0.5)
+  eq(w.st.hops, 6, "and R3")
+end)
+
+test("what isn't a flick doesn't hop: slow, top to bottom, half way, round the rim, let go", function()
+  local w = rolling()
+  stick(w, 1, 10) stick(w, 0, 14) stick(w, -1, 10)
+  eq(w.st.hops, 0, "slow")
+  stick(w, 0, 30) stick(w, -1, 4) stick(w, 0, 1) stick(w, 1, 4) stick(w, 0, 30)
+  eq(w.st.hops, 0, "top to bottom")
+  stick(w, 1, 4) stick(w, 0, 1) stick(w, -0.5, 6) stick(w, 0, 30)
+  eq(w.st.hops, 0, "half way, as a stick let go can swing past its middle")
+  stick(w, 1, 3) stick(w, 0, 3, 0.5, 0, 1) stick(w, -1, 4)
+  eq(w.st.hops, 0, "round the rim")
+end)
+
+test("the flick is left alone in a wheelie and just after it, and on the brake", function()
+  for _, guide in ipairs({false, true}) do
+    local w = rolling({config = H.with({wheelie_guide = guide})}, 8)
+    for i = 1, 90 do
+      if guide then w.st.pitch, w.st.w.p = math.min(38, i * 3) * math.pi / 180, 0 end  -- (the game's own wheelie)
+      stick(w, 1, 1, 1)
+    end
+    eq(state().wheelie, "wheelie", "up")
+    stick(w, 0, 1, 0.3) stick(w, -1, 60, 0)  -- pushed hard forward to bring the front down
+    eq(w.st.hops, 0, "the front is brought down, no hop, guide " .. tostring(guide))
+  end
+  local w = rolling(nil, 15)
+  flick(w, 0, 0.8)
+  w.step(30, 0, 0.8, 0, -1)
+  eq(w.st.hops, 0, "the brake with the stick forward is a stoppie")
+end)
+
+test("no flick in the air, nor one begun there and ended on the ground", function()
+  local w = rolling()
+  w.launch(4)
+  w.step(20, 0.5)
+  while w.st.air do stick(w, w.st.v.z < -3.7 and 1 or 0, 1) end
+  stick(w, -1, 4)
+  eq(w.st.hops, 0, "nothing")
+end)
+
+test("hop_flick = false, or the hop off: the stick is only a stick", function()
+  for _, k in ipairs({"hop_flick", "hop"}) do
+    local w = rolling({config = H.with({[k] = false})})
+    flick(w)
+    w.step(5, 0.5)
+    eq(w.st.hops, 0, k .. " off")
+  end
+end)

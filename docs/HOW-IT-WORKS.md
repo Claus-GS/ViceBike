@@ -166,6 +166,12 @@ it, kept for each model in `store.json` (`hop`): in the stand-in, a game that gi
 the full height by the third hop. The log says the first three corrections. Only a hop from flat ground counts: on
 a ramp the ramp lifts the bike too, and its lift was once taken for the push.
 
+The left stick flicked from its bottom to its top (`FLICK`, `hop_flick`) asks for a full hop at once: both ends past
+0.7, 180 ms at most between them, never more than 0.6 to a side on the way. The stick's other jobs come first: no
+flick counts with a wheelie or a stoppie up or ended in the last 0.4 s (forward brings the front down), on the
+brake (a stoppie), in the air, or until the kickstart is done with the engine (1.5 s after it fires). On the
+throttle the flick's own pull can start a wheelie, so one younger than 0.25 s doesn't stop it.
+
 R3 is also the game's look-behind camera. The mod asks the game not to look back while the hop is on
 (`DISABLE_CONTROL_ACTION`), but the game doesn't always listen: that is what the plugin is for.
 
@@ -212,7 +218,7 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
                                         200 ms. When they stop (the game paused, the mod off or failed) the
                                         buttons are the game's again after 0.4 s.
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
-    plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.0.0", "hooked": bool}
+    plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.1.0", "hooked": bool}
 
 The plugin filters what the game reads from `SDL_GetGamepadButton`: a held button whose bit is set comes back as
 not pressed. ViceHook hooks that function itself with MinHook: a 5-byte jump at its start leads to a relay

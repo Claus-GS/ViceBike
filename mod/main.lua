@@ -13,7 +13,8 @@
 --     back end the bike loops out; off the front end the front comes down. A stoppie is the same the other way round.
 --   * Or the game's own wheelie with the dial as a guide (wheelie_guide): the mod pushes nothing, the needle is the
 --     bike's real angle and the green is the best angle for the speed.
---   * A bunny hop on a button: hold to preload, let go to pop. From a wheelie too, and at a ramp's lip for more air.
+--   * A bunny hop: the left stick flicked from its bottom to its top, or a button: hold to preload, let go to pop
+--     (the button from a wheelie too). At a ramp's lip for more air.
 --   * A kickstart: the engine of a motorbike or a quad the rider gets on is off until it is kicked over, the left
 --     stick taken from its top to its bottom in one quick stroke. A switch in the menu.
 --
@@ -23,7 +24,7 @@
 -- how fast the bike turns from where its nose and its top point frame by frame, and pushes it towards the angle the
 -- needle asks for. A hop is one push straight up. In the air the bike is the game's.
 
-local VERSION = "1.0.0"
+local VERSION = "1.1.0"
 local TAG = "Vice Wheelie"
 local MENU = "Vice Wheelie " .. VERSION
 local PLUGIN_PROTOCOL = 1   -- what ViceWheelie.asi says in "vicewheelie:plugin"
@@ -35,7 +36,8 @@ local DEFAULTS = {
   wheelie_guide = false, wheelie_assist = true, stoppie_assist = true, wheelie_difficulty = 5,
   balance_difficulty = 1.0, balance_assist = 30, balance_point = 32, balance_point_bicycle = 32,
   balance_point_quad = 30, loop_out = true, soft_set_down = true,
-  hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
+  hop = true, hop_flick = true,
+  pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   kickstart = true,
   hud = true, readout = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
@@ -252,6 +254,8 @@ local S = {
   btn = {}, keyHop = false,
   -- the wheelie (or stoppie) and its dial, what comes after it, the hop
   wh = nil, setDown = nil, lift = nil, loopOut = nil, hop = nil, hopPush = nil, lastHopAt = -10000,
+  -- the stick's flick: when it was last at its bottom, and when a wheelie or a stoppie was last ridden
+  lowAt = nil, ridWhAt = nil,
   -- whose wheelie it is: the game's own with the dial as a guide (true), or the one the mod carries; and when a
   -- controller was last read
   guide = nil, padAt = nil,
@@ -891,21 +895,59 @@ local HOP_FRAMES = 2
 -- was taken for the push (recorded: "asked for 5.2 m/s up and got 8.7", climbing at 10), and the next hops were low.
 local HOP_FLAT = 1
 
-local function hopTick(now, car, downNow, wasDown)
+-- The hop's other way in: the left stick flicked from its bottom to its top, a full hop at once. The stick has other
+-- jobs, so it only counts when it is none of them:
+--   * quick: from the last moment at the bottom to the first at the top in STROKE_MS, and straight through the middle
+--     (a sweep round the rim is steering);
+--   * not in a wheelie or a stoppie, nor just out of one: there forward brings the front down. (One younger than
+--     YOUNG_MS is only what the flick's own pull at the bottom started on the throttle, and doesn't count);
+--   * not on the brake (forward is a stoppie), not in the air, and not in the kickstart or straight after it.
+local FLICK = {FAR = 0.7, SIDE = 0.6, STROKE_MS = 180, YOUNG_MS = 250, AFTER_MS = 400}
+
+-- True on the frame the flick is made.
+function FLICK.tick(now, pad, brake)
+  if S.wh and now - S.wh.since > FLICK.YOUNG_MS then S.ridWhAt = now end
+  local inAir = S.inAir and not (S.airSince and (now - S.airSince) / 1000 <= COYOTE)
+  if not (cfg.hop and cfg.hop_flick and pad) or S.kick or S.hop or inAir or brake > 0.15
+     or now - (S.ridWhAt or -1e9) < FLICK.AFTER_MS or math.abs(tonumber(pad.lx) or 0) > FLICK.SIDE then
+    S.lowAt = nil
+    return false
+  end
+  local y = stickY(pad)  -- (over zero: pulled back, the bottom)
+  if y >= FLICK.FAR then
+    S.lowAt = now
+  elseif y <= -FLICK.FAR and S.lowAt then
+    local quick = now - S.lowAt <= FLICK.STROKE_MS
+    S.lowAt = nil
+    return quick
+  end
+  return false
+end
+
+-- The hop itself, asked for: CHARGE is how much of its preload it has, 0 to 1.
+function FLICK.pop(now, charge)
+  local justLeft = S.airSince and (now - S.airSince) / 1000 <= COYOTE
+  if (not S.inAir or justLeft) and now - S.lastHopAt > 350 and now >= (S.quietUntil or 0) then
+    local h = cfg[S.kind.hopKey] * (HOP_MIN + (1 - HOP_MIN) * charge)
+    local vz = math.sqrt(2 * G * h)
+    local add = justLeft and vz * 0.75 or vz  -- off a lip: on top of what the ramp gave
+    S.hopPush = {left = HOP_FRAMES, each = add * S.hopGain / HOP_FRAMES, want = add, fromVz = S.vz, at = now,
+      h = h, frames = 0, best = S.vz, flat = not justLeft and math.abs(S.vz) < HOP_FLAT}
+    S.lastHopAt = now
+  end
+end
+
+local function hopTick(now, car, downNow, wasDown, flicked)
   if downNow and not wasDown then S.hop = {since = now} end
   if S.hop and downNow then S.hop.charge = clamp((now - S.hop.since) / 1000 / HOP_CHARGE, 0, 1) end
   if S.hop and not downNow and wasDown then
     local charge = S.hop.charge or 0
     S.hop = nil
-    local justLeft = S.airSince and (now - S.airSince) / 1000 <= COYOTE
-    if (not S.inAir or justLeft) and now - S.lastHopAt > 350 and now >= (S.quietUntil or 0) then
-      local h = cfg[S.kind.hopKey] * (HOP_MIN + (1 - HOP_MIN) * charge)
-      local vz = math.sqrt(2 * G * h)
-      local add = justLeft and vz * 0.75 or vz  -- off a lip: on top of what the ramp gave
-      S.hopPush = {left = HOP_FRAMES, each = add * S.hopGain / HOP_FRAMES, want = add, fromVz = S.vz, at = now,
-        h = h, frames = 0, best = S.vz, flat = not justLeft and math.abs(S.vz) < HOP_FLAT}
-      S.lastHopAt = now
-    end
+    FLICK.pop(now, charge)
+  end
+  if flicked then
+    S.lift = nil  -- (the front the flick's pull began to bring up)
+    FLICK.pop(now, 1)
   end
   local hp = S.hopPush
   if hp then
@@ -1723,7 +1765,7 @@ local function tick(now, dt)
   if S.plugin then sendState(now, hideMask()) end
 
   S.pcUsed = false
-  hopTick(now, car, hopDown, hopWas)
+  hopTick(now, car, hopDown, hopWas, FLICK.tick(now, pad, brake))
   -- (in the air the bike is the game's: only a wheelie that is on is looked at, for how long it has been off the
   -- ground)
   if not afterWheelie(now, dt, car) and (not S.inAir or S.wh) then
@@ -1752,7 +1794,7 @@ DIAL.TIPS = {
   {"Stoppie start assist", "Hard brake + stick forward lifts the back wheel"},
   {"Difficulty", "Higher: less help and a livelier needle"},
   {"Flip over when too far back", "Off: the front only drops, the bike never flips"},
-  {"Bunny hop", "Hold the button to crouch, let go to hop"},
+  {"Bunny hop", "Flick left stick up, or hold the button, let go"},
   {"Hop height", "How high a full hop goes, in metres"},
   {"Bikes need a kick to start", "Hold the throttle: left stick up, then down"},
   {"Balance dial", "The round dial beside the bike in a wheelie"},
@@ -2030,6 +2072,7 @@ end
 
 S.helloAt = vh.ticks()
 vh.emit("vicewheelie:hello", {})
-vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), kickstart %s, %s opens the menu", TAG, VERSION,
+vh.log(string.format("%s %s loaded: hop on %s (bicycles %s)%s, kickstart %s, %s opens the menu", TAG, VERSION,
   PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",
+  cfg.hop_flick and " and on the left stick's flick" or "",
   cfg.kickstart and "on" or "off", cfg.key_menu ~= "" and cfg.key_menu or "no key"))

@@ -513,3 +513,20 @@ test("the menu open while the engine waits: its buttons are kept from the game, 
   w.step(3)
   eq(w.st.hide, 0, "and none again when it shuts")
 end)
+
+test("the kick's stroke, and the stick thrown back up after it, is no hop; once the engine runs a flick is", function()
+  local w = getOn()
+  w.step(5, 0.6)
+  stroke(w, 4)
+  ok(state().kick.started, "started")
+  fake.pad_state.ly = 1  -- straight from the bottom to the top again
+  w.step(6, 0.6)
+  eq(w.st.hops, 0, "no hop as the bike starts")
+  fake.pad_state.ly = 0
+  w.step(150, 0.6)
+  fake.pad_state.ly = -1
+  w.step(4, 0.6)
+  fake.pad_state.ly = 1
+  w.step(4, 0.6)
+  eq(w.st.hops, 2, "later a flick hops")
+end)

@@ -335,7 +335,7 @@ test("the foot of the menu says what the row under the cursor does", function()
   local want = {"You hold the balance. Off: the game's own wheelie",
     "Full throttle + stick back lifts the front wheel", "Hard brake + stick forward lifts the back wheel",
     "Higher: less help and a livelier needle", "Off: the front only drops, the bike never flips",
-    "Hold the button to crouch, let go to hop", "How high a full hop goes, in metres",
+    "Flick left stick up, or hold the button, let go", "How high a full hop goes, in metres",
     "Hold the throttle: left stick up, then down", "The round dial beside the bike in a wheelie",
     "Its metres and your best, as a wheelie ends", "Every setting back to the config file's value", "Closes the menu"}
   local last, close

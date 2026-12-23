@@ -20,7 +20,8 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 - **Each wheelie's length** shows when it is over, with your longest so far, or NEW BEST.
 - **Or the game's own wheelie, with the dial as a guide.** Switch **Balance wheelies** off and the mod pushes
   nothing: the dial shows where the nose really is and, in green, the best angle at the speed you are going.
-- **A bunny hop on R3.** Hold to preload, let go to pop. From a wheelie too, and off a ramp's lip for more air.
+- **A bunny hop.** Flick the left stick from bottom to top, or hold R3 to preload and let go to pop. R3 hops from a
+  wheelie too, and both off a ramp's lip for more air.
 - **A kickstart.** A motorbike or a quad you get on has its engine off until you kick it over: hold the throttle,
   take the left stick up and flick it down. The lever shows on the screen, and it has a switch in the menu.
 - The dial is small, has no box behind it and sits just right of the bike, so your eyes stay on the wheelie.
@@ -60,7 +61,7 @@ while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie 
 then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceWheelie-1.0.0.zip
+install.bat -Mod path\to\ViceWheelie-1.1.0.zip
 ```
 
 It installs into every mods folder it finds, and `install.bat -RemoveMod vice-wheelie` takes it out again. An
@@ -76,9 +77,9 @@ update keeps what you set in the menu; `config.lua` is replaced, so copy any edi
 Start the game. `ViceHook.log` in the mods folder should say, within a few seconds:
 
 ```
-ViceWheelie.asi: 1.0.0 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.0.0 loaded: hop on R3 (bicycles R3), kickstart on, F11 opens the menu
-Vice Wheelie: ViceWheelie.asi 1.0.0 is there
+ViceWheelie.asi: 1.1.0 loaded, under ViceHook 0.24.0
+Vice Wheelie 1.1.0 loaded: hop on R3 (bicycles R3) and on the left stick's flick, kickstart on, F11 opens the menu
+Vice Wheelie: ViceWheelie.asi 1.1.0 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
@@ -93,6 +94,7 @@ and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)` and
 | Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
 | Throttle, brake, left stick | | Keep the dial's needle on the green spot |
+| Left stick flicked from bottom to top, off the brake | | Bunny hop, full height |
 | R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
 | Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |

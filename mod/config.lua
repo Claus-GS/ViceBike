@@ -38,6 +38,8 @@ return {
   -- Bunny hop: hold the hop button to preload and let go to pop (a longer preload hops higher). Works from a
   -- wheelie too, and just after leaving a ramp's lip, for a higher jump.
   hop = true,                 -- false: no bunny hop, and its button is the game's again
+  hop_flick = true,           -- the left stick flicked from its bottom straight to its top is a full hop too (not in
+                              -- a wheelie or a stoppie, nor on the brake). false: only the button
   pad_hop = "rs",             -- R3, the right stick pressed in. With ViceWheelie.asi the game doesn't get this
                               -- button on a bike while the hop is on (without it R3 also looks behind)
   pad_hop_bicycle = "rs",     -- and on bicycles

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-23)
+
+- New: the left stick flicked from its bottom straight to its top is a bunny hop, at the full hop height. R3 hops as
+  before. The flick is left alone in a wheelie or a stoppie and just after one, on the brake, in the air and in the
+  kickstart, where the stick has other work. `hop_flick = false` in `config.lua` turns it off.
+
 ## 1.0.0 (2026-12-23)
 
 The first Vice Wheelie. It grew out of Vice Bike 0.13.0 and takes its place: the wheelie, the stoppie, the hop and

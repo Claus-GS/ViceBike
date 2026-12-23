@@ -13,7 +13,7 @@
 //                                       change. When they stop (the game paused, the mod off or failed), the
 //                                       buttons come back after 0.4 s.
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.0.0", "hooked": bool}
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.1.0", "hooked": bool}
 #include <windows.h>
 
 #include <atomic>

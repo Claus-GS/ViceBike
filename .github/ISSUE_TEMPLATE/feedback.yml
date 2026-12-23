@@ -16,7 +16,7 @@ body:
     id: setup
     attributes:
       label: Your setup
-      placeholder: Vice Wheelie 1.0.0, ViceHook 0.24.0, VODKA 0.5.5, DualSense (PlayStation controller input SDL)
+      placeholder: Vice Wheelie 1.1.0, ViceHook 0.24.0, VODKA 0.5.5, DualSense (PlayStation controller input SDL)
   - type: textarea
     id: log
     attributes:
