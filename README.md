@@ -20,8 +20,7 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 - **Each wheelie's length** shows when it is over, with your longest so far, or NEW BEST.
 - **Or the game's own wheelie, with the dial as a guide.** Switch **Balance wheelies** off and the mod pushes
   nothing: the dial shows where the nose really is and, in green, the best angle at the speed you are going.
-- **A bunny hop.** Flick the left stick from bottom to top, or hold R3 to preload and let go to pop. R3 hops from a
-  wheelie too, and both off a ramp's lip for more air.
+- **A bunny hop.** Flick the left stick from bottom to top, off a ramp's lip too for more air.
 - **A kickstart.** A motorbike or a quad you get on has its engine off until you kick it over: hold the throttle,
   take the left stick up and flick it down. The lever shows on the screen, and it has a switch in the menu.
 - The dial is small, has no box behind it and sits just right of the bike, so your eyes stay on the wheelie.
@@ -41,9 +40,9 @@ the ones from there, and what wasn't finished (air tricks, the trick score) is g
   rides as the guide (the game's own wheelie with the dial), the hop wants a key (`key_hop` in `config.lua`), and
   bikes start as the game starts them (the kickstart's lever is the stick).
 - Nothing else. Vice Wheelie is a mod of its own with its own small native plugin, `ViceWheelie.asi` (in the zip),
-  which keeps R3 from the game's look-behind camera while the hop is on. The mod works without the plugin; R3
-  then also looks behind, as it always does.
-- Keeping R3 from the game needs a runner that reads the pad through SDL 3 (VODKA and larp do). **A DualSense under
+  which keeps the open menu's buttons from the game. The mod works without the plugin; those buttons then also do
+  their usual job.
+- Keeping buttons from the game needs a runner that reads the pad through SDL 3 (VODKA and larp do). **A DualSense under
   VODKA:** set VODKA's *Controls → Controller → PlayStation controller input* to **SDL**; on *Auto* or *Native*
   VODKA reads the pad from its raw reports and no plugin can keep a button from the game.
 - It needs nothing from [Vice Shift](https://github.com/Claus-GS/ViceShift) and shares nothing with it. The two
@@ -61,7 +60,7 @@ while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie 
 then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceWheelie-1.1.0.zip
+install.bat -Mod path\to\ViceWheelie-1.2.0.zip
 ```
 
 It installs into every mods folder it finds, and `install.bat -RemoveMod vice-wheelie` takes it out again. An
@@ -77,9 +76,9 @@ update keeps what you set in the menu; `config.lua` is replaced, so copy any edi
 Start the game. `ViceHook.log` in the mods folder should say, within a few seconds:
 
 ```
-ViceWheelie.asi: 1.1.0 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.1.0 loaded: hop on R3 (bicycles R3) and on the left stick's flick, kickstart on, F11 opens the menu
-Vice Wheelie: ViceWheelie.asi 1.1.0 is there
+ViceWheelie.asi: 1.2.0 loaded, under ViceHook 0.24.0
+Vice Wheelie 1.2.0 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu
+Vice Wheelie: ViceWheelie.asi 1.2.0 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
@@ -94,8 +93,7 @@ and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)` and
 | Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
 | Throttle, brake, left stick | | Keep the dial's needle on the green spot |
-| Left stick flicked from bottom to top, off the brake | | Bunny hop, full height |
-| R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
+| Left stick flicked from bottom to top, off the brake | `key_hop` | Bunny hop |
 | Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |
 
@@ -199,10 +197,10 @@ hop is one push straight up, and how much the game makes of that push is learnt 
 the game on every frame to keep the engine off (`SET_VEHICLE_ENGINE_ON`), and for a second and a half after the
 kick to keep it on.
 
-`ViceWheelie.asi` keeps R3 from the game by filtering what the game reads from SDL's `SDL_GetGamepadButton`. It
-stands in front of the hook ViceHook already has there, so ViceHook and the mod still see the button, and it gets
-there by changing one address in that hook's relay: it patches no code, the game's or anyone else's, and other
-plugins can stand in the same line.
+`ViceWheelie.asi` keeps the open menu's buttons (and a hop button, if one is set) from the game by filtering what the
+game reads from SDL's `SDL_GetGamepadButton`. It stands in front of the hook ViceHook already has there, so ViceHook
+and the mod still see the button, and it gets there by changing one address in that hook's relay: it patches no code,
+the game's or anyone else's, and other plugins can stand in the same line.
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the details, for anyone building on it.
 
@@ -218,14 +216,14 @@ plugins can stand in the same line.
 - **The mod brings the front up only under 108 km/h.** Faster than that you get it up yourself.
 - **The kickstart asks every time you get on**, also on a bike you left running a moment ago: the game doesn't say
   whether an engine runs. There is no kick animation; the bike dips instead.
-- **Another mod that reads R3 itself** (a camera mod, say) still sees it: the plugin keeps the button from the
-  game, not from other mods. `pad_hop` in `config.lua` moves the hop to another button.
+- **No hop out of a wheelie**: there the stick keeps the balance. A button does it: `pad_hop = "rs"` in `config.lua`
+  puts the hop on R3 as well.
 
 ## If something's off
 
 | You see | It means |
 |---|---|
-| The menu says *No ViceWheelie.asi: the hop button does its usual job too* | `ViceWheelie.asi` isn't next to `ViceHook.dll`, or the game wasn't restarted since it was copied in. Everything else works. |
+| With a hop button set, the menu says *No ViceWheelie.asi: the hop button does its usual job too* | `ViceWheelie.asi` isn't next to `ViceHook.dll`, or the game wasn't restarted since it was copied in. Everything else works. |
 | *ViceWheelie.asi isn't keeping the hop button* | `ViceHook.log` has a `ViceWheelie.asi` line saying why. Usually the runner doesn't read the pad through SDL 3. A DualSense under VODKA: set *PlayStation controller input* to *SDL* (see Requirements). |
 | *Vice Bike is on too: this mod waits* | Vice Bike is still installed and switched on. Take it out (see Install). |
 | *No controller: the game's own wheelie, the dial as a guide* | No pad is connected, so the balance wheelie can't be ridden. |

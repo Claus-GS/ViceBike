@@ -72,6 +72,11 @@ local KINDS = {
 }
 
 H.GUIDE = H.with({wheelie_guide = true})
+-- For the tests of a hop on a button (none as the mod comes): from here on every sim's hop is on R3 as well.
+function H.onR3()
+  H.CONFIG = H.with({pad_hop = '"rs"', pad_hop_bicycle = '"rs"'})
+  H.GUIDE = H.with({wheelie_guide = true})
+end
 
 function H.sim(opts)
   opts = opts or {}

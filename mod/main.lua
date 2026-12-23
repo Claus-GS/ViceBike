@@ -2,9 +2,9 @@
 -- story mode. https://github.com/Claus-GS/ViceWheelie (MIT licence)
 --
 -- A ViceHook Lua mod (it runs under ViceLua or ViceMenu). It stands by itself: it needs no other mod and shares
--- nothing with one. A small native plugin of its own, ViceWheelie.asi, comes with it and only keeps the hop button
--- (and the open menu's buttons) from the game; everything works without it, and then the hop button does its usual
--- job too.
+-- nothing with one. A small native plugin of its own, ViceWheelie.asi, comes with it and only keeps the
+-- open menu's buttons (and a hop button, if config.lua sets one) from the game; everything works without it, and
+-- then those buttons do their usual job too.
 --
 -- What it does:
 --   * Wheelies and stoppies with a balance dial, as in a skating game's manual. Once the front is up the mod holds
@@ -13,8 +13,8 @@
 --     back end the bike loops out; off the front end the front comes down. A stoppie is the same the other way round.
 --   * Or the game's own wheelie with the dial as a guide (wheelie_guide): the mod pushes nothing, the needle is the
 --     bike's real angle and the green is the best angle for the speed.
---   * A bunny hop: the left stick flicked from its bottom to its top, or a button: hold to preload, let go to pop
---     (the button from a wheelie too). At a ramp's lip for more air.
+--   * A bunny hop: the left stick flicked from its bottom to its top. At a ramp's lip for more air. (config.lua can
+--     give it a button or a key too: hold to preload, let go to pop, from a wheelie as well.)
 --   * A kickstart: the engine of a motorbike or a quad the rider gets on is off until it is kicked over, the left
 --     stick taken from its top to its bottom in one quick stroke. A switch in the menu.
 --
@@ -24,7 +24,7 @@
 -- how fast the bike turns from where its nose and its top point frame by frame, and pushes it towards the angle the
 -- needle asks for. A hop is one push straight up. In the air the bike is the game's.
 
-local VERSION = "1.1.0"
+local VERSION = "1.2.0"
 local TAG = "Vice Wheelie"
 local MENU = "Vice Wheelie " .. VERSION
 local PLUGIN_PROTOCOL = 1   -- what ViceWheelie.asi says in "vicewheelie:plugin"
@@ -37,7 +37,7 @@ local DEFAULTS = {
   balance_difficulty = 1.0, balance_assist = 30, balance_point = 32, balance_point_bicycle = 32,
   balance_point_quad = 30, loop_out = true, soft_set_down = true,
   hop = true, hop_flick = true,
-  pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
+  pad_hop = "", pad_hop_bicycle = "", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   kickstart = true,
   hud = true, readout = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
@@ -293,12 +293,15 @@ end
 
 local function bit(b) local n = SDL_BUTTON[b or ""] return n and (1 << n) or 0 end
 
+-- the button config.lua may give the hop on this bike ("": none, as the mod comes)
+local function hopButton() return S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop end
+
 -- the buttons kept from the game on this bike: the hop (not with NOHOP: there is none while the engine waits for
 -- its kick), and the menu's while it is open
 local function hideMask(noHop)
   if not S.ready or S.skip then return 0 end
   local m = 0
-  if cfg.hop and not noHop then m = m | bit(S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop) end
+  if cfg.hop and not noHop then m = m | bit(hopButton()) end
   if S.menuOpen then
     for _, b in ipairs({"up", "down", "left", "right", "a", "b", "x", "y"}) do m = m | bit(b) end
   end
@@ -1619,7 +1622,7 @@ local function hello(now)
   vh.emit("vicewheelie:hello", {})
   if S.hellos >= 15 then
     S.plugin = false
-    vh.log(TAG .. ": ViceWheelie.asi didn't answer: the hop button still does its usual job too. Everything " ..
+    vh.log(TAG .. ": ViceWheelie.asi didn't answer: the mod's buttons still do their usual job too. Everything " ..
       "else works without it.")
   end
 end
@@ -1752,9 +1755,10 @@ local function tick(now, dt)
     S.lift, S.setDown, S.loopOut = nil, nil, nil
     S.guide = guide
   end
-  local hopBtn = S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop
-  -- The hop on R3 is the game's look-back camera too. ViceWheelie.asi keeps the button from the game; the game is
-  -- also asked not to look back while the hop is on (it doesn't always listen: that is what the plugin is for).
+  local hopBtn = hopButton()
+  -- R3, if config.lua puts the hop there, is the game's look-back camera too. ViceWheelie.asi keeps the button from
+  -- the game; the game is also asked not to look back while the hop is on (it doesn't always listen: that is what
+  -- the plugin is for).
   if cfg.hop and hopBtn == "rs" then
     try("PAD::DISABLE_CONTROL_ACTION", 0, WH.LOOK_BEHIND, true)
   end
@@ -1794,7 +1798,7 @@ DIAL.TIPS = {
   {"Stoppie start assist", "Hard brake + stick forward lifts the back wheel"},
   {"Difficulty", "Higher: less help and a livelier needle"},
   {"Flip over when too far back", "Off: the front only drops, the bike never flips"},
-  {"Bunny hop", "Flick left stick up, or hold the button, let go"},
+  {"Bunny hop", "Flick the left stick from bottom to top"},
   {"Hop height", "How high a full hop goes, in metres"},
   {"Bikes need a kick to start", "Hold the throttle: left stick up, then down"},
   {"Balance dial", "The round dial beside the bike in a wheelie"},
@@ -1839,8 +1843,9 @@ local function statusLine(now)
   if rivalOn(now) then return "Vice Bike is on too: this mod waits. Take Vice Bike out." end
   if not S.kind and not S.car then return "Get on a bike, a quad or a bicycle" end
   if S.kick and not S.kick.startedAt then return "Engine off: hold the throttle and kick it over" end
-  if cfg.hop and S.plugin == false then return "No ViceWheelie.asi: the hop button does its usual job too" end
-  if cfg.hop and S.plugin and not S.hooked then
+  local button = cfg.hop and hopButton() ~= ""
+  if button and S.plugin == false then return "No ViceWheelie.asi: the hop button does its usual job too" end
+  if button and S.plugin and not S.hooked then
     return "ViceWheelie.asi isn't keeping the hop button from the game"
   end
   if S.guide and not cfg.wheelie_guide then return "No controller: the game's own wheelie, the dial as a guide" end
@@ -1895,8 +1900,7 @@ local function menu(now)
       checkbox("loop_out", "Flip over when too far back")
     end
     vh.ui.label("BUNNY HOP", HEADC)
-    checkbox("hop", "Bunny hop (" ..
-      (PAD_NAME[S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop] or "no button") .. ")")
+    checkbox("hop", "Bunny hop")
     if cfg.hop then
       slider(S.kind == KIND.bicycle and "hop_height_bicycle" or S.kind == KIND.quad and "hop_height_quad"
         or "hop_height", "Hop height")
@@ -2072,7 +2076,7 @@ end
 
 S.helloAt = vh.ticks()
 vh.emit("vicewheelie:hello", {})
-vh.log(string.format("%s %s loaded: hop on %s (bicycles %s)%s, kickstart %s, %s opens the menu", TAG, VERSION,
-  PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",
-  cfg.hop_flick and " and on the left stick's flick" or "",
+vh.log(string.format("%s %s loaded: hop on %s (button: %s, bicycles %s), kickstart %s, %s opens the menu", TAG, VERSION,
+  cfg.hop_flick and "the left stick's flick" or "no flick",
+  PAD_NAME[cfg.pad_hop] or "none", PAD_NAME[cfg.pad_hop_bicycle] or "none",
   cfg.kickstart and "on" or "off", cfg.key_menu ~= "" and cfg.key_menu or "no key"))

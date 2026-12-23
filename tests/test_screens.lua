@@ -2,6 +2,7 @@
 -- black, nothing of the mod's is on the screen: not its menu, not the dial, the hop's bar, the kick's display or a
 -- wheelie's result.
 local H = dofile("tests/support/bikesim.lua")
+H.onR3()
 
 local function state() return fake.mod_vh.exports.state() end
 local function label(s)

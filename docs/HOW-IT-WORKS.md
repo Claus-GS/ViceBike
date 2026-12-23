@@ -155,7 +155,8 @@ reads it.
 
 ## The hop
 
-The hop button held preloads (0.35 s for the full hop, a bar shows); let go on the ground, or within 0.18 s of
+The hop is on the left stick's flick (below), which asks for the full hop at once. A button or a key, none as the
+mod comes (`pad_hop`, `key_hop`), held preloads (0.35 s for the full hop, a bar shows); let go on the ground, or within 0.18 s of
 leaving it (a ramp's lip), and the bike gets an upward change of velocity of `sqrt(2 g h)`, where `h` is 30 % of
 `hop_height` for a tap up to all of it (three quarters of that off a lip, on top of what the ramp gave), over two
 frames (`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`, in the world's axes). No turning push goes with it: the bike stays
@@ -172,8 +173,8 @@ flick counts with a wheelie or a stoppie up or ended in the last 0.4 s (forward 
 brake (a stoppie), in the air, or until the kickstart is done with the engine (1.5 s after it fires). On the
 throttle the flick's own pull can start a wheelie, so one younger than 0.25 s doesn't stop it.
 
-R3 is also the game's look-behind camera. The mod asks the game not to look back while the hop is on
-(`DISABLE_CONTROL_ACTION`), but the game doesn't always listen: that is what the plugin is for.
+With `pad_hop = "rs"` the hop's button is also the game's look-behind camera. The mod then asks the game not to
+look back while the hop is on (`DISABLE_CONTROL_ACTION`), but the game doesn't always listen: that is what the plugin is for.
 
 ## The kickstart
 
@@ -218,7 +219,7 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
                                         200 ms. When they stop (the game paused, the mod off or failed) the
                                         buttons are the game's again after 0.4 s.
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
-    plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.1.0", "hooked": bool}
+    plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.2.0", "hooked": bool}
 
 The plugin filters what the game reads from `SDL_GetGamepadButton`: a held button whose bit is set comes back as
 not pressed. ViceHook hooks that function itself with MinHook: a 5-byte jump at its start leads to a relay
@@ -260,7 +261,7 @@ takes it out of the line and waits a moment for a read that was in the filter al
 closes it touches nothing.
 
 If the runner doesn't read the pad through SDL 3 there is no line to join: the plugin says so in `ViceHook.log`
-after two minutes, the menu says the hop button isn't kept, and everything else works.
+after two minutes, the menu says a hop button, if one is set, isn't kept, and everything else works.
 
 ## The game's own screens, the menu and Vice Bike
 

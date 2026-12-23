@@ -1,5 +1,6 @@
 -- The mod stands alone: what it says on ViceHook's event bus, its plugin, and the mod it grew out of beside it.
 local H = dofile("tests/support/bikesim.lua")
+H.onR3()
 local function state() return fake.mod_vh.exports.state() end
 
 local function upIntoWheelie(w)

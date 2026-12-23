@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-23)
+
+- The bunny hop is on the left stick's flick alone: R3 no longer hops, and is the game's look-behind again. The stick
+  keeps the balance in a wheelie, so there is no hop out of one any more. `pad_hop = "rs"` in `config.lua` brings the
+  button back beside the flick.
+
 ## 1.1.0 (2026-12-23)
 
 - New: the left stick flicked from its bottom straight to its top is a bunny hop, at the full hop height. R3 hops as

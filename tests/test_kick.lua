@@ -1,6 +1,7 @@
 -- The kickstart: a motorbike or a quad the rider gets on has its engine off until it is kicked over, the left stick
 -- taken from its top to its bottom in one quick stroke.
 local H = dofile("tests/support/bikesim.lua")
+H.onR3()
 
 local function state() return fake.mod_vh.exports.state() end
 

@@ -1,6 +1,7 @@
 -- What rides in the game showed up: the wheelie must not pop the bike off the ground, float it or flip it; and in
 -- the air the bike is the game's.
 local H = dofile("tests/support/bikesim.lua")
+H.onR3()
 local function state() return fake.mod_vh.exports.state() end
 
 local function balance(w, frames)

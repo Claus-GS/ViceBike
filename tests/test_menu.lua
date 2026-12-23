@@ -50,7 +50,7 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   for _, l in ipairs({"Vice Wheelie (everything)", "Longest wheelie 0 m, stoppie 0 m", "WHEELIES",
     "Balance wheelies", "Wheelie start assist", "Stoppie start assist", "Difficulty",
     "   5 of 10: normal (higher is harder)", "Flip over when too far back",
-    "BUNNY HOP", "Bunny hop (R3)", "Hop height", "KICKSTART", "Bikes need a kick to start",
+    "BUNNY HOP", "Bunny hop", "Hop height", "KICKSTART", "Bikes need a kick to start",
     "DISPLAY", "Balance dial", "Wheelie length", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
@@ -65,7 +65,7 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(10)
   open(w)
   for _, l in ipairs({"Vice Wheelie (everything)", "WHEELIES", "Balance wheelies",
-    "   The game's own wheelie, the dial as a guide", "BUNNY HOP", "Bunny hop (R3)", "Hop height", "KICKSTART",
+    "   The game's own wheelie, the dial as a guide", "BUNNY HOP", "Bunny hop", "Hop height", "KICKSTART",
     "Bikes need a kick to start", "DISPLAY", "Balance dial", "Wheelie length", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
@@ -105,7 +105,7 @@ test("the line under the top switch says what the rider needs to know", function
   ok(label("Get on a bike, a quad or a bicycle"), "on foot")
   -- no plugin: the hop button is the game's too
   fake.reset()
-  local w = H.sim({plugin = false})
+  local w = H.sim({plugin = false, config = H.with({pad_hop = '"rs"'})})
   w.step(2000)  -- (it asks for half a minute before it takes the plugin for missing)
   open(w)
   ok(label("No ViceWheelie.asi: the hop button does its usual job too"), "no plugin: " .. tostring(says("ViceWheelie")))
@@ -284,7 +284,7 @@ test("Reset all settings puts every setting back and keeps the longest wheelies"
 end)
 
 test("turned off in the menu, nothing stays kept from the game: not the menu's buttons, not the hop", function()
-  local w = H.sim()
+  local w = H.sim({config = H.with({pad_hop = '"rs"'})})
   w.step(10)
   ok(w.st.hide ~= 0, "riding, the mod's buttons are kept from the game")
   open(w)
@@ -335,7 +335,7 @@ test("the foot of the menu says what the row under the cursor does", function()
   local want = {"You hold the balance. Off: the game's own wheelie",
     "Full throttle + stick back lifts the front wheel", "Hard brake + stick forward lifts the back wheel",
     "Higher: less help and a livelier needle", "Off: the front only drops, the bike never flips",
-    "Flick left stick up, or hold the button, let go", "How high a full hop goes, in metres",
+    "Flick the left stick from bottom to top", "How high a full hop goes, in metres",
     "Hold the throttle: left stick up, then down", "The round dial beside the bike in a wheelie",
     "Its metres and your best, as a wheelie ends", "Every setting back to the config file's value", "Closes the menu"}
   local last, close

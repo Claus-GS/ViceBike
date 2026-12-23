@@ -3,7 +3,7 @@
 //
 // The Lua mod (scripts\vice-wheelie\main.lua) decides everything. This plugin does the one thing a Lua mod can't:
 // it keeps the mod's buttons (the hop, the menu's while it is open) from the game while they are the mod's, so
-// they don't do their usual job too: with the hop on R3 the game would also look behind the bike. It filters what
+// they don't do their usual job too: with a hop on R3 the game would also look behind the bike. It filters what
 // the game reads from SDL_GetGamepadButton. The filter stands in front of ViceHook's own hook there, so ViceHook
 // (and the Lua mod) still see the buttons. It changes no code, the game's or anyone's: one address in a relay.
 // The mod works without this plugin; then those buttons also do their usual job.
@@ -13,7 +13,7 @@
 //                                       change. When they stop (the game paused, the mod off or failed), the
 //                                       buttons come back after 0.4 s.
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.1.0", "hooked": bool}
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.2.0", "hooked": bool}
 #include <windows.h>
 
 #include <atomic>

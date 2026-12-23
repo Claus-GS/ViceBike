@@ -12,7 +12,7 @@ body:
     attributes:
       label: Versions
       description: Vice Wheelie, ViceHook, and your runner (VODKA, larp, ...) with its version
-      placeholder: Vice Wheelie 1.1.0, ViceHook 0.24.0, VODKA 0.5.5
+      placeholder: Vice Wheelie 1.2.0, ViceHook 0.24.0, VODKA 0.5.5
     validations:
       required: true
   - type: textarea

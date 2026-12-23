@@ -1,8 +1,8 @@
-# Vice Wheelie 1.1.0
+# Vice Wheelie 1.2.0
 
 Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
 bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
-`ViceHook.dll`, keeps the hop button from the game's look-behind camera; everything else works without it.
+`ViceHook.dll`, keeps the open menu's buttons from the game; everything else works without it.
 https://github.com/Claus-GS/ViceWheelie
 
 | Pad | Keyboard | |
@@ -10,8 +10,7 @@ https://github.com/Claus-GS/ViceWheelie
 | Throttle + left stick back | | Wheelie |
 | Brake + left stick forward | | Stoppie |
 | Throttle, brake, left stick | | Keep the dial's needle on the green spot |
-| Left stick flicked from bottom to top, off the brake | | Bunny hop, full height |
-| R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
+| Left stick flicked from bottom to top, off the brake | `key_hop` | Bunny hop |
 | Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |
 
@@ -44,10 +43,10 @@ https://github.com/Claus-GS/ViceWheelie
   to 62 at its top, and the green is the best angle at the speed you are going, as high as the nose can ride while
   the engine still drives the bike: about 44 degrees up to 30 km/h, 37 at 55, 30 at 80 and 24 from 100 (measured
   on a Sanchez). With no controller the mod always rides this way: the balance wheelie needs a stick.
-- **Bunny hop.** Flick the left stick from its bottom straight to its top for a full hop (not in a wheelie or a
-  stoppie, nor on the brake; `hop_flick = false` in `config.lua` turns it off). Or hold R3 to preload (a bar
-  shows) and let go to pop: a tap is a small hop, a third of a second's hold the full one (the menu's slider sets
-  its height). R3 works from a wheelie too, and both work just after leaving a ramp's lip for a higher jump. In the air the bike is the game's. The menu turns the hop off, and R3 is the game's again.
+- **Bunny hop.** Flick the left stick from its bottom straight to its top. The menu's slider sets the height. It works
+  just after leaving a ramp's lip too, for a higher jump, but not in a wheelie or a stoppie, nor on the brake: the
+  stick has other work there. In the air the bike is the game's. The menu turns the hop off. If you would rather
+  have a button or a key, set `pad_hop` or `key_hop` in `config.lua`: hold to preload, let go to pop.
 - **Kickstart.** A motorbike or a quad you get on has its engine off, whatever you press. Hold the throttle and
   the kick's display comes up where the balance dial sits: the word KICK, beside it the lever (a bright dot on a
   straight row of dots, up and down with the left stick), and under them LEFT STICK UP, THEN DOWN. Take the stick
@@ -59,8 +58,8 @@ https://github.com/Claus-GS/ViceWheelie
 - **The menu** (F11, or R1 + D-pad down held half a second) has a line at its foot that says what the row under
   the cursor does. It shuts when the game is paused, and over the pause menu, the map or a screen faded to black
   the mod draws nothing.
-- **ViceWheelie.asi** keeps R3 (and the open menu's buttons) from the game while you ride with the hop on; without
-  it R3 also looks behind, as it always does. It goes through the hook ViceHook already has on the pad's buttons
+- **ViceWheelie.asi** keeps the open menu's buttons from the game (and a hop button, if you set one); without it
+  they also do their usual job. It goes through the hook ViceHook already has on the pad's buttons
   and changes no code of the game's. It needs a runner that reads the pad through SDL 3 (VODKA and larp do; a
   DualSense under VODKA: Controls, Controller, PlayStation controller input: SDL). It loads when the game starts.
 - **Coming from Vice Bike?** Vice Wheelie takes its place: take out `ViceBike.asi` and the folder

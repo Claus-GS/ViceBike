@@ -1,5 +1,7 @@
--- The bunny hop: one push straight up, on R3.
+-- The bunny hop: one push straight up. Here on a button, R3 (config.lua's pad_hop); the stick's flick, the way the
+-- mod comes, is at the end.
 local H = dofile("tests/support/bikesim.lua")
+H.onR3()
 local function state() return fake.mod_vh.exports.state() end
 
 local function peak(w, frames)
@@ -326,5 +328,24 @@ test("hop_flick = false, or the hop off: the stick is only a stick", function()
     flick(w)
     w.step(5, 0.5)
     eq(w.st.hops, 0, k .. " off")
+  end
+end)
+
+test("as the mod comes only the flick hops: R3 is the game's, on every kind of bike, and nothing says otherwise",
+function()
+  local shipped = dofile("tests/support/bikesim.lua")
+  for _, kind in ipairs({"motorbike", "bicycle", "quad"}) do
+    fake.reset()
+    local w = shipped.sim({kind = kind, plugin = kind ~= "quad"})
+    w.step(30)
+    w.rollTo(8)
+    eq(w.st.hide, 0, "no button is kept from the game")
+    w.press("rs", 30, 0.5)
+    w.step(30, 0.5)
+    eq(w.st.hops, 0, "R3: no hop")
+    flick(w)
+    w.step(5, 0.5)
+    eq(w.st.hops, 2, "the flick: a hop")
+    ok(w.logged("hop on the left stick's flick (button: none"), "the log says where the hop is")
   end
 end)

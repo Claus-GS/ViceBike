@@ -35,15 +35,15 @@ return {
                               -- when too far back"). false: it only drops the front back down
   soft_set_down = true,       -- the front comes back down gently when a wheelie ends, not slapped down
 
-  -- Bunny hop: hold the hop button to preload and let go to pop (a longer preload hops higher). Works from a
-  -- wheelie too, and just after leaving a ramp's lip, for a higher jump.
-  hop = true,                 -- false: no bunny hop, and its button is the game's again
-  hop_flick = true,           -- the left stick flicked from its bottom straight to its top is a full hop too (not in
-                              -- a wheelie or a stoppie, nor on the brake). false: only the button
-  pad_hop = "rs",             -- R3, the right stick pressed in. With ViceWheelie.asi the game doesn't get this
-                              -- button on a bike while the hop is on (without it R3 also looks behind)
-  pad_hop_bicycle = "rs",     -- and on bicycles
-  key_hop = "",               -- a keyboard key too, e.g. "X"
+  -- Bunny hop: flick the left stick from its bottom straight to its top. Just after leaving a ramp's lip too, for a
+  -- higher jump. Not in a wheelie or a stoppie, nor on the brake: the stick has other work there.
+  hop = true,                 -- false: no bunny hop
+  hop_flick = true,           -- false: not on the stick, only on a button or a key set below
+  pad_hop = "",               -- a button too, if you want one, e.g. "rs" for R3: hold it to preload and let go to pop
+                              -- (a longer preload hops higher), from a wheelie as well. On a bike ViceWheelie.asi
+                              -- then keeps it from the game (without it R3 also looks behind)
+  pad_hop_bicycle = "",       -- and on bicycles
+  key_hop = "",               -- a keyboard key, held and let go the same way, e.g. "X"
   hop_height = 1.1,           -- the highest hop on a motorbike (metres, 0.2 to 2.5)
   hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
