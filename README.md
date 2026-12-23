@@ -1,36 +1,24 @@
 # Vice Wheelie
 
-Rideable wheelies, stoppies, bunny hops and kickstarts for motorcycles, quads and bicycles in GTA VI Story Mode.
-Wheelies use the game's bike physics and are balanced with the throttle, brake and left stick.
+**Balance wheelies**, **stoppies**, a **bunny hop** on a flick of the stick and a **kickstart** for motorbikes, quads
+and bicycles in GTA VI story mode on PC, as a [ViceHook](https://github.com/0x000NULL/vicehook) mod.
 
-**[Download](../../releases/latest)** · **[Vice Wheelie on Liberty City](https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html)**
+<p align="center"><img src="docs/images/wheelie.webp" width="800" alt="Gameplay: a dirt bike pulled up into a long wheelie, with the balance dial beside the rider"></p>
+<p align="center"><em>Front wheel up, and the needle kept on the green spot.</em></p>
 
-[![Watch the video on Liberty City](docs/images/video.jpg)](https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html)
+<p align="center">
+<img src="docs/images/wheelie-dial.jpg" width="32%" alt="A wheelie with the balance dial beside the bike">
+<img src="docs/images/dial-closeup.jpg" width="32%" alt="The dial up close, its needle on the green spot">
+<img src="docs/images/looped-out.jpg" width="32%" alt="Too far back: looped out">
+</p>
+<p align="center"><em>The dial beside the bike, the needle on the green 90 m in, and what too much throttle gets you.</em></p>
 
-*Click the picture to watch the video on Liberty City. The video and the pictures are from an earlier build: the points
-and trick names under the dial are gone, and the kickstart's curved row of dots is now a straight one.*
+<p align="center"><img src="docs/images/kickstart.webp" width="800" alt="Gameplay: the rider kicks a dirt bike over and the kickstart display turns green"></p>
+<p align="center"><em>The kickstart: left stick up, then down, and the engine runs.</em></p>
 
-| | |
-|---|---|
-| ![A wheelie with the balance dial beside the bike](docs/images/wheelie-dial.jpg) A wheelie, with the dial beside the bike | ![The dial up close, its needle on the green spot](docs/images/dial-closeup.jpg) The needle on the green spot, 90 m in |
-| ![The kickstart waiting for the left stick](docs/images/kickstart.jpg) The kickstart, waiting for the stick | ![The kickstart in green: started](docs/images/kickstart-started.jpg) Kicked over: the engine runs |
-| ![Too far back: looped out](docs/images/looped-out.jpg) Too far back: looped out | |
+<p align="center"><b><a href="https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html">Download Vice Wheelie on LibertyCity</a></b>, where the full ride plays as a video.</p>
 
-## Versions
-
-| Version | Date | What's new |
-|---|---|---|
-| [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
-| [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
-| [1.0.0](../../releases/tag/v1.0.0) | 23 December 2026 | The first Vice Wheelie: balance wheelies, stoppies, bunny hop and kickstart |
-
-The full history is in [CHANGELOG.md](CHANGELOG.md).
-
-## About
-
-**Balance wheelies and stoppies** for motorbikes, quads and bicycles in GTA VI story mode on PC, with a small round
-**dial** to keep them on, a **bunny hop** and a **kickstart**. A [ViceHook](https://github.com/0x000NULL/vicehook)
-mod.
+<p align="center"><sub>Filmed on an earlier build: the points under the dial are gone, and the kickstart's curved row of dots is now straight.</sub></p>
 
 Throttle and the left stick pulled back bring the front wheel up. From there the wheelie is yours to keep: a dial
 beside the bike shows a needle and a green spot, and the throttle, the brake and the stick keep the one on the
@@ -59,6 +47,30 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 Vice Wheelie grew out of Vice Bike and takes its place: the wheelie, the stoppie, the hop and the kickstart are
 the ones from there, and what wasn't finished (air tricks, the trick score) is gone.
 
+## Versions
+
+| Version | Date | What's new |
+|---|---|---|
+| [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
+| [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
+| [1.0.0](../../releases/tag/v1.0.0) | 23 December 2026 | The first Vice Wheelie: balance wheelies, stoppies, bunny hop and kickstart |
+
+The full history is in [CHANGELOG.md](CHANGELOG.md).
+
+## Help wanted: test it, improve it
+
+Vice Wheelie is young, and it's built on a game whose insides are still being mapped. It needs more people riding it
+on more bikes and more setups, and people making it better. **Testers and contributors are very welcome.**
+
+- **Test it** and say what feels wrong or breaks: [open an issue](../../issues/new/choose) with the bike, your runner
+  and pad, and the `Vice Wheelie` / `ViceWheelie.asi` lines from `ViceHook.log`. A short clip says the most.
+- **Try the flick hop**: it is new and has only been tested offline so far. Say if it misses your flick, or hops when you
+  didn't ask for it.
+- **Tune the wheelie**: set `record = true` in `config.lua`, ride, and attach the `bikelog-<model>.csv` it writes.
+  The mod's numbers come from files like that.
+- **Improve it**: pull requests of any size are welcome: fixes, tuning, features, docs.
+  [CONTRIBUTING.md](CONTRIBUTING.md) says how to build it and run the tests without the game.
+
 ## Requirements
 
 - GTA VI (PC build 1.0.2.1) under a runner that ViceHook supports: VODKA, larp, VIctory or darner.
@@ -84,8 +96,9 @@ Close the game first.
 `ViceBike.asi` from the mods folder and the folder `scripts\vice-bike`. (If both are installed, Vice Wheelie waits
 while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie starts with its own settings.
 
-**With ViceHook's installer** (recommended): download `ViceWheelie-<version>.zip` from [Releases](../../releases),
-then from a command prompt in ViceHook's folder:
+**With ViceHook's installer** (recommended): download `ViceWheelie-<version>.zip` from
+[LibertyCity](https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html) or from
+[Releases](../../releases), then from a command prompt in ViceHook's folder:
 
 ```
 install.bat -Mod path\to\ViceWheelie-1.2.0.zip
