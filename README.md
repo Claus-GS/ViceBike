@@ -1,5 +1,33 @@
 # Vice Wheelie
 
+Rideable wheelies, stoppies, bunny hops and kickstarts for motorcycles, quads and bicycles in GTA VI Story Mode.
+Wheelies use the game's bike physics and are balanced with the throttle, brake and left stick.
+
+**[Download](../../releases/latest)** · **[Vice Wheelie on Liberty City](https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html)**
+
+[![Watch the video on Liberty City](docs/images/video.jpg)](https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html)
+
+*Click the picture to watch the video on Liberty City. The video and the pictures are from an earlier build: the points
+and trick names under the dial are gone, and the kickstart's curved row of dots is now a straight one.*
+
+| | |
+|---|---|
+| ![A wheelie with the balance dial beside the bike](docs/images/wheelie-dial.jpg) A wheelie, with the dial beside the bike | ![The dial up close, its needle on the green spot](docs/images/dial-closeup.jpg) The needle on the green spot, 90 m in |
+| ![The kickstart waiting for the left stick](docs/images/kickstart.jpg) The kickstart, waiting for the stick | ![The kickstart in green: started](docs/images/kickstart-started.jpg) Kicked over: the engine runs |
+| ![Too far back: looped out](docs/images/looped-out.jpg) Too far back: looped out | |
+
+## Versions
+
+| Version | Date | What's new |
+|---|---|---|
+| [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
+| [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
+| [1.0.0](../../releases/tag/v1.0.0) | 23 December 2026 | The first Vice Wheelie: balance wheelies, stoppies, bunny hop and kickstart |
+
+The full history is in [CHANGELOG.md](CHANGELOG.md).
+
+## About
+
 **Balance wheelies and stoppies** for motorbikes, quads and bicycles in GTA VI story mode on PC, with a small round
 **dial** to keep them on, a **bunny hop** and a **kickstart**. A [ViceHook](https://github.com/0x000NULL/vicehook)
 mod.
