@@ -103,7 +103,7 @@ test("in the air the bike is the game's: off a ramp nothing is pushed, with the 
   end
 end)
 
-test("the mod has no gears and leaves the engine, the rider's seat and the game's speed alone", function()
+test("the mod has no gears and, riding, leaves the engine, the rider's seat and the game's speed alone", function()
   local w = H.sim()
   w.step(30)
   w.rollTo(25)
@@ -113,7 +113,8 @@ test("the mod has no gears and leaves the engine, the rider's seat and the game'
   w.step(90, 0.5)
   w.press("rs", 20, 0.5)
   w.step(120, 1)
-  ok(next(w.st.others) == nil, "no native of the engine, the seat, the power or the game's speed is called")
+  ok(next(w.st.others) == nil, "no native of the seat, the power or the game's speed is called")
+  eq(w.st.engineCalls, 0, "nor the engine's: that is only for the kickstart, as the rider gets on")
   for _, e in ipairs(fake.emitted) do
     ok(e.name:find("^vicewheelie:"), "only the mod's own events go out: " .. e.name)
     ok(not e.json:find("cap", 1, true) and not e.json:find("gear", 1, true), "and none speaks of a cap or a gear")

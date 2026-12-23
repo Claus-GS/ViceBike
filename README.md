@@ -1,7 +1,8 @@
 # Vice Wheelie
 
 **Balance wheelies and stoppies** for motorbikes, quads and bicycles in GTA VI story mode on PC, with a small round
-**dial** to keep them on, and a **bunny hop**. A [ViceHook](https://github.com/0x000NULL/vicehook) mod.
+**dial** to keep them on, a **bunny hop** and a **kickstart**. A [ViceHook](https://github.com/0x000NULL/vicehook)
+mod.
 
 Throttle and the left stick pulled back bring the front wheel up. From there the wheelie is yours to keep: a dial
 beside the bike shows a needle and a green spot, and the throttle, the brake and the stick keep the one on the
@@ -20,11 +21,14 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 - **Or the game's own wheelie, with the dial as a guide.** One switch and the mod pushes nothing: the dial shows
   where the nose really is and, in green, the best angle at the speed you are going.
 - **A bunny hop on R3.** Hold to preload, let go to pop. From a wheelie too, and off a ramp's lip for more air.
+- **A kickstart.** A motorbike or a quad you get on has its engine off until you kick it over: hold the throttle,
+  take the left stick to the top and flick it to the bottom. It has a switch in the menu.
 - The dial is small, has no box behind it and sits just right of the bike, so your eyes stay on the wheelie.
-- In-game menu (F11, or R1 + D-pad down held), kept between sessions.
+- In-game menu (F11, or R1 + D-pad down held), kept between sessions. A line at its foot says what the row under
+  the cursor does.
 
-Vice Wheelie grew out of Vice Bike and takes its place: the wheelie, the stoppie and the hop are the ones from
-there, and everything that wasn't finished (air tricks, the trick score, the kickstart) is gone.
+Vice Wheelie grew out of Vice Bike and takes its place: the wheelie, the stoppie, the hop and the kickstart are
+the ones from there, and what wasn't finished (air tricks, the trick score) is gone.
 
 ## Requirements
 
@@ -32,7 +36,8 @@ there, and everything that wasn't finished (air tricks, the trick score, the kic
 - [ViceHook](https://github.com/0x000NULL/vicehook/releases) **0.24.0 or newer**, with `ViceLua.asi` (installed by
   ViceHook's `install.bat`) or ViceMenu.
 - A controller for the balance wheelie: it is ridden with the triggers and the stick. On the keyboard the mod
-  rides as the guide (the game's own wheelie with the dial), and the hop wants a key (`key_hop` in `config.lua`).
+  rides as the guide (the game's own wheelie with the dial), the hop wants a key (`key_hop` in `config.lua`), and
+  bikes start as the game starts them (the kickstart's lever is the stick).
 - Nothing else. Vice Wheelie is a mod of its own with its own small native plugin, `ViceWheelie.asi` (in the zip),
   which keeps R3 from the game's look-behind camera while the hop is on. The mod works without the plugin; R3
   then also looks behind, as it always does.
@@ -71,13 +76,14 @@ Start the game. `ViceHook.log` in the mods folder should say, within a few secon
 
 ```
 ViceWheelie.asi: 1.0.0 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.0.0 loaded: hop on R3 (bicycles R3), F11 opens the menu
+Vice Wheelie 1.0.0 loaded: hop on R3 (bicycles R3), kickstart on, F11 opens the menu
 Vice Wheelie: ViceWheelie.asi 1.0.0 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
 
-and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)`.
+and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)` and
+`Vice Wheelie: kickstart: sanchez takes 2 kicks (a new bike)`.
 
 ## Controls
 
@@ -87,6 +93,7 @@ and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)`.
 | Brake + left stick forward | | Stoppie |
 | Throttle, brake, left stick | | Keep the dial's needle on the green spot |
 | R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
+| Throttle held, left stick to the top, then flicked to the bottom | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |
 
 Every button and key can be changed in `config.lua`. If pulling the stick back pushes the front down on your pad,
@@ -112,6 +119,23 @@ A stoppie is the same the other way round: brake hard with the stick pushed forw
 the throttle carries a wheelie. Its spot comes down the dial as the bike slows, so the back wheel is down as you
 stop.
 
+## The kickstart
+
+Get on a motorbike or a quad and its engine is off, and stays off whatever you press. Hold the throttle and a small
+dial comes up where the balance dial sits: a ring marked L3 with an arrow. Take the left stick to the top (the arrow
+turns down), then flick it to the bottom in one quick stroke. That is a kick. The bike dips, the dial turns green
+and the engine runs.
+
+- A bike you have already been on this session starts on the first kick. A new one takes one to three.
+- A slow push is no kick: the dial flashes red. Flick it.
+- It happens every time you get on. The game doesn't tell a script whether a bike was left running, so the mod
+  doesn't guess.
+- Only on a bike you get on at a standstill, and only with the controller in your hands as you get on. On the
+  keyboard, with the controller lying untouched, bikes start as the game starts them. Bicycles have no engine.
+- **Kickstart: engine off until kicked** in the menu (or `kickstart = false` in `config.lua`) switches it off.
+
+Until the engine is kicked over there are no wheelies and no hops, and the mod keeps no button from the game.
+
 ## The menu
 
 F11 opens it, or R1 and D-pad down held together for half a second on the pad; Up/Down and Left/Right (or the
@@ -120,13 +144,17 @@ menu and not the game. What you change there is kept and survives updates. **Res
 
 - **Vice Wheelie (everything)**: the whole mod on or off. Off, the game is as it comes and every button is its own.
 - **Game's own wheelie, the dial as a guide**: the mod pushes nothing (see below).
-- **Wheelie: throttle + stick back** and **Stoppie: brake + stick forward**: the mod brings the front (or the back)
-  up for you. Off, you get it up yourself and the mod takes over from there.
+- **Wheelies (throttle + stick back)** and **Stoppies (brake + stick forward)**: on, the throttle with the stick
+  pulled back brings the front up (the brake with the stick pushed forward, the back), and the dial takes it from
+  there. Off, the mod doesn't bring it up: you get it up yourself, and the dial takes it from there all the same.
 - **Wheelie difficulty (1 - 10)**: higher is harder. 1 holds itself on the throttle, 5 forgives a little, 10 is
   all yours with a lively needle.
 - **Too far back flips you off**: off, a needle off the top end only drops the front.
 - **Bunny hop** and **Hop height**.
-- **Show the balance dial**, **Show each wheelie's length**, **Record rides (for tuning)**.
+- **Kickstart: engine off until kicked** (see above).
+- **Show the balance dial**, **Show each wheelie's length**.
+
+The line at the foot of the menu says what the row under the cursor does.
 
 ### The guide
 
@@ -141,8 +169,8 @@ angle the game gives the bike less and less drive). With no controller the mod a
 `scripts\vice-wheelie\config.lua` holds the starting values, with a comment on each. It also has what the menu
 doesn't: the buttons and keys, where the dial sits and how big it is (`meter_x`, `meter_y`, `hud_scale`), a dark
 disc behind it (`meter_back`), the angle at the middle of each kind of bike's dial (`balance_point`), models to
-leave alone (`skip_models`) and models to take for a quad or a motorbike. Save it while the game runs and the mod
-reloads.
+leave alone (`skip_models`), models to take for a quad or a motorbike, and the ride recorder (`record`, for
+reports and tuning). Save it while the game runs and the mod reloads.
 
 ## How it works
 
@@ -152,7 +180,9 @@ fights the physics. So Vice Wheelie moves the bike the way a hand would: with sm
 without moving it. It reads where the bike's nose points each frame, works out how fast it is turning, and pushes
 it towards the angle the needle asks for. The needle itself is a small model of a wheelie: the throttle lifts it,
 the brake and the rider's weight bring it down, and it falls away from its balance faster the further off it is. A
-hop is one push straight up, and how much the game makes of that push is learnt for each model.
+hop is one push straight up, and how much the game makes of that push is learnt for each model. The kickstart asks
+the game on every frame to keep the engine off (`SET_VEHICLE_ENGINE_ON`), and for a second and a half after the
+kick to keep it on.
 
 `ViceWheelie.asi` keeps R3 from the game by filtering what the game reads from SDL's `SDL_GetGamepadButton`. It
 stands in front of the hook ViceHook already has there, so ViceHook and the mod still see the button, and it gets
@@ -171,6 +201,8 @@ plugins can stand in the same line.
 - **Tuned on a few bikes** (a Sanchez most of all, an FCR, a quad). A bike that feels wrong may want another
   `balance_point`, or a report (see below).
 - **The mod brings the front up only under 108 km/h.** Faster than that you get it up yourself.
+- **The kickstart asks every time you get on**, also on a bike you left running a moment ago: the game doesn't say
+  whether an engine runs. There is no kick animation; the bike dips instead.
 - **Another mod that reads R3 itself** (a camera mod, say) still sees it: the plugin keeps the button from the
   game, not from other mods. `pad_hop` in `config.lua` moves the hop to another button.
 
@@ -182,15 +214,17 @@ plugins can stand in the same line.
 | *ViceWheelie.asi isn't keeping the hop button* | `ViceHook.log` has a `ViceWheelie.asi` line saying why. Usually the runner doesn't read the pad through SDL 3. A DualSense under VODKA: set *PlayStation controller input* to *SDL* (see Requirements). |
 | *Vice Bike is on too: this mod waits* | Vice Bike is still installed and switched on. Take it out (see Install). |
 | *No controller: the game's own wheelie, the dial as a guide* | No pad is connected, so the balance wheelie can't be ridden. |
+| The bike won't start, a small dial says L3 | That is the kickstart: hold the throttle, take the left stick to the top and flick it to the bottom. **Kickstart** in the menu switches it off. |
+| *Vice Wheelie is switched off* as you get on a bike | The menu's top row, **Vice Wheelie (everything)**, is off. F11, then Cross or Enter on that row. |
 | No dial on a bike | `ViceHook.log` names each bike as you get on (`Vice Wheelie: sanchez, motorbike`). One the mod doesn't know by name is found by the way it leans into a few corners; to have it from the first metre, add its name to `bike_models` (or `quad_models`) in `config.lua`. |
 | The front goes down when you pull back | Set `invert_stick = true` in `config.lua`. |
 | The mod stopped | `ViceHook.log` has the error. Save `config.lua` (or reload Lua mods) to start it again. |
 | F11 does nothing | Another window has the keyboard: click into the game. Or another mod uses F11: set `key_menu` in `config.lua` to a free key. |
 
 When reporting a problem, please include the `Vice Wheelie` and `ViceWheelie.asi` lines from `ViceHook.log`, your
-ViceHook version, your runner and the bike. For a wheelie or a hop that feels wrong, turn on **Record rides (for
-tuning)** in the menu, ride it, and attach `bikelog-<model>.csv` from `scripts\vice-wheelie`: it holds what the
-bike did, what the pad asked and what the mod pushed.
+ViceHook version, your runner and the bike. For a wheelie or a hop that feels wrong, set `record = true` in
+`config.lua`, ride it, and attach `bikelog-<model>.csv` from `scripts\vice-wheelie`: it holds what the bike did,
+what the pad asked and what the mod pushed.
 
 ## Building from source
 

@@ -1,7 +1,7 @@
 # Vice Wheelie 1.0.0
 
-Balance wheelies and stoppies with a small round dial, and a bunny hop, for motorbikes, quads and bicycles in GTA VI
-story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
+Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
+bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
 `ViceHook.dll`, keeps the hop button from the game's look-behind camera; everything else works without it.
 https://github.com/Claus-GS/ViceWheelie
 
@@ -11,6 +11,7 @@ https://github.com/Claus-GS/ViceWheelie
 | Brake + left stick forward | | Stoppie |
 | Throttle, brake, left stick | | Keep the dial's needle on the green spot |
 | R3 (right stick pressed in), held then let go | `key_hop` | Bunny hop |
+| Throttle held, left stick to the top, then flicked to the bottom | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |
 
 - **The wheelie.** Full throttle with the left stick pulled back brings the front up, and a small round dial shows
@@ -42,6 +43,15 @@ https://github.com/Claus-GS/ViceWheelie
 - **Bunny hop.** Hold R3 to preload (a bar shows) and let go to pop: a tap is a small hop, a third of a second's
   hold the full one (the menu's slider sets its height). It works from a wheelie, and just after leaving a ramp's
   lip for a higher jump. In the air the bike is the game's. The menu turns the hop off, and R3 is the game's again.
+- **Kickstart.** A motorbike or a quad you get on has its engine off, whatever you press. Hold the throttle and a
+  small dial comes up where the balance dial sits, a ring marked L3 with an arrow: take the left stick to the top,
+  then flick it to the bottom in one quick stroke. The bike dips, the dial turns green and the engine runs. A bike
+  you have been on this session starts on the first kick, a new one takes one to three; a slow push is no kick
+  (the dial flashes red). It asks every time you get on, at a standstill and with the controller in your hands; on
+  the keyboard bikes start as the game starts them. "Kickstart: engine off until kicked" in the menu switches it
+  off.
+- **The menu** (F11, or R1 + D-pad down held half a second) has a line at its foot that says what the row under
+  the cursor does.
 - **ViceWheelie.asi** keeps R3 (and the open menu's buttons) from the game while you ride with the hop on; without
   it R3 also looks behind, as it always does. It goes through the hook ViceHook already has on the pad's buttons
   and changes no code of the game's. It needs a runner that reads the pad through SDL 3 (VODKA and larp do; a
@@ -56,7 +66,7 @@ reloads.
 ## If something feels wrong
 
 `ViceHook.log` in the mods folder has a line from `Vice Wheelie` saying what it found, and one for each wheelie
-saying how it ended. For a report, turn on "Record rides (for tuning)" in the menu, ride, and send
-`bikelog-<model>.csv` from this folder with those lines: it holds what the bike did and what the mod pushed.
+saying how it ended. For a report, set `record = true` in `config.lua`, ride, and send `bikelog-<model>.csv` from
+this folder with those lines: it holds what the bike did and what the mod pushed.
 
 MIT licence (LICENSE). A fan-made mod, not affiliated with Rockstar Games or Take-Two Interactive.

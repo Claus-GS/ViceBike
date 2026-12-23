@@ -52,7 +52,7 @@ test("what ships says nothing of another mod's gears or of Vice Shift", function
   end
   for _, path in ipairs({"mod/main.lua", "mod/config.lua"}) do
     local text = read(path)
-    for _, word in ipairs({"kickstart", "backflip", "combo", "slowmo", "air_control", "landing_assist"}) do
+    for _, word in ipairs({"backflip", "combo", "slowmo", "air_control", "landing_assist", "record rides"}) do
       ok(not text:find(word, 1, true), path .. " still has " .. word)
     end
   end

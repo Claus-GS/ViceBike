@@ -14,6 +14,8 @@
 --   * Or the game's own wheelie with the dial as a guide (wheelie_guide): the mod pushes nothing, the needle is the
 --     bike's real angle and the green is the best angle for the speed.
 --   * A bunny hop on a button: hold to preload, let go to pop. From a wheelie too, and at a ramp's lip for more air.
+--   * A kickstart: the engine of a motorbike or a quad the rider gets on is off until it is kicked over, the left
+--     stick taken from its top to its bottom in one quick stroke. A switch in the menu.
 --
 -- How it moves the bike. GTA VI has no natives for a bike's wheelie or its rider's lean that a script can set, and
 -- setting an entity's speed fights the physics. What works is an impulse (APPLY_FORCE_TO_ENTITY, kind 1, scaled by the
@@ -35,6 +37,7 @@ local DEFAULTS = {
   balance_point_quad = 30, loop_out = true, soft_set_down = true,
   hop = true, pad_hop = "rs", pad_hop_bicycle = "rs", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
+  kickstart = true,
   hud = true, readout = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
   pad_menu = "rb+down", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, record = false, debug = false,
@@ -50,7 +53,7 @@ local MENU_KEYS = {
   mod_on = true,
   wheelie_guide = true, wheelie_assist = true, stoppie_assist = true, wheelie_difficulty = true, loop_out = true,
   hop = true, hop_height = true, hop_height_bicycle = true, hop_height_quad = true,
-  hud = true, readout = true, record = true,
+  kickstart = true, hud = true, readout = true,
 }
 
 -- SDL_GamepadButton numbers (what ViceWheelie.asi's "hide" bits are), the buttons vh.pad() reads, and their names
@@ -215,7 +218,7 @@ local HAS = {
   draw = vh.has("draw.rect"), pad = vh.has("pad"), screen = vh.has("screen"), ui = vh.has("ui.window"),
   game_time = vh.has("game_time"),
   gradient = vh.has("draw.gradient"), layers = vh.has("layer_begin"), tint = vh.has("ui.push_color"),
-  styled = vh.has("text_style") and vh.has("draw.text_styled"),
+  styled = vh.has("text_style") and vh.has("draw.text_styled"), poly = vh.has("draw.poly"),
 }
 
 -- ---- maths ---------------------------------------------------------------------------------------------------------
@@ -256,6 +259,8 @@ local S = {
   shown = nil, best = {wheelie = 0, stoppie = 0},
   -- another mod at the bike (Vice Bike, the mod this one grew out of): when it was last heard
   rivalAt = nil,
+  -- the kickstart: the bike that waits for its kick; seen on foot; the bike he was seen getting on
+  kick = nil, onFoot = false, fresh = false,
   -- the pause, the menu
   paused = false, gameTime = nil, gameTimeAt = 0, gameTimeMoves = 0, menuOpen = false,
   failed = false, lastNow = nil, dbgAt = 0,
@@ -284,11 +289,12 @@ end
 
 local function bit(b) local n = SDL_BUTTON[b or ""] return n and (1 << n) or 0 end
 
--- the buttons kept from the game on this bike: the hop (and the menu's while it is open)
-local function hideMask()
+-- the buttons kept from the game on this bike: the hop (not with NOHOP: there is none while the engine waits for
+-- its kick), and the menu's while it is open
+local function hideMask(noHop)
   if not S.ready or S.skip then return 0 end
   local m = 0
-  if cfg.hop then m = m | bit(S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop) end
+  if cfg.hop and not noHop then m = m | bit(S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop) end
   if S.menuOpen then
     for _, b in ipairs({"up", "down", "left", "right", "a", "b", "x", "y"}) do m = m | bit(b) end
   end
@@ -938,11 +944,11 @@ local function hopTick(now, car, downNow, wasDown)
 end
 
 -- ---- the ride recorder ---------------------------------------------------------------------------------------------
--- With record on ("Record rides" in the menu), every tick of a wheelie or a hop (and half a second before and after)
--- goes to bikelog-<model>.csv beside config.lua: what the bike did, what the pad asked and what the mod pushed. That
--- is what shows how the game takes the pushes, and what a bike's numbers are tuned from. The newest thousand rows are
+-- With record = true in config.lua, every tick of a wheelie or a hop (and half a second before and after) goes to
+-- bikelog-<model>.csv beside config.lua: what the bike did, what the pad asked and what the mod pushed. That is
+-- what shows how the game takes the pushes, and what a bike's numbers are tuned from. The newest thousand rows are
 -- kept; the file is written when the bike is back to plain riding, at most every minute, and on leaving the bike.
--- Off as the mod comes.
+-- Off as the mod comes, and not in the menu: it is for tuning a bike, not for riding one.
 
 local REC = {rows = {}, ring = {}, hot = -1, dirty = false, wroteAt = -1e9,
   MOST = 1000, RING = 12, EVERY_MS = 30, SAVE_MS = 60000}
@@ -977,7 +983,7 @@ local function recWrite(now)
   local took = REC.clock() - t0
   if took >= REC.SLOW and (REC.slowSaid or 0) < 5 then
     REC.slowSaid = (REC.slowSaid or 0) + 1
-    vh.log(string.format("%s: saving the ride recording took %.0f ms (%d rows): \"Record rides\" in the menu " ..
+    vh.log(string.format("%s: saving the ride recording took %.0f ms (%d rows): record = false in config.lua " ..
       "turns it off", TAG, took, #REC.rows))
   end
   if not good and not REC.failed then
@@ -1043,9 +1049,15 @@ end
 
 -- The menu's lettering: ViceHook's window draws its rows with the mod's own vh.draw.text, so that is stood in for
 -- while the window draws and put back straight after: the rows in Impact, the title outlined.
+-- The row the cursor is on is noted too, for the line at the menu's foot that says what that row does (DIAL.tip):
+-- the window draws the row's highlight (a box in the menu's "hot" colour) and then the row's words, so the first
+-- words after such a box are that row's label.
+DIAL.HOT = 0x3E9AFF55  -- (the highlight where the window can't be given the mod's own colours)
 function DIAL.window(...)
-  local plain = vh.draw.text
+  local plain, box = vh.draw.text, vh.draw.rect
+  DIAL.hotRow, DIAL.hotNext = nil, false
   local function text(t, x, y, size, color, align)
+    if DIAL.hotNext then DIAL.hotNext, DIAL.hotRow = false, t end
     if t == MENU and HAS.styled then
       if DIAL.title == nil then
         DIAL.title = vh.text_style({size = size * 1.15, font = 1, color = GREEN, gradient = WHITE,
@@ -1055,9 +1067,13 @@ function DIAL.window(...)
     end
     plain(t, x, y - size * 0.02, size, color, align or 0, 1)
   end
-  vh.draw.text = text  -- luacheck: ignore 122
+  local function rect(x, y, w, h, c, ...)
+    if c == DIAL.MENU.hot or c == DIAL.HOT then DIAL.hotNext = true end
+    return box(x, y, w, h, c, ...)
+  end
+  vh.draw.text, vh.draw.rect = text, rect  -- luacheck: ignore 122
   local good, open = pcall(vh.ui.window, ...)
-  vh.draw.text = plain  -- luacheck: ignore 122
+  vh.draw.text, vh.draw.rect = plain, box  -- luacheck: ignore 122
   if not good then error(open, 0) end
   return open
 end
@@ -1145,6 +1161,214 @@ local function drawBalance(g, now)
   DIAL.write(DIAL.text, cx, cy - g.H(9), g.H(18), WHITE, 1)
 end
 
+-- ---- the kickstart -------------------------------------------------------------------------------------------------
+-- Getting on a motorbike or a quad, its engine is off and stays off whatever is pressed. The throttle brings up a
+-- small dial where the balance dial is, and the left stick is the kick lever: taken to its top and then to its
+-- bottom in one quick stroke is a kick (the way back up is only the lever coming up again). How many kicks it takes
+-- isn't shown: every time the rider gets on, one kick on a bike he has already been on this run, and one to three,
+-- at random, on one he hasn't. A slow stroke is no kick. Each kick dips the bike.
+-- The engine: the game is asked to keep it off on every frame (it starts it again by itself otherwise). Kicked
+-- over, the game is asked for a second and a half more to keep it running: the throttle, held all the while, has
+-- asked the game for a start of its own, and that one otherwise runs on after the kick and takes the engine through
+-- its starter once more. The mod only asks, so it checks: a bike that drives off on the throttle all the same is
+-- given up on, twice and the kickstart is off for the run (and the log says so).
+-- Only a bike the rider is seen getting on: never the one he is riding when the mod loads, nor one already rolling.
+-- And only with the controller in his hands as he gets on: a lever needs a stick, so with none, or with one that
+-- lies untouched while he rides on the keyboard, the engine is the game's. Whether a bike was left running the game
+-- doesn't say, so that is never guessed at.
+local KICK = {FAR = 0.6, STROKE_MS = 320, MOST = 3, SHOW_MS = 5000, DONE_MS = 900, HOLD_MS = 1500, PAD_MS = 15000,
+  HINT_MS = 2500, BOB = 0.5, strikes = 0, said = 0, seen = {}, seens = 0,
+  AXES = {"lx", "ly", "rx", "ry", "lt", "rt"}}
+
+-- Is the controller in the rider's hands: a button down, a trigger pressed or a stick moved?
+function KICK.touched(pad)
+  for b in pairs(PAD_READ) do if pad[b] == true then return true end end
+  for _, a in ipairs(KICK.AXES) do
+    local v = pad[a]
+    if type(v) == "number" and math.abs(v) > 0.3 then return true end
+  end
+  return false
+end
+
+-- Asks the game for the engine on or off. True if the game took the call, false if it didn't, nil if the bike is
+-- gone.
+function KICK.engine(car, on, auto)
+  local good, exists = pcall(vh.native, "ENTITY::DOES_ENTITY_EXIST", car)
+  if good and not exists then return nil end
+  -- (the vehicle, running or not, at once, and whether the game may not start it by itself)
+  return (pcall(vh.native, "VEHICLE::SET_VEHICLE_ENGINE_ON", car, on, true, not auto))
+end
+
+-- The first time ever that a rider sits on the throttle with the dial up and nothing happens, he is told what the
+-- dial wants: once, kept in store.json. (The dial itself has no words.)
+function KICK.hint()
+  KICK.hinted = true
+  local h = vh.store.get("hints", {})
+  if type(h) ~= "table" then h = {} end
+  if h.kick == true then return end
+  h.kick = true
+  vh.store.set("hints", h)
+  vh.notify(TAG .. ": the engine is off. Left stick up, then flick it down to kick it over" ..
+    (cfg.key_menu ~= "" and " (" .. cfg.key_menu .. ": menu)" or ""))
+end
+
+function KICK.say(text)
+  if KICK.said < 80 then
+    KICK.said = KICK.said + 1
+    vh.log(TAG .. ": kickstart: " .. text)
+  end
+end
+
+function KICK.arm(car, now, pad)
+  S.kick = nil
+  if not cfg.kickstart or KICK.off or not S.kind or S.kind == KIND.bicycle then return end
+  if not pad or now - (S.padUsedAt or -1e9) > KICK.PAD_MS then return end
+  if S.speed > 3 then return end
+  -- one kick on a bike already been on this run, one to three at random on a new one
+  local known = KICK.seen[car] == true
+  if KICK.seens > 24 then KICK.seen, KICK.seens = {}, 0 end
+  if not known then KICK.seen[car], KICK.seens = true, KICK.seens + 1 end
+  local roll = math.random and math.random() or (now % 997) / 997
+  local need = known and 1 or clamp(1 + math.floor(roll * KICK.MOST), 1, KICK.MOST)
+  S.kick = {car = car, need = need, done = 0, v0 = S.speed, gasMs = 0, fails = 0}
+  KICK.say(string.format("%s takes %d kick%s (%s)", S.name or "the bike", need, need == 1 and "" or "s",
+    known and "been on it before" or "a new bike"))
+end
+
+-- the kickstart is given up on for this bike (and after the second time for the run): the engine is the game's
+function KICK.give(why)
+  local k = S.kick
+  S.kick = nil
+  if k then KICK.engine(k.car, true, true) end
+  KICK.strikes = KICK.strikes + 1
+  if KICK.strikes >= 2 then KICK.off = true end
+  KICK.said = math.min(KICK.said, 79)
+  KICK.say(why .. (KICK.off and ": no kickstart again this run" or ": none on this bike"))
+end
+
+-- Off the bike, or the mod or the kickstart turned off: nothing of the engine is left held. Still in the seat of
+-- a bike that wasn't started (the mod or the kickstart turned off under him), it runs, the game as it comes; out
+-- of the seat, getting off included, it stays off and is free to start by itself.
+function KICK.leave()
+  local k = S.kick
+  S.kick = nil
+  if k and not k.startedAt then
+    KICK.engine(k.car, S.me ~= nil and try("VEHICLE::GET_PED_IN_VEHICLE_SEAT", k.car, -1) == S.me, true)
+  end
+end
+
+function KICK.kicked(now, car, ms)
+  local k = S.kick
+  k.done = k.done + 1
+  if not S.inAir and S.speed < 3 then
+    try("ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS", car, 1, {x = 0.0, y = 0.0, z = -KICK.BOB}, false, false,
+      true, false)
+  end
+  local started = k.done >= k.need
+  KICK.say(string.format("kick %d of %d (a stroke of %d ms)%s", k.done, k.need, ms, started and ": started" or ""))
+  if started then
+    KICK.engine(car, true, true)
+    k.startedAt = now
+  end
+end
+
+-- each frame on the bike; true while the engine is kept off
+function KICK.tick(now, dt, car, pad, throttle)
+  local k = S.kick
+  if not k then return false end
+  if k.startedAt then
+    -- kicked over: kept running for a moment, then the engine is the game's
+    if now - k.startedAt > KICK.HOLD_MS then S.kick = nil else KICK.engine(car, true, true) end
+    return false
+  end
+  -- (turned off in the menu, or the controller gone: the game's own start)
+  if not cfg.kickstart or not pad then
+    KICK.leave()
+    return false
+  end
+  local held = KICK.engine(car, false, false)
+  if held == nil then  -- (the bike is gone from under him)
+    S.kick = nil
+    return false
+  end
+  if not held then
+    k.fails = k.fails + 1
+    if k.fails >= 3 then KICK.give("the game didn't take the engine being turned off") end
+    return S.kick ~= nil
+  end
+  if throttle > 0.5 then k.gasMs = k.gasMs + dt * 1000 end
+  if k.gasMs > 800 and S.speed > k.v0 + 4 then
+    KICK.give(string.format("the engine didn't stay off (%.0f m/s on the throttle)", S.speed))
+    return false
+  end
+  if throttle > 0.2 then
+    k.showUntil = now + KICK.SHOW_MS
+    if k.done == 0 and not KICK.hinted then
+      k.waitMs = (k.waitMs or 0) + dt * 1000
+      if k.waitMs > KICK.HINT_MS then KICK.hint() end
+    end
+  end
+  local y = -stickY(pad)  -- (over zero: the stick pushed up)
+  k.y = y
+  local side = y >= KICK.FAR and 1 or (y <= -KICK.FAR and -1 or 0)
+  if (k.showUntil or 0) <= now then
+    k.side = nil  -- (where the stick was before the dial came up is nothing to it)
+  elseif side ~= 0 then
+    -- from the top to the bottom: how long since it was last seen at the top
+    if side == -1 and k.side == 1 then
+      local ms = now - k.leftAt
+      if ms <= KICK.STROKE_MS then KICK.kicked(now, car, ms) else k.slowUntil = now + 700 end
+    end
+    k.showUntil = now + KICK.SHOW_MS
+    k.side, k.leftAt = side, now
+  end
+  return not k.startedAt
+end
+
+-- Which way the stick has to go next: 1 up, -1 down, 0 nowhere (it has started). Up to the top, then down.
+function KICK.way(k)
+  if k.startedAt then return 0 end
+  return k.side == 1 and -1 or 1
+end
+
+-- The dial has no words: the lever's way as an arc of dots down its right side, the lever a bright dot on it, and
+-- in the middle the stick, a ring marked L3, with an arrow over it (up) or under it (down). Red for a moment: too
+-- slow, no kick. The arrow back up: another kick. Green: started.
+function KICK.draw(g, now)
+  local k = S.kick
+  if not k then return end
+  local done = k.startedAt ~= nil
+  if done and now - k.startedAt > KICK.DONE_MS then return end
+  if not done and (k.showUntil or 0) <= now then return end
+  local cx, cy = cfg.meter_x, cfg.meter_y
+  for i = 0, 8 do
+    local x, y = DIAL.at(g, cx, cy, 0.1 + 0.1 * i)
+    DIAL.dot(g, x, y, 4, 0xFFFFFFB0)
+  end
+  local color = done and GREEN or ((k.slowUntil or 0) > now and RED or WHITE)
+  local x, y = DIAL.at(g, cx, cy, 0.5 - 0.4 * clamp(k.y or 0, -1, 1))
+  DIAL.dot(g, x, y, 11, color)
+  -- the stick, a little left of the middle, clear of the arc
+  local sx = cx - g.W(8)
+  if HAS.gradient then
+    local function ring(d, line, c)
+      vh.draw.gradient(sx - g.W(d / 2), cy - g.H(d / 2), g.W(d), g.H(d), c, c, false, g.H(d / 2), g.H(line))
+    end
+    ring(28, 4, DIAL.OUTLINE)
+    ring(26, 2, color)
+  end
+  DIAL.write("L3", sx, cy - g.H(6.5), g.H(13), color, 1)
+  local way = KICK.way(k)
+  if way ~= 0 and HAS.poly then
+    local function arrow(half, from, to, c)
+      vh.draw.poly({sx - g.W(half), cy - way * g.H(from), sx + g.W(half), cy - way * g.H(from),
+        sx, cy - way * g.H(to)}, c)
+    end
+    arrow(9.5, 16.5, 29.5, DIAL.OUTLINE)
+    arrow(7, 18, 27, color)
+  end
+end
+
 local function drawHopCharge(g)
   local w, h = 160, 6
   local x, y = 0.5 - g.W(w) / 2, 0.86
@@ -1177,20 +1401,20 @@ local function hud(now)
   local g = geometry()
   if cfg.hud and S.wh and (S.wh.b or S.wh.upB) then drawBalance(g, now) end
   if cfg.hud and S.hop and (S.hop.charge or 0) > 0.05 then drawHopCharge(g) end
+  if S.kick and not S.wh then KICK.draw(g, now) end
 end
 
 -- ---- the bike: setting up, and each frame -------------------------------------------------------------------------
 
-local function setUp(car, me)
+-- What kind of bike a vehicle is (nil: none), its model's name, and how a motorbike was known.
+local function kindOf(car, me)
   local key = vh.model_key and vh.model_key(car)
   local name = key and vh.model_name and vh.model_name(key)
-  S.name = name
   local found = vh.store.get("bikes", {})
   local how = "by name"
   local bike = name and MOTORBIKES[name] == true
   if not bike and try("PED::IS_PED_ON_ANY_BIKE", me) == true then bike, how = true, "the game says so" end
   if not bike and name and type(found) == "table" and found[name] == true then bike, how = true, "by its lean" end
-  S.look = nil
   -- Whatever the game calls a bike is one here: every motorbike, and a quad the lists don't know rides as a
   -- motorbike (the game has no native that tells them apart; quad_models in config.lua adds a name).
   local kind
@@ -1198,6 +1422,13 @@ local function setUp(car, me)
   elseif name and QUADS[name] then kind = KIND.quad
   elseif name and BICYCLES[name] then kind = KIND.bicycle
   elseif bike then kind = KIND.motorbike end
+  return kind, name, how
+end
+
+local function setUp(car, me)
+  local kind, name, how = kindOf(car, me)
+  S.name = name
+  S.look = nil
   S.kind = kind
   S.skip = kind == nil or (name and SKIP[name]) == true
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.loopOut = nil, nil, nil, nil, nil, nil
@@ -1361,7 +1592,9 @@ local function pausedNow(now)
 end
 
 local function leave(now)
-  -- (first of all: with no bike the mod keeps no button from the game, the open menu's neither)
+  -- (first of all: with no bike the mod keeps no button from the game, the open menu's neither, and holds no
+  -- engine off)
+  KICK.leave()
   S.ready = false
   release(now)
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.loopOut = nil, nil, nil, nil, nil, nil
@@ -1375,6 +1608,26 @@ end
 local RIVAL_MS = 3000
 local function rivalOn(now) return S.rivalAt ~= nil and now - S.rivalAt < RIVAL_MS end
 
+-- Switched off in its menu the mod does nothing at all. Once in a run it says so, the first time the rider is then
+-- seen getting on a bike: the menu opens with its cursor on that switch, so a slip of the thumb turns the mod off,
+-- and nothing else would ever say why the bike has no wheelies. (Looked at once a second: off is off.)
+local function offNote(now)
+  if S.offSaid or now - (S.offAt or -1e9) < 1000 then return end
+  S.offAt = now
+  local me = try("PLAYER::PLAYER_PED_ID")
+  local car = me and try("PED::GET_VEHICLE_PED_IS_USING", me, false)
+  local riding = car and car ~= 0 and try("VEHICLE::GET_PED_IN_VEHICLE_SEAT", car, -1) == me
+  if not riding or not kindOf(car, me) then
+    S.offFoot = true
+    return
+  end
+  if not S.offFoot then return end  -- (already on it as the mod went off: he has just been told)
+  S.offSaid = true
+  local with = cfg.key_menu ~= "" and cfg.key_menu or (cfg.menu_chord and "R1 + D-pad down" or nil)
+  vh.notify(TAG .. " is switched off" .. (with and ": " .. with .. " opens its menu" or ""))
+  vh.log(TAG .. ": on a bike with the mod switched off in its menu: said once")
+end
+
 local function tick(now, dt)
   local paused = pausedNow(now)
   if paused ~= S.paused then
@@ -1385,15 +1638,24 @@ local function tick(now, dt)
   hello(now)
   if not cfg.mod_on or rivalOn(now) then
     if S.ready then leave(now) end
+    S.onFoot = false  -- (what he gets on meanwhile isn't seen: no kickstart on it)
+    if not cfg.mod_on then offNote(now) end
     return
   end
+  S.offFoot = false
   local me = vh.native("PLAYER::PLAYER_PED_ID")
+  S.me = me
   local car = me and vh.native("PED::GET_VEHICLE_PED_IS_USING", me, false)
   if car ~= S.car then
     leave(now)
     S.car = car
+    S.fresh = car ~= nil and S.onFoot == true  -- (seen getting on it: the kickstart's bike)
+    S.onFoot = false
   end
-  if not car then return end
+  if not car then
+    S.onFoot = true
+    return
+  end
   local driving = try("VEHICLE::GET_PED_IN_VEHICLE_SEAT", car, -1) == me
   if not driving then
     if S.ready then leave(now) end
@@ -1401,6 +1663,7 @@ local function tick(now, dt)
   end
   if not S.ready then setUp(car, me) end
   if S.skip then
+    S.fresh = false
     release(now)
     if not S.kind and not (S.name and (NOT_BIKES[S.name] or SKIP[S.name])) and lookAgain(car, me, now, dt) then
       S.ready = false
@@ -1414,6 +1677,18 @@ local function tick(now, dt)
   -- The wheelie the mod carries is balanced with the stick: with no controller there is none, and the wheelie is
   -- the game's own with the dial as its guide. (A controller that isn't read for a moment is still there.)
   if pad then S.padAt = now end
+  -- The kickstart: until the engine is kicked into life there are no wheelies and no hops, and no button of the
+  -- ride's is kept from the game: only the kick's dial.
+  if S.fresh then
+    S.fresh = false
+    KICK.arm(car, now, pad)
+  end
+  if KICK.tick(now, dt, car, pad, throttle) then
+    if S.plugin then sendState(now, hideMask(true)) end
+    S.wh, S.lift, S.hop = nil, nil, nil
+    hud(now)
+    return
+  end
   local guide = cfg.wheelie_guide or (not pad and now - (S.padAt or -WH.NO_PAD_MS) >= WH.NO_PAD_MS)
   if guide ~= S.guide then
     -- the wheelie changes hands: one that is up counts as far as it got, and nothing of the old kind is left to do
@@ -1451,7 +1726,35 @@ end
 
 local STEPS = {wheelie_difficulty = 1, hop_height = 0.1, hop_height_bicycle = 0.1, hop_height_quad = 0.1}
 local DIMC, HEADC = 0xB0B0B8FF, 0xFFD060FF
-local MENU_ROWS = 16   -- the rows under the top one, about
+local MENU_ROWS = 20   -- the rows under the top one, about
+
+-- What each row does, in a line at the menu's foot for the row the cursor is on. {how the row's label begins, what
+-- the line says}: the first that fits is taken. (Short: the window is 27 % of the screen wide, some fifty letters.)
+DIAL.TIPS = {
+  {"Vice Wheelie (everything)", "The whole mod, on or off"},
+  {"Game's own wheelie", "The game's wheelie. The dial is only a guide"},
+  {"Wheelies (", "On: throttle + stick back lifts the front wheel"},
+  {"Stoppies (", "On: brake + stick forward lifts the back wheel"},
+  {"Wheelie difficulty", "Higher: less help and a livelier needle"},
+  {"Too far back flips you off", "Off: the bike never goes over backwards"},
+  {"Bunny hop", "Hold the button to crouch, let go to hop"},
+  {"Hop height", "How high a full hop goes"},
+  {"Kickstart", "Hold R2 and flick the left stick top to bottom"},
+  {"Show the balance dial", "The round dial beside the bike in a wheelie"},
+  {"Show each wheelie's length", "Its metres and your best, as a wheelie ends"},
+  {"Reset all settings", "Every setting back to the config file's value"},
+  {"Close", "Closes the menu"},
+}
+function DIAL.tip()
+  local row, says = DIAL.hotRow, ""
+  if type(row) == "string" then
+    for _, t in ipairs(DIAL.TIPS) do
+      if row:sub(1, #t[1]) == t[1] then says = t[2] break end
+    end
+  end
+  vh.ui.separator()
+  vh.ui.label(says)
+end
 
 local function keep(key, value)
   cfg[key] = value
@@ -1479,9 +1782,10 @@ end
 local function statusLine(now)
   if rivalOn(now) then return "Vice Bike is on too: this mod waits. Take Vice Bike out." end
   if not S.kind and not S.car then return "Get on a bike, a quad or a bicycle" end
+  if S.kick and not S.kick.startedAt then return "Engine off: R2, then the left stick top to bottom" end
   if cfg.hop and S.plugin == false then return "No ViceWheelie.asi: the hop button does its usual job too" end
   if cfg.hop and S.plugin and not S.hooked then
-    return "ViceWheelie.asi isn't keeping the hop button: it does its usual job too"
+    return "ViceWheelie.asi isn't keeping the hop button from the game"
   end
   if S.guide and not cfg.wheelie_guide then return "No controller: the game's own wheelie, the dial as a guide" end
   return string.format("Longest wheelie %d m, stoppie %d m", S.best.wheelie, S.best.stoppie)
@@ -1511,6 +1815,7 @@ local function menu(now)
     end
     if not cfg.mod_on then
       if vh.ui.button("Close") then S.closeMenu = true end
+      DIAL.tip()
       return
     end
     vh.ui.label(statusLine(now), DIMC)
@@ -1518,8 +1823,8 @@ local function menu(now)
     -- the game's own wheelie with the dial as a guide, or the wheelie the mod carries (and then its settings)
     checkbox("wheelie_guide", "Game's own wheelie, the dial as a guide")
     if not cfg.wheelie_guide then
-      checkbox("wheelie_assist", "Wheelie: throttle + stick back")
-      checkbox("stoppie_assist", "Stoppie: brake + stick forward")
+      checkbox("wheelie_assist", "Wheelies (throttle + stick back)")
+      checkbox("stoppie_assist", "Stoppies (brake + stick forward)")
       -- one difficulty, harder upwards like any other: the help and the needle's liveliness both come from it
       if slider("wheelie_difficulty", "Wheelie difficulty (1 - 10)") then
         cfg.wheelie_difficulty = math.floor(cfg.wheelie_difficulty + 0.5)
@@ -1536,10 +1841,11 @@ local function menu(now)
       slider(S.kind == KIND.bicycle and "hop_height_bicycle" or S.kind == KIND.quad and "hop_height_quad"
         or "hop_height", "Hop height (m)")
     end
+    vh.ui.label("ENGINE", HEADC)
+    checkbox("kickstart", "Kickstart: engine off until kicked")
     vh.ui.separator()
     checkbox("hud", "Show the balance dial")
     checkbox("readout", "Show each wheelie's length")
-    checkbox("record", "Record rides (for tuning)")
     if vh.ui.button("Reset all settings") then
       vh.store.delete("menu")
       cfg = loadConfig()
@@ -1547,6 +1853,7 @@ local function menu(now)
       vh.notify(TAG .. ": every setting is back at its default")
     end
     if vh.ui.button("Close (" .. (cfg.key_menu ~= "" and cfg.key_menu or "Esc") .. ")") then S.closeMenu = true end
+    DIAL.tip()
   end)
   if tinted > 0 then vh.ui.pop_color(tinted) end
   if reset then S.ready = false end
@@ -1567,9 +1874,11 @@ end
 local PAD_MENU_MS = 500
 local function padMenu(now)
   local chord = cfg.menu_chord
-  local pad = chord and HAS.pad and not S.paused and vh.pad() or nil
-  local all = pad ~= nil
-  if pad then for _, b in ipairs(chord) do all = all and pad[b] == true end end
+  local pad = HAS.pad and not S.paused and vh.pad() or nil
+  -- (when the controller was last in the rider's hands: the kickstart asks, as he gets on a bike)
+  if pad and KICK.touched(pad) then S.padUsedAt = now end
+  local all = pad ~= nil and chord ~= nil
+  if all then for _, b in ipairs(chord) do all = all and pad[b] == true end end
   if all then
     S.menuHeld = S.menuHeld or now
     if not S.menuDone and now - S.menuHeld >= PAD_MENU_MS then
@@ -1657,6 +1966,7 @@ vh.on_frame(function()
   if not good then
     S.failed = true
     pcall(release, now)
+    pcall(KICK.leave)  -- (an engine held off for its kick is the game's again)
     if S.menuOpen then pcall(vh.ui.focus, nil) end
     vh.log(TAG .. ": stopped after an error: " .. tostring(err))
     vh.notify(TAG .. " stopped after an error (see ViceHook.log). Save config.lua to start it again.")
@@ -1665,6 +1975,7 @@ end)
 
 vh.on_unload(function()
   pcall(release)
+  pcall(KICK.leave)
   if S.menuOpen then pcall(vh.ui.focus, nil) end
 end)
 
@@ -1682,11 +1993,13 @@ vh.exports.state = function()
     shown = sh and {metres = sh.m, lost = sh.lost, best = sh.best == true},
     best = {wheelie = S.best.wheelie, stoppie = S.best.stoppie},
     waiting = rivalOn(vh.ticks()),
+    kick = S.kick and {need = S.kick.need, done = S.kick.done, started = S.kick.startedAt ~= nil,
+      shown = (S.kick.showUntil or 0) > vh.ticks()},
   }
 end
 
 S.helloAt = vh.ticks()
 vh.emit("vicewheelie:hello", {})
-vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), %s opens the menu", TAG, VERSION,
+vh.log(string.format("%s %s loaded: hop on %s (bicycles %s), kickstart %s, %s opens the menu", TAG, VERSION,
   PAD_NAME[cfg.pad_hop] or "no button", PAD_NAME[cfg.pad_hop_bicycle] or "no button",
-  cfg.key_menu ~= "" and cfg.key_menu or "no key"))
+  cfg.kickstart and "on" or "off", cfg.key_menu ~= "" and cfg.key_menu or "no key"))

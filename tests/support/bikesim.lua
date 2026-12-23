@@ -92,7 +92,7 @@ function H.sim(opts)
   }
   local N = fake.natives
   N["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, seat)
-    if v == bike and seat == -1 and st.driver then return fake.player end
+    if v == bike and seat == -1 and st.driver and fake.player_vehicle == bike then return fake.player end
   end
   -- (opts.gameSaysBike = false: the game's own word is "no", as it was for a Manchez)
   N["PED::IS_PED_ON_ANY_BIKE"] = function()
@@ -118,14 +118,25 @@ function H.sim(opts)
     return (control == joaat("INPUT_VEH_ACCELERATE") and st.keyGas)
       or (control == joaat("INPUT_VEH_BRAKE") and st.keyBrake) or false
   end
-  -- what the mod has no business with: the engine, the rider's seat, the game's speed (st.others counts each call)
-  for _, name in ipairs({"VEHICLE::SET_VEHICLE_ENGINE_ON", "PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE",
+  -- the engine: running unless turned off (opts.engineStuck: the game takes the call and does nothing).
+  -- st.engineCalls counts the calls, st.engineAuto is whether the game may start it by itself
+  st.engine, st.engineCalls, st.engineAuto = true, 0, true
+  N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(v, on, _, noAuto)
+    if v ~= bike then return end
+    st.engineCalls = st.engineCalls + 1
+    st.engineAuto = not noAuto
+    if not opts.engineStuck then st.engine = on end
+  end
+  -- what the mod has no business with: the rider's seat, the game's speed (st.others counts each call)
+  for _, name in ipairs({"PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE",
       "MISC::SET_TIME_SCALE", "VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE", "VEHICLE::SET_VEHICLE_FORWARD_SPEED"}) do
     N[name] = function() st.others[name] = (st.others[name] or 0) + 1 end
   end
   N["ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS"] = function(e, k, v, _, rel, byMass)
     if e ~= bike or k ~= 1 or not byMass then st.badPush = true return end
     local dv = rel and add(scale(st.R, v.x), add(scale(st.F, v.y), scale(st.U, v.z))) or v
+    -- (a push down is the kickstart's dip: the ground takes it)
+    if v.z < 0 then st.dips = (st.dips or 0) + 1 return end
     dv = scale(dv, opts.hopGain or 1)
     st.v = add(st.v, dv)
     st.hops, st.hopped = st.hops + 1, st.hopped + v.z
@@ -246,7 +257,8 @@ function H.sim(opts)
         else
           -- rolling along the nose
           local s = st.s
-          local a = t * st.accel * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
+          local drive = st.engine and t or 0  -- (the engine off: the throttle does nothing)
+          local a = drive * st.accel * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
           a = a - math.min(0.25 + 0.003 * s * s, math.abs(s) / dt) * (s >= 0 and 1 or -1)
           s = s + a * dt
           if b > 0 and s < 0 then s = 0 end

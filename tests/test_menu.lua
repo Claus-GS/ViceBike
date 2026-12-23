@@ -27,8 +27,8 @@ local function says(s)
 end
 local function tap(w, k) fake.key(k, true) w.step(1) fake.key(k, false) w.step(1) end
 -- The rows that can be stood on, from the top, with the wheelie the mod carries and the hop on: 1 the top switch,
--- 2 the guide, 3 wheelie, 4 stoppie, 5 the difficulty, 6 the loop-out, 7 the hop, 8 its height, 9 the dial,
--- 10 each wheelie's length, 11 the recorder, 12 Reset all settings, 13 Close.
+-- 2 the guide, 3 wheelies, 4 stoppies, 5 the difficulty, 6 the loop-out, 7 the hop, 8 its height, 9 the kickstart,
+-- 10 the dial, 11 each wheelie's length, 12 Reset all settings, 13 Close.
 local function open(w, row)
   fake.press("F11")
   w.step(3)
@@ -36,9 +36,8 @@ local function open(w, row)
 end
 
 -- what the mod no longer has: none of it is on the page
-local GONE = {"HOPS AND AIR TRICKS", "ENGINE", "Flips and spins in the air", "Show trick score",
-  "Kickstart: engine off until kicked (R2, then left stick)", "Manual gears (Circle / Square)", "Number of gears",
-  "Wheelie angle (degrees)"}
+local GONE = {"HOPS AND AIR TRICKS", "Flips and spins in the air", "Show trick score",
+  "Record rides (for tuning)", "Manual gears (Circle / Square)", "Number of gears", "Wheelie angle (degrees)"}
 
 test("F11 opens it, with everything on one page that fits the screen", function()
   -- as the mod comes: the wheelie the mod carries, with its settings
@@ -46,10 +45,10 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(10)
   open(w)
   for _, l in ipairs({"Vice Wheelie (everything)", "Longest wheelie 0 m, stoppie 0 m", "WHEELIES",
-    "Game's own wheelie, the dial as a guide", "Wheelie: throttle + stick back", "Stoppie: brake + stick forward",
+    "Game's own wheelie, the dial as a guide", "Wheelies (throttle + stick back)", "Stoppies (brake + stick forward)",
     "Wheelie difficulty (1 - 10)", "   5 of 10: normal (higher is harder)", "Too far back flips you off",
-    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Show the balance dial", "Show each wheelie's length",
-    "Record rides (for tuning)", "Reset all settings", "Close (F11)"}) do
+    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "ENGINE", "Kickstart: engine off until kicked",
+    "Show the balance dial", "Show each wheelie's length", "Reset all settings", "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   for _, l in ipairs(GONE) do ok(not label(l), "not on the page: " .. l) end
@@ -61,11 +60,12 @@ test("F11 opens it, with everything on one page that fits the screen", function(
   w.step(10)
   open(w)
   for _, l in ipairs({"Vice Wheelie (everything)", "WHEELIES", "Game's own wheelie, the dial as a guide",
-    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Show the balance dial", "Close (F11)"}) do
+    "BUNNY HOP", "Bunny hop (R3)", "Hop height (m)", "Kickstart: engine off until kicked", "Show the balance dial",
+    "Close (F11)"}) do
     ok(label(l), "on the page: " .. l)
   end
   ok(not label("Wheelie difficulty (1 - 10)") and not label("Too far back flips you off") and
-    not label("Wheelie: throttle + stick back"), "the carried wheelie's settings aren't shown with the guide on")
+    not label("Wheelies (throttle + stick back)"), "the carried wheelie's settings aren't shown with the guide on")
   onScreen()
 end)
 
@@ -289,4 +289,89 @@ test("the menu is a window in the mod's own colour: sea green", function()
   for _, d in ipairs(fake.draws) do
     ok(d.color ~= 0x062420EC and d.color ~= 0x0C4F45FF, "nothing of the menu's colours is left on the screen")
   end
+end)
+
+test("the foot of the menu says what the row under the cursor does", function()
+  local w = H.sim()
+  w.step(10)
+  open(w)
+  ok(label("The whole mod, on or off"), "the top switch: " .. tostring(says("whole mod")))
+  local want = {"The game's wheelie. The dial is only a guide",
+    "On: throttle + stick back lifts the front wheel", "On: brake + stick forward lifts the back wheel",
+    "Higher: less help and a livelier needle", "Off: the bike never goes over backwards",
+    "Hold the button to crouch, let go to hop", "How high a full hop goes",
+    "Hold R2 and flick the left stick top to bottom", "The round dial beside the bike in a wheelie",
+    "Its metres and your best, as a wheelie ends", "Every setting back to the config file's value", "Closes the menu"}
+  for i, line in ipairs(want) do
+    tap(w, "DOWN")
+    ok(label(line), "row " .. (i + 1) .. ": " .. line)
+    for j, other in ipairs(want) do
+      if j ~= i then ok(not label(other), "and only that one: " .. other) end
+    end
+  end
+  onScreen()
+  -- the mod switched off: the two rows that are left say what they do too
+  fake.reset()
+  w = H.sim({store = '{"menu":{"mod_on":false}}'})
+  w.step(10)
+  open(w)
+  ok(label("The whole mod, on or off"), "off: the top switch")
+  tap(w, "DOWN")
+  ok(label("Closes the menu"), "and Close")
+end)
+
+test("the ride recorder is not in the menu: a store that has it switched on there records nothing", function()
+  -- (the menu had "Record rides (for tuning)" until it was taken out: such a store.json is still about)
+  local w = H.sim({store = '{"menu":{"record":true,"wheelie_difficulty":7}}'})
+  w.step(30)
+  w.rollTo(8)
+  for _ = 1, 50 do w.step(1, 1, 0, 0, 1) end
+  w.step(200, 0.6, 0, 0, 1)
+  local guard = 0
+  while state().wheelie and guard < 300 do w.step(1, 0, 0, 0, -1) guard = guard + 1 end
+  w.step(400, 0.3)
+  eq(fake.files["bikelog-akuma.csv"], nil, "no recording")
+  eq(state().level, 7, "the rest of the store is taken")
+  open(w)
+  ok(not says("Record"), "and the menu has no such row")
+end)
+
+test("switched off in the menu, the mod says so once when a bike is next got on", function()
+  local w = H.sim({store = '{"menu":{"mod_on":false}}'})
+  w.step(200)
+  ok(not fake.noted("is switched off"), "on the bike as it loads: nothing is said")
+  fake.enter(nil)
+  w.step(200)
+  ok(not fake.noted("is switched off"), "nor on foot")
+  fake.enter(w.bike)
+  w.step(200)
+  ok(fake.noted("Vice Wheelie is switched off: F11 opens its menu"), "on a bike again: " .. tostring(fake.last_note()))
+  local notes = #fake.notes
+  fake.enter(nil)
+  w.step(200)
+  fake.enter(w.bike)
+  w.step(200)
+  eq(#fake.notes, notes, "and only once in a run")
+  eq(w.st.engineCalls, 0, "switched off, the mod asks nothing of the engine")
+  eq(w.st.turnPushes, 0, "and pushes nothing")
+end)
+
+test("switched off in the menu while on the bike: no second note, the menu has just said so", function()
+  local w = H.sim()
+  w.step(10)
+  open(w)
+  tap(w, "RETURN")
+  fake.press("F11")
+  w.step(300)
+  ok(fake.noted("Vice Wheelie OFF"), "it says OFF as it is switched")
+  ok(not fake.noted("is switched off"), "and nothing more while he stays on the bike")
+end)
+
+test("in a car with the mod switched off nothing is said", function()
+  local w = H.sim({name = "elegy", gameSaysBike = false, doors = 2, store = '{"menu":{"mod_on":false}}'})
+  fake.enter(nil)
+  w.step(200)
+  fake.enter(w.bike)
+  w.step(300)
+  ok(not fake.noted("is switched off"), "a car is none of the mod's business")
 end)

@@ -43,6 +43,12 @@ return {
   hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
 
+  -- Kickstart: a motorbike or a quad you get on has its engine off. Hold the throttle and a small dial comes up
+  -- where the balance dial sits: take the left stick to the top, then flick it to the bottom in one quick stroke.
+  -- A bike you have been on starts with one kick; a new one takes one to three. On the keyboard, or with the
+  -- controller lying untouched as you get on, the bike starts as the game starts it.
+  kickstart = true,           -- false: every bike starts by itself, as the game has it (the menu's switch)
+
   -- What is shown
   hud = true,                 -- the balance dial
   readout = true,             -- when a wheelie is over, its length and the longest so far, under where the dial was
@@ -70,6 +76,7 @@ return {
 
   record = false,             -- true: each wheelie and hop goes to bikelog-<model>.csv beside this file (the newest
                               -- thousand rows, saved at most once a minute): what the bike did and what the mod
-                              -- pushed. For tuning, and for a report when something rides wrong
+                              -- pushed. For tuning, and for a report when something rides wrong. Only here, not
+                              -- in the menu
   debug = false,              -- writes what the mod sees and asks for, each tenth of a second, to ViceHook.log
 }

@@ -169,6 +169,25 @@ a ramp the ramp lifts the bike too, and its lift was once taken for the push.
 R3 is also the game's look-behind camera. The mod asks the game not to look back while the hop is on
 (`DISABLE_CONTROL_ACTION`), but the game doesn't always listen: that is what the plugin is for.
 
+## The kickstart
+
+A motorbike or a quad the rider is seen getting on (on foot one frame, in its driver's seat later) at a standstill
+has its engine turned off: `SET_VEHICLE_ENGINE_ON(vehicle, false, true, true)`, on every frame, since the game
+starts it again by itself otherwise. The throttle brings up the kick's dial (`KICK.draw`: no words, a ring marked
+L3 and an arrow), and the left stick is the lever: at its top, then at its bottom no more than 320 ms later, is a
+kick (`KICK.tick`). A bike already ridden this run takes one, a new one one to three at random. On the last kick the
+engine is turned on, and for 1.5 s more the game is asked on every frame to keep it on: the throttle, held all the
+while, has asked the game for a start of its own, which otherwise runs on after the kick and takes the engine
+through its starter once more. Each kick is one small push down on the bike (`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`).
+
+The game has no native that says whether an engine runs, so the mod never guesses whether a bike was left running:
+it asks for the kick every time the rider gets on. What it can check, it does: a bike that drives off on the
+throttle with its engine "off" is given up on (twice, and the kickstart is off for the run; the log says so).
+Getting off a bike that wasn't started leaves its engine off and free to start by itself; switching the mod or the
+kickstart off under the rider starts it. With no controller, or one nobody has touched in the quarter of a minute
+before getting on (a rider on the keyboard), there is no kickstart: its lever is a stick. Until the kick there are
+no wheelies and no hops, and no button is kept from the game.
+
 ## Which vehicles
 
 Motorbikes, quads and bicycles are known by their spawn-list names (the lists are at the top of `main.lua`):
@@ -234,11 +253,16 @@ after two minutes, the menu says the hop button isn't kept, and everything else 
 ## The pause, the menu and Vice Bike
 
 The game's own clock standing still for 150 ms is a pause: the buttons go back to the game and nothing runs. With
-the mod switched off in the menu, on foot or in a car it keeps no button either (anything the mod holds is given
-back the moment it stops using it).
+the mod switched off in the menu, on foot or in a car it keeps no button either (anything the mod holds, a button
+or an engine, is given back the moment it stops using it). Switched off, it says so once in a run, the first time
+the rider is then seen getting on a bike: the menu opens with its cursor on that switch, and a slip there would
+otherwise never be noticed.
 
 The menu is a ViceHook window with colours of its own (sea green). What it changes is kept in `store.json`
-(`menu`) on top of `config.lua`.
+(`menu`) on top of `config.lua`. ViceHook's window draws with the mod's own `vh.draw`, so `DIAL.window()` stands
+in for `vh.draw.text` and `vh.draw.rect` while it draws: the rows come out in Impact, and the row under the cursor
+is known (its highlight is drawn just before its label), which is what the line at the menu's foot, saying what
+that row does, goes by (`DIAL.tip`).
 
 Vice Bike, the mod this one grew out of, moves the same bikes and has the same menu keys. It says every half
 second that it is there (`vicebike:alive`). While it is switched on Vice Wheelie leaves the bike to it, so the two
@@ -247,7 +271,7 @@ for, and it sends none but its own.
 
 ## The ride recorder
 
-With `record = true` ("Record rides (for tuning)" in the menu; off as the mod comes) `recTick()` keeps a row every
+With `record = true` in `config.lua` (off as the mod comes, and not in the menu) `recTick()` keeps a row every
 30 ms of each wheelie, lift, set-down and hop, and half a second before and after: the time, the mode, height,
 speed, pitch and roll, the three turning speeds, the inputs, the needle and the spot, the angle `pitchRamp()` is
 after and the push given. The newest thousand go to `bikelog-<model>.csv` in the mod's folder once the bike is back
@@ -261,8 +285,9 @@ such recordings.
 `lua5.4 tools/test.lua` runs `tests/*.lua` against `tools/fake-game.lua` (ViceHook's stand-in for its Lua API) and
 `tests/support/bikesim.lua`, a small rigid-body bike: it rolls along its nose, pitches up about either wheel with
 gravity pulling it back down, flies, and takes the mod's pushes as changes of velocity (stronger or weaker on
-request, for a game that makes more or less of them). The tests ride it: wheelies at each difficulty, stoppies,
-hops, the guide, the menu, the events, a rider with no controller, Vice Bike beside it.
+request, for a game that makes more or less of them), and has an engine that can be off. The tests ride it:
+wheelies at each difficulty, stoppies, hops, the kickstart, the guide, the menu, the events, a rider with no
+controller, Vice Bike beside it.
 
 `plugin/test/hook_test.cpp` builds the plugin's source for the host with a stub `windows.h` and plays the line at
 `SDL_GetGamepadButton`: ViceHook's hook, other plugins that hook over the jump or put a bare filter into a relay,
@@ -274,8 +299,8 @@ that for some 18,000 random orders.
 
 ## What's left
 
-- The rider's own pose would need the game's animations, which nobody has mapped for GTA VI bikes yet. The same
-  goes for tricks in the air, which is why this mod has none.
+- The rider's own pose would need the game's animations, which nobody has mapped for GTA VI bikes yet: a wheelie
+  and a kick have none. The same goes for tricks in the air, which is why this mod has none.
 - The guide's table and the throttle that holds a wheelie were measured on a Sanchez. Other bikes ride by the same
   numbers.
 - The engine sound is the game's.

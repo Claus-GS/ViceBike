@@ -31,5 +31,5 @@ body:
     attributes:
       label: Ride recording (optional)
       description: >-
-        For a wheelie or a hop that rides wrong: turn on "Record rides (for tuning)" in the menu, ride it, and attach
+        For a wheelie or a hop that rides wrong: set record = true in config.lua, ride it, and attach
         bikelog-<model>.csv from scripts\vice-wheelie
