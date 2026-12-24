@@ -212,10 +212,11 @@ Getting off a bike that wasn't started leaves its engine off and free to start b
 kickstart off under the rider starts it. With no controller, or one nobody has touched in the quarter of a minute
 before getting on (a rider on the keyboard), the two lean keys are the lever, forward and then back, with 450 ms for the
 stroke instead of 320. Until the kick there are
-no wheelies and no hops, and no button is kept from the game. An engine that is off has no reverse gear, so the
-brake walks the bike back (`KICK.walk`): a push along the bike each frame, scaled by its mass, as big as it takes to
-hold up to 1.5 m/s and never over 9 m/s². Let go, it is stood still within 0.6 s. The log says how far and how fast
-("walked 2.1 m with the engine off, up to 1.5 m/s"). The first time ever that a rider sits on the throttle
+no wheelies and no hops, and no button is kept from the game. Walking
+the bike back is the game's own reverse, which it does only with the engine on, so while the brake is held at a
+standstill the engine is on (at once, no starter), and off again when it is let go or the throttle is touched
+(`KICK.walk`). A push by the mod, tried first, moved nothing in the game: up to 9 m/s² against wheels the brake holds.
+The log says how far ("walked back 2.1 m, up to 1.5 m/s, the engine off again"). The first time ever that a rider sits on the throttle
 without kicking, a note says whose kickstart it is and that the menu switches it off (`KICK.hint`; a note is one
 line of some fifty letters).
 
@@ -239,7 +240,7 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
     Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
                                         times a second while on
-    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.1", "hooked": bool, "pad": kind,
+    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.2", "hooked": bool, "pad": kind,
                                          "gradient": bool, "styled": bool}
     plugin -> Lua  "vicewheelie:hold"   {"buttons": bits}: a press of Options, Share or the touchpad is held back
 

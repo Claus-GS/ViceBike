@@ -25,7 +25,7 @@
 -- how fast the bike turns from where its nose and its top point frame by frame, and pushes it towards the angle the
 -- needle asks for. A hop is one push straight up. In the air the bike is the game's.
 
-local VERSION = "1.5.1"
+local VERSION = "1.5.2"
 local TAG = "Vice Wheelie"
 local MENU = "Vice Wheelie " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceWheelie.asi says in "vicewheelie:plugin"
@@ -1349,7 +1349,6 @@ end
 local KICK = {FAR = 0.6, STROKE_MS = 320, MOST = 3, SHOW_MS = 5000, DONE_MS = 900, HOLD_MS = 1500, PAD_MS = 15000,
   HINT_MS = 2500, WORD_MS = 700, BOB = 0.5, strikes = 0, said = 0, seen = {}, seens = 0,
   HOW = "LEFT STICK UP, THEN DOWN", KEYS_MS = 450, LEVER_X = 21, LEVER_Y = 2.5,
-  WALK = 1.5, WALK_P = 6, WALK_I = 12, WALK_MOST = 9, STAND_MS = 600,
   AXES = {"lx", "ly", "rx", "ry", "lt", "rt"}}
 
 -- Is the controller in the rider's hands: a button down, a trigger pressed or a stick moved?
@@ -1450,41 +1449,31 @@ function KICK.kicked(now, car, ms)
   end
 end
 
--- With the engine off there is no reverse gear either, so the brake walks the bike back, the rider's feet on the
--- ground: up to WALK m/s by how far it is pressed, straight back along the bike. Let go, he stands it still again.
--- A push by the bike's mass as the hop's is, as big as it takes to hold that speed: a share for the speed still
--- missing and one that builds up (a slope, the tyres), never more than WALK_MOST m/s². Rolling forward the brake is
--- the game's brake, and on the throttle he is starting the bike, not walking it.
-function KICK.walk(now, dt, car, throttle, brake)
+-- Walking the bike back before its kick: the brake at a standstill, as on a bike that runs. The rider's feet pushing it
+-- back are the game's own reverse, and the game only does that with the engine on (a push by the mod moved nothing: the
+-- brake holds the wheels, seen in a ride's log). So for as long as the brake is held the game has its engine, on at
+-- once with no starter, and it is off again the moment the brake is let go or the throttle is touched. No kick is
+-- spent. Rolling forward the brake is a brake. True while he walks it.
+function KICK.walk(throttle, brake)
   local k, o = S.kick, S.prevO
   local was = k.walkPos
   k.walkPos = o.pos
-  local along = 0  -- (how fast it goes forward: the game's speed has no direction, where the bike went has)
+  k.along = 0  -- (how fast it goes forward: the game's speed has no direction, where the bike went has)
   if was then
-    along = (o.pos.x - was.x) * o.F.x + (o.pos.y - was.y) * o.F.y + (o.pos.z - was.z) * o.F.z
-    along = along < 0 and -S.speed or S.speed
+    local d = (o.pos.x - was.x) * o.F.x + (o.pos.y - was.y) * o.F.y + (o.pos.z - was.z) * o.F.z
+    k.along = d < 0 and -S.speed or S.speed
   end
-  local want = brake > 0.15 and throttle < 0.2 and -KICK.WALK * brake or nil
-  if S.inAir or math.abs(S.roll) > 40 * RAD or (want and along > 0.5 and not k.walkAt) then want = false end
-  if want then
-    if not k.walkAt then k.walkFrom, k.walkI, k.walkFast = o.pos, 0, 0 end
-    k.walkAt = now
-  elseif not k.walkAt then
-    return
-  elseif want == false or along > -0.1 or now - k.walkAt > KICK.STAND_MS then
-    -- (how it went, for the log: the game doesn't have to do with a push what the mod thinks)
+  local on = brake > 0.15 and throttle < 0.2 and not S.inAir and (k.walkFrom ~= nil or k.along < 0.5)
+  if on then
+    if not k.walkFrom then k.walkFrom, k.walkFast = o.pos, 0 end
+    k.walkFast = math.max(k.walkFast, -k.along)
+  elseif k.walkFrom then
     local a, b = k.walkFrom, o.pos
-    KICK.say(string.format("walked %.1f m with the engine off, up to %.1f m/s",
+    KICK.say(string.format("walked back %.1f m, up to %.1f m/s, the engine off again",
       math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2), k.walkFast))
-    k.walkAt = nil
-    return
+    k.walkFrom = nil
   end
-  k.walkFast = math.max(k.walkFast, -along)
-  local miss = (want or 0) - along  -- (under zero: faster backwards)
-  if want then k.walkI = clamp(k.walkI + KICK.WALK_I * miss * dt, -KICK.WALK_MOST, KICK.WALK_MOST) else k.walkI = 0 end
-  local push = clamp(KICK.WALK_P * miss + k.walkI, -KICK.WALK_MOST, KICK.WALK_MOST) * dt
-  try("ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS", car, 1, {x = o.F.x * push, y = o.F.y * push, z = o.F.z * push},
-    false, false, true, false)
+  return on
 end
 
 -- each frame on the bike; true while the engine is kept off
@@ -1501,7 +1490,8 @@ function KICK.tick(now, dt, car, pad, throttle, brake)
     KICK.leave()
     return false
   end
-  local held = KICK.engine(car, false, false)
+  local walking = KICK.walk(throttle, brake)
+  local held = KICK.engine(car, walking, walking)
   if held == nil then  -- (the bike is gone from under him)
     S.kick = nil
     return false
@@ -1511,9 +1501,8 @@ function KICK.tick(now, dt, car, pad, throttle, brake)
     if k.fails >= 3 then KICK.give("the game didn't take the engine being turned off") end
     return S.kick ~= nil
   end
-  KICK.walk(now, dt, car, throttle, brake)
   if throttle > 0.5 then k.gasMs = k.gasMs + dt * 1000 end
-  if k.gasMs > 800 and S.speed > k.v0 + 4 then
+  if k.gasMs > 800 and k.along > k.v0 + 4 then
     KICK.give(string.format("the engine didn't stay off (%.0f m/s on the throttle)", S.speed))
     return false
   end

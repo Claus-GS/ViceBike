@@ -1,4 +1,4 @@
-# Vice Wheelie 1.5.1
+# Vice Wheelie 1.5.2
 
 Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
 bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
@@ -12,7 +12,7 @@ https://github.com/Claus-GS/ViceWheelie
 | Throttle, brake, left stick | Throttle held, Z (up) and T (down) | Keep the dial's needle on the green spot |
 | Left stick flicked from bottom to top, off the brake | B held, then let go | Bunny hop |
 | Throttle held, left stick up, then flicked down | Throttle held, T, then Z | Kickstart, on a bike you just got on |
-| Brake | Brake | Before the kick: walk the bike backwards, engine off |
+| Brake | Brake | Before the kick: walk the bike backwards |
 | R1 (Xbox: RB) + D-pad down held half a second | F11 | Menu |
 
 On the keyboard the throttle and the brake are the game's own keys. In a wheelie hold the throttle down: it keeps the

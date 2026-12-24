@@ -103,7 +103,7 @@ while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie 
 [Releases](../../releases), then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceWheelie-1.5.1.zip
+install.bat -Mod path\to\ViceWheelie-1.5.2.zip
 ```
 
 It installs into every mods folder it finds, and `install.bat -RemoveMod vice-wheelie` takes it out again. An
@@ -119,9 +119,9 @@ update keeps what you set in the menu; `config.lua` is replaced, so copy any edi
 Start the game. `ViceHook.log` in the mods folder should say, within a few seconds:
 
 ```
-ViceWheelie.asi: 1.5.1 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.5.1 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu; keyboard: lean back Z, forward T, hop B
-Vice Wheelie: ViceWheelie.asi 1.5.1 is there
+ViceWheelie.asi: 1.5.2 loaded, under ViceHook 0.24.0
+Vice Wheelie 1.5.2 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu; keyboard: lean back Z, forward T, hop B
+Vice Wheelie: ViceWheelie.asi 1.5.2 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
@@ -138,7 +138,7 @@ and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)` and
 | Throttle, brake, left stick | Throttle held, Z (up) and T (down) | Keep the dial's needle on the green spot |
 | Left stick flicked from bottom to top, off the brake | B held, then let go | Bunny hop |
 | Throttle held, left stick up, then flicked down | Throttle held, T, then Z | Kickstart, on a bike you just got on |
-| Brake | Brake | Before the kick: walk the bike backwards, engine off |
+| Brake | Brake | Before the kick: walk the bike backwards |
 | R1 (Xbox: RB) + D-pad down held half a second | F11 | Menu |
 
 On the keyboard the throttle and the brake are the game's own keys. In a wheelie hold the throttle down: it keeps the
@@ -189,7 +189,8 @@ turns green, says **STARTED**, and the engine runs.
   it off. The first time you sit on the throttle without kicking, a note says so.
 
 Until the engine is kicked over there are no wheelies and no hops, and the mod keeps no button from the game. The
-brake walks the bike backwards at a walking pace with the engine still off: out of a wall or a ditch after a fall.
+brake walks the bike backwards, the rider pushing with his feet, and no kick is spent: out of a wall or a ditch after
+a fall.
 
 ## The menu
 

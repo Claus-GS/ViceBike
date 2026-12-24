@@ -1,9 +1,10 @@
 # Changelog
 
-## 1.5.1 (not out yet)
+## 1.5.2 (not out yet)
 
-- Before its kick a bike can be walked backwards: hold the brake (or its key) and it goes back at a walking pace, the
-  engine off. Let go and it stands. It used to be stuck where it was, after a fall for one, until it was kicked over.
+- Before its kick a bike can be walked backwards: hold the brake (or its key) and the rider pushes it back with his feet,
+  the game's own way. Let go and the engine is off as before, and no kick is spent. It used to be stuck where it was,
+  after a fall for one, until it was kicked over. (1.5.1, never out, pushed the bike itself: the brake held it.)
 
 ## 1.5.0 (2026-12-24)
 

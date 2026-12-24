@@ -22,7 +22,7 @@
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
 //   Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
 //                                       times a second while on. Not gone by after 0.4 s of silence.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.1", "hooked": bool,
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.2", "hooked": bool,
 //                                       "pad": 0 none yet, 1 Xbox, 2 PlayStation, 3 another,
 //                                       "gradient": bool, "styled": bool: what this ViceHook can draw}, asked for,
 //                                       and on a change.
