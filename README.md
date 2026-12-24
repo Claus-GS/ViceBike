@@ -42,7 +42,8 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 - The dial is small, has no box behind it and sits just right of the bike, so your eyes stay on the wheelie.
 - In-game menu (F11, or R1 + D-pad down held), kept between sessions. A line at its foot says what the row under
   the cursor does.
-- Nothing of the mod's lies over the game's own screens: the pause menu, the map, a fade to black.
+- Nothing of the mod's lies over the game's own screens: the pause menu, the map, the menus on D-pad down,
+  left and right held, a fade to black.
 
 Vice Wheelie grew out of Vice Bike and takes its place: the wheelie, the stoppie, the hop and the kickstart are
 the ones from there, and what wasn't finished (air tricks, the trick score) is gone.
@@ -51,6 +52,7 @@ the ones from there, and what wasn't finished (air tricks, the trick score) is g
 
 | Version | Date | What's new |
 |---|---|---|
+| [1.3.0](../../releases/tag/v1.3.0) | 24 December 2026 | Nothing of the mod's stays on the screen over the pause menu, the map or the menus on D-pad down, left and right |
 | [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
 | [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
 | [1.0.0](../../releases/tag/v1.0.0) | 23 December 2026 | The first Vice Wheelie: balance wheelies, stoppies, bunny hop and kickstart |
@@ -101,7 +103,7 @@ while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie 
 [Releases](../../releases), then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceWheelie-1.2.0.zip
+install.bat -Mod path\to\ViceWheelie-1.3.0.zip
 ```
 
 It installs into every mods folder it finds, and `install.bat -RemoveMod vice-wheelie` takes it out again. An
@@ -117,9 +119,9 @@ update keeps what you set in the menu; `config.lua` is replaced, so copy any edi
 Start the game. `ViceHook.log` in the mods folder should say, within a few seconds:
 
 ```
-ViceWheelie.asi: 1.2.0 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.2.0 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu
-Vice Wheelie: ViceWheelie.asi 1.2.0 is there
+ViceWheelie.asi: 1.3.0 loaded, under ViceHook 0.24.0
+Vice Wheelie 1.3.0 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu
+Vice Wheelie: ViceWheelie.asi 1.3.0 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
@@ -207,8 +209,9 @@ above). Under DISPLAY: **Balance dial** and **Wheelie length**, the two things t
 
 The line at the foot of the menu says what the row under the cursor does.
 
-The menu shuts when the game is paused (the pause menu, the map) and doesn't open over it. Over those and over a
-screen faded to black the mod draws nothing: no dial, no hop bar, no kick's display, no wheelie's length.
+The mod draws nothing over the game's own screens: the pause menu, the map, the menus on D-pad down, left and right
+held (Quick Navigation, the vehicle menu, the partner menu) and a screen faded to black. The mod's menu shuts when one
+of them comes and doesn't open over it. For its pad buttons press R1 first, then D-pad down.
 
 ### The guide
 

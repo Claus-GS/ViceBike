@@ -78,6 +78,26 @@ function H.onR3()
   H.GUIDE = H.with({wheelie_guide = true})
 end
 
+-- The mod draws its notes itself: each new one is put into fake.notes as well, where vh.notify's go.
+if not fake.notesWatched then
+  fake.notesWatched = true
+  local frame, last = fake.frame, nil
+  function fake.frame(n)
+    for _ = 1, n or 1 do
+      frame(1)
+      local st = fake.mod_vh and fake.mod_vh.exports.state and fake.mod_vh.exports.state()
+      local key = st and st.note and st.noteAt .. st.note
+      if key and key ~= last then fake.notes[#fake.notes + 1] = st.note end
+      last = key
+      -- (what the plugin goes by: the mod knows whether it drew anything)
+      if st and not fake.mod_vh.failed then
+        assert(st.drew == (#fake.draws > 0), "the mod says it drew: " .. tostring(st.drew) .. ", and " ..
+          #fake.draws .. " things are on the screen")
+      end
+    end
+  end
+end
+
 function H.sim(opts)
   opts = opts or {}
   fake.frame_ms = 16
@@ -168,7 +188,7 @@ function H.sim(opts)
   fake.load(opts.dir or "mod")
   fake.enter(bike)
   if st.plugin then
-    fake.event("vicewheelie:plugin", opts.pluginJson or '{"version":1,"build":"1.0.0","hooked":true}')
+    fake.event("vicewheelie:plugin", opts.pluginJson or '{"version":2,"build":"1.3.0","hooked":true}')
   end
 
   local seen = 0

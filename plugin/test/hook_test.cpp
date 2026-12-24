@@ -476,7 +476,7 @@ static void alone() {
     CHECK((wRecord() & 63) == 0 && memcmp(g_live + 16, "ViceRly1", 8) == 0, "the record is marked as one");
     CHECK(g_testProtects == 0, "no memory protection was changed for it");
     CHECK(logged("in front of ViceHook's hook"), "it says so in the log");
-    CHECK(!g_events.empty() && g_events.back() == "vicewheelie:plugin {\"version\":1,\"build\":\"" MG_VERSION_STR
+    CHECK(!g_events.empty() && g_events.back() == "vicewheelie:plugin {\"version\":2,\"build\":\"" MG_VERSION_STR
           "\",\"hooked\":true}", "and to the Lua mod");
 
     g_hide.store(0);
@@ -1156,6 +1156,139 @@ static void anyOrder(unsigned seed, int runs, bool rough, int show = -1) {
     CHECK(moving == 0, what);
 }
 
+// ---- the pause menu and the map: their buttons held back until the mod's picture is off the screen
+
+// (Straight at the filter, with a pad whose buttons the test holds: the line is the other tests' business.)
+static uint32_t g_padUp;  // the buttons that are up
+static bool heldPad(void*, int button) { return !(g_padUp & (1u << button)); }
+static void state(const char* json) { onState("vicewheelie:state", json, nullptr); }
+static bool has(const char* text, const char* part) { return strstr(text, part) != nullptr; }
+static char g_holdJson[64];
+static int g_holds;
+static void shown(int on) { onShown("vicewheelie:shown", on ? "{\"on\":1}" : "{\"on\":0}", nullptr); }
+static BOOL holdEmit(const char* name, const char* json) {
+    if (strcmp(name, "vicewheelie:hold") == 0) g_holds++, snprintf(g_holdJson, sizeof(g_holdJson), "%s", json);
+    return TRUE;
+}
+
+static void gateTests() {
+    fresh();
+    wLoad();
+    bool (*const button)(void*, int) = ::hkButton;
+    g_next.store(heldPad);
+    constexpr int kOptions = 6, kShare = 4, kTouch = 20, kCross = 0;
+    const EventEmitFn emitWas = pEmit;
+    pEmit = holdEmit;
+    state("{\"hide\":0}");
+    g_padUp = ~0u;
+    for (int b : {kOptions, kShare, kTouch}) (void)button(nullptr, b);  // all up, known to the gate
+
+    // nothing of the mod's on screen: the game gets the press at once
+    g_padUp &= ~(1u << kOptions);
+    CHECK(button(nullptr, kOptions) == true, "no picture up: Options is the game's at once");
+    g_padUp |= 1u << kOptions;
+    CHECK(button(nullptr, kOptions) == false, "and its release");
+
+    // the mod has its panel up: the press is held back until the mod says the picture is gone
+    shown(1);
+    g_padUp &= ~(1u << kOptions);
+    CHECK(button(nullptr, kOptions) == false, "a picture up: Options is held back from the game");
+    CHECK(button(nullptr, kCross) == false, "(other buttons read as they are: Cross up)");
+    gateTick();
+    CHECK(g_holds == 1 && has(g_holdJson, "\"buttons\":64"), "the mod is told a press is held back");
+    g_testNow += 20;
+    shown(1);  // the mod's frame before it saw the press
+    CHECK(button(nullptr, kOptions) == false, "still held back a frame later");
+    g_testNow += 20;
+    shown(0);  // the mod's picture is gone
+    CHECK(button(nullptr, kOptions) == true, "the picture gone: the game gets the press");
+    g_testNow += 200;
+    CHECK(button(nullptr, kOptions) == true, "for as long as it is down");
+    shown(1);  // (a picture again while the button is still down: no matter)
+    CHECK(button(nullptr, kOptions) == true, "a button the game has is never taken away again");
+    g_padUp |= 1u << kOptions;
+    CHECK(button(nullptr, kOptions) == false, "and the game sees it let go");
+    gateTick();
+    CHECK(g_holds == 1, "told once for the one press");
+
+    // a short tap, let go while it was held back: the game still gets a press of a tenth of a second
+    shown(1);
+    g_padUp &= ~(1u << kShare);
+    CHECK(button(nullptr, kShare) == false, "Share (the map) is held back the same way");
+    g_testNow += 15;
+    g_padUp |= 1u << kShare;  // let go already
+    CHECK(button(nullptr, kShare) == false, "let go while held back: nothing yet");
+    g_testNow += 15;
+    shown(0);
+    CHECK(button(nullptr, kShare) == true, "the picture gone: the tap reaches the game");
+    g_testNow += 60;
+    CHECK(button(nullptr, kShare) == true, "it lasts long enough for the game to see");
+    g_testNow += 50;
+    CHECK(button(nullptr, kShare) == false, "and ends");
+    CHECK(button(nullptr, kShare) == false, "once");
+
+    // the mod doesn't answer (its frames stopped, or it is an older mod): never longer than a quarter of a second
+    shown(1);
+    g_padUp &= ~(1u << kTouch);
+    CHECK(button(nullptr, kTouch) == false, "the touchpad is held back too");
+    for (int i = 0; i < 12; i++) {
+        g_testNow += 20;
+        shown(1);
+        CHECK(button(nullptr, kTouch) == false, "held back while the mod keeps its picture up");
+    }
+    g_testNow += 20;
+    shown(1);
+    CHECK(button(nullptr, kTouch) == true, "after a quarter of a second the game gets it anyway");
+    g_padUp |= 1u << kTouch;
+    CHECK(button(nullptr, kTouch) == false, "and its release");
+
+    // the mod stopped talking with a picture up (the scripts held already): not held back
+    shown(1);
+    g_testNow += 401;
+    g_padUp &= ~(1u << kOptions);
+    CHECK(button(nullptr, kOptions) == true, "the mod silent for 0.4 s: Options is the game's at once");
+    g_padUp |= 1u << kOptions;
+    (void)button(nullptr, kOptions);
+
+    // the press that closed the pause menu, still down when the mod draws again: it stays the game's
+    g_padUp &= ~(1u << kOptions);
+    CHECK(button(nullptr, kOptions) == true, "Options closes the pause menu (no picture up)");
+    shown(1);
+    for (int i = 0; i < 20; i++) {
+        g_testNow += 20;
+        shown(1);
+        if (!button(nullptr, kOptions)) {
+            CHECK(false, "a held button was taken from the game when the picture came back");
+            break;
+        }
+    }
+    CHECK(button(nullptr, kOptions) == true, "it stays down for the game until it is let go");
+    g_padUp |= 1u << kOptions;
+    CHECK(button(nullptr, kOptions) == false, "let go");
+    g_padUp &= ~(1u << kOptions);
+    CHECK(button(nullptr, kOptions) == false, "and the next press is held back again");
+    shown(0);
+    CHECK(button(nullptr, kOptions) == true, "until the picture is gone");
+    g_padUp |= 1u << kOptions;
+    (void)button(nullptr, kOptions);
+
+    // a button the mod hides is hidden first; the others are never held back
+    shown(1);
+    state("{\"hide\":2}");
+    g_padUp = 0;
+    CHECK(button(nullptr, 1) == false && button(nullptr, kCross) == true && button(nullptr, 9) == true,
+          "Circle hidden as before; Cross and L1 pass with a picture up");
+    state("{\"hide\":0}");
+    shown(0);
+    for (int b : {kOptions, kShare, kTouch}) (void)button(nullptr, b);
+    g_padUp = ~0u;
+    for (int b : {kOptions, kShare, kTouch}) (void)button(nullptr, b);
+    g_padUp = 0;
+    pEmit = emitWas;
+    fresh();
+    FRESH(main_);
+}
+
 int main(int argc, char** argv) {
     g_page = pageNear(reinterpret_cast<void*>(&viceHookDetour));
     if (!g_page) return printf("FAIL no memory near the code\n"), 1;
@@ -1177,6 +1310,7 @@ int main(int argc, char** argv) {
         unknown();
         threeWay();
         records();
+        gateTests();
         const int runs = argc > 1 ? atoi(argv[1]) : 3000;
         for (unsigned seed = 1; seed <= 3; seed++) anyOrder(seed, runs, false);
         for (unsigned seed = 4; seed <= 6; seed++) anyOrder(seed, runs, true);

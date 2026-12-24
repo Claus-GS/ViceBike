@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+
+- Nothing of the mod's stays on the screen over the game's own screens and menus: not its menu, the dial, the hop's
+  bar, the kick's display, a wheelie's length or a note.
+  - The pause menu and the map: the game runs no mod while they are up, and the last picture stayed over them. It is
+    now taken away before they come: ViceWheelie.asi holds the press back for a frame or two until it is gone.
+  - Quick Navigation, the vehicle menu and the partner menu (D-pad down, left and right held): everything is hidden
+    from the moment the arrow goes down until the menu has gone.
+- R1 pressed in Quick Navigation no longer opens the mod's menu: R1 comes first, then D-pad down.
+- The open menu's buttons are kept from the game on foot and in a car too, so an arrow held in it opens nothing under
+  it. The mod draws its notes itself, at the top of the screen.
+- ViceWheelie.asi is new as well: install the whole zip and start the game again.
+
 ## 1.2.0 (2026-12-23)
 
 - The bunny hop is on the left stick's flick alone: R3 no longer hops, and is the game's look-behind again. The stick

@@ -28,12 +28,13 @@ test("the only events it sends are its own, and the only ones it hears are its p
   w.step(30)
   ok(#fake.emitted > 10, "it does talk: " .. #fake.emitted)
   for _, e in ipairs(fake.emitted) do
-    ok(e.name == "vicewheelie:state" or e.name == "vicewheelie:hello", "its own event: " .. e.name)
+    ok(e.name == "vicewheelie:state" or e.name == "vicewheelie:hello" or
+      e.name == "vicewheelie:shown", "its own event: " .. e.name)
   end
   local heard = {}
   for _, s in ipairs(fake.eventSubs) do heard[#heard + 1] = s.name end
   table.sort(heard)
-  eq(table.concat(heard, " "), "vicebike:alive vicewheelie:plugin", "what it listens for")
+  eq(table.concat(heard, " "), "vicebike:alive vicewheelie:hold vicewheelie:plugin", "what it listens for")
   ok(next(fake.imports) == nil, "and it uses nothing of another mod's")
 end)
 

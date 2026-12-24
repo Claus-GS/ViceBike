@@ -8,12 +8,22 @@
 // (and the Lua mod) still see the buttons. It changes no code, the game's or anyone's: one address in a relay.
 // The mod works without this plugin; then those buttons also do their usual job.
 //
+// And one thing more on the same reads. The pause menu and the map hold the game's scripts, so ViceHook runs no mod
+// while one is up and goes on showing the last picture a mod drew. A mod can only take its picture away before such
+// a screen comes. So while the mod has something on screen, a press of Options (the pause menu), Share or the
+// touchpad (the map) is held back from the game until the mod says its picture is gone, which takes a frame or two,
+// and never longer than a quarter of a second. A press let go meanwhile still reaches the game, as a tap. A button
+// the game already has stays the game's.
+//
 // Messages on ViceHook's event bus:
 //   Lua -> plugin  "vicewheelie:state"  {"hide": SDL_GamepadButton bits}, a few times a second and on every
 //                                       change. When they stop (the game paused, the mod off or failed), the
 //                                       buttons come back after 0.4 s.
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.2.0", "hooked": bool}
+//   Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
+//                                       times a second while on. Not gone by after 0.4 s of silence.
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
+//   plugin -> Lua  "vicewheelie:hold"   {"buttons": SDL_GamepadButton bits}: a press is being held back.
 #include <windows.h>
 
 #include <atomic>
@@ -47,7 +57,7 @@ UnloadHandlerRegisterFn pUnloadHandlerRegister;
 HookVersionFn pHookVersion;
 
 HMODULE g_module;
-constexpr int kProtocol = 1;                 // the version in "vicewheelie:plugin"
+constexpr int kProtocol = 2;                 // the version in "vicewheelie:plugin"
 
 void log(const char* fmt, ...) {
     if (!pLog) return;
@@ -77,6 +87,68 @@ bool hiding(int button) {
     return GetTickCount64() - g_stateAt.load(std::memory_order_relaxed) < 400;
 }
 
+// ---- the pause menu and the map: their buttons held back until the mod's picture is off the screen
+//
+// A gated button is the game's at once (PASS) unless the mod has something on screen when it goes down. Then the
+// game doesn't get it (HELD) until the mod says its picture is gone, or stops talking, or kGateMaxMs are over. From
+// then it is the game's while it is down (PASS), or for kTapMs when it was let go meanwhile (TAP), so a short tap
+// still opens the screen. A button that is PASS stays so until it is let go: one the game already has (the press
+// that closed the pause menu, still down as the mod draws again) is never taken away and handed back.
+constexpr uint32_t kGated = (1u << 4) | (1u << 6) | (1u << 20);  // Share, Options, the touchpad
+constexpr ULONGLONG kGateMaxMs = 250;
+constexpr ULONGLONG kTapMs = 100;
+enum : int { GATE_IDLE, GATE_PASS, GATE_HELD, GATE_TAP };
+struct Gate {
+    std::atomic<int> state{GATE_IDLE};
+    std::atomic<ULONGLONG> at{0};  // HELD: since when. TAP: until when
+};
+Gate g_gate[32];
+std::atomic<bool> g_shown{false};       // the mod has something on screen
+std::atomic<ULONGLONG> g_shownAt{0};    // when it last said so (GetTickCount64)
+std::atomic<uint32_t> g_gateAsk{0};     // buttons held back that the mod hasn't been told of yet
+std::atomic<uint32_t> g_gateHeld{0};    // presses held back and then given to the game, so far
+std::atomic<uint32_t> g_gateLate{0};    // of them, those the mod didn't answer in time
+std::atomic<uint32_t> g_gateWaited{0};  // ms the last one was held back
+
+bool gateArmed(ULONGLONG now) {
+    return g_shown.load(std::memory_order_relaxed) && now - g_shownAt.load(std::memory_order_relaxed) < 400;
+}
+
+// What the game gets for a gated button that reads DOWN (or up) now.
+bool gate(int button, bool down, ULONGLONG now) {
+    Gate& g = g_gate[button];
+    switch (g.state.load(std::memory_order_relaxed)) {
+    case GATE_PASS:
+        if (!down) g.state.store(GATE_IDLE, std::memory_order_relaxed);
+        return down;
+    case GATE_HELD: {
+        const ULONGLONG waited = now - g.at.load(std::memory_order_relaxed);
+        const bool armed = gateArmed(now);
+        if (armed && waited < kGateMaxMs) return false;
+        g_gateWaited.store(static_cast<uint32_t>(waited), std::memory_order_relaxed);
+        g_gateHeld.fetch_add(1, std::memory_order_relaxed);
+        if (armed) g_gateLate.fetch_add(1, std::memory_order_relaxed);
+        if (!down) g.at.store(now + kTapMs, std::memory_order_relaxed);
+        g.state.store(down ? GATE_PASS : GATE_TAP, std::memory_order_relaxed);
+        return true;
+    }
+    case GATE_TAP:
+        if (now < g.at.load(std::memory_order_relaxed)) return true;
+        g.state.store(down ? GATE_PASS : GATE_IDLE, std::memory_order_relaxed);
+        return down;
+    default:
+        if (!down) return false;
+        if (!gateArmed(now)) {
+            g.state.store(GATE_PASS, std::memory_order_relaxed);
+            return true;
+        }
+        g.at.store(now, std::memory_order_relaxed);
+        g.state.store(GATE_HELD, std::memory_order_relaxed);
+        g_gateAsk.fetch_or(1u << button, std::memory_order_relaxed);
+        return false;
+    }
+}
+
 // What the game read, for ViceHook.log: each button's reads, and the reads where a held button was kept from it.
 std::atomic<uint32_t> g_reads[32];
 std::atomic<uint32_t> g_kept[32];
@@ -102,6 +174,8 @@ bool hkButton(void* pad, int button) {
         if (down && hiding(button)) {
             g_kept[button].fetch_add(1, std::memory_order_relaxed);
             down = false;
+        } else if (kGated & (1u << button)) {
+            down = gate(button, down, GetTickCount64());
         }
     }
     g_inside.fetch_sub(1, std::memory_order_acq_rel);
@@ -111,7 +185,31 @@ bool hkButton(void* pad, int button) {
 const char* buttonName(int b) {
     static const char* const names[] = {"Cross", "Circle", "Square", "Triangle", "Share", "PS", "Options", "L3", "R3",
                                         "L1", "R1", "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
-    return b >= 0 && b < 15 ? names[b] : "a button";
+    return b >= 0 && b < 15 ? names[b] : b == 20 ? "the touchpad" : "a button";
+}
+
+// On the script thread, every frame: tells the mod of a press being held back, and ViceHook.log of the first one
+// that was held back and of the first few the mod didn't answer in time.
+void gateTick() {
+    static uint32_t late;
+    static bool said;
+    if (const uint32_t ask = g_gateAsk.exchange(0, std::memory_order_relaxed)) {
+        char json[48];
+        snprintf(json, sizeof(json), "{\"buttons\":%u}", static_cast<unsigned>(ask));
+        if (pEmit) pEmit("vicewheelie:hold", json);
+    }
+    const unsigned waited = static_cast<unsigned>(g_gateWaited.load(std::memory_order_relaxed));
+    const uint32_t l = g_gateLate.load(std::memory_order_relaxed);
+    if (l != late) {
+        late = l;
+        if (l <= 5)
+            log("a pause or map press went to the game after %u ms with the mod's picture still up: the mod didn't "
+                "answer in time",
+                waited);
+    } else if (!said && g_gateHeld.load(std::memory_order_relaxed) > l) {
+        said = true;
+        log("a pause or map press was held back %u ms, until the mod's menu and dial were off the screen", waited);
+    }
 }
 
 // Once a second: says in ViceHook.log that the game reads the pad here, the first time each hidden button was
@@ -565,6 +663,11 @@ void onState(const char*, const char* json, void*) {
     g_hide.store(hide >= 0 && hide < 4294967296.0 ? static_cast<uint32_t>(hide) : 0u, std::memory_order_relaxed);
     g_stateAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
+void onShown(const char*, const char* json, void*) {
+    if (!json) return;
+    g_shown.store(field(json, "on", 0) > 0, std::memory_order_relaxed);
+    g_shownAt.store(GetTickCount64(), std::memory_order_relaxed);
+}
 void onHello(const char*, const char*, void*) { sayHello(); }
 
 // ---- the script: gets into the line and looks after it
@@ -600,12 +703,14 @@ void step(ULONGLONG now) {
                 "are cut short there, so the pad's buttons may not reach the game. Take that plugin out.");
         }
     }
+    gateTick();
     if (g_hooked.load()) reportReads(now);
 }
 
 void scriptMain() {
     if (pSubscribe) {
         pSubscribe(g_module, "vicewheelie:state", onState, nullptr);
+        pSubscribe(g_module, "vicewheelie:shown", onShown, nullptr);
         pSubscribe(g_module, "vicewheelie:hello", onHello, nullptr);
     }
     if (pUnloadHandlerRegister) pUnloadHandlerRegister(g_module, onUnload);

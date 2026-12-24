@@ -207,3 +207,213 @@ test("a game without the fade native is no trouble: said once in the log, and ev
   eq(lines, 2, "it failed, and isn't used again")
   ok(not w.logged("stopped after an error"), "the mod runs on")
 end)
+
+-- ---- a real pause: the game's scripts are held, no frame of the mod's runs, and the last picture stays up ----
+
+local function hold(ms) fake.now = fake.now + ms end
+local function rideWheelie()
+  fake.reset()
+  local w = H.sim()
+  w.step(30)
+  ok(upIntoWheelie(w), "a wheelie")
+  w.step(2, 0.6)
+  ok(#fake.draws > 0, "its dial is drawn")
+  return w
+end
+-- each thing the mod can have on the screen: how it gets there
+local THINGS = {
+  dial = rideWheelie,
+  menu = function()
+    local w = H.sim()
+    w.step(10)
+    fake.press("F11")
+    w.step(3)
+    ok(label("WHEELIES"), "the menu is open")
+    return w
+  end,
+  kick = function()
+    local w = getOn()
+    w.throttle = 1
+    w.step(30, 1)
+    ok(label("KICK"), "the kick's display is up")
+    return w
+  end,
+  hop = function()
+    local w = H.sim()
+    w.step(30, 0.3)
+    w.hold("rs", true)
+    w.step(10, 0.3)
+    ok(#fake.draws > 0, "the hop's bar fills")
+    return w
+  end,
+  length = function()
+    local w = rideWheelie()
+    w.step(60, 0.6)
+    local guard = 0
+    while state().wheelie and guard < 400 do w.step(1, 0.2, 0, 0, -1) guard = guard + 1 end
+    w.step(2, 0.2)
+    ok(state().shown and #fake.draws > 0, "its length is shown")
+    return w
+  end,
+  note = function()
+    local w = H.sim()
+    w.step(10)
+    fake.press("F11")
+    w.step(3)
+    fake.key("RETURN", true) w.step(1) fake.key("RETURN", false) w.step(1)
+    fake.press("F11")
+    w.step(3)
+    ok(label("Vice Wheelie OFF: the game as it comes") and not label("Vice Wheelie (everything)"), "only a note is up")
+    return w
+  end,
+}
+
+for name, make in pairs(THINGS) do
+  test("on the screen: the " .. name .. ". Gone in the frame a game's screen or menu is asked for", function()
+    for _, b in ipairs({"start", "back", "down", "left", "right"}) do
+      fake.reset()
+      local w = make()
+      if name == "menu" and (b == "down" or b == "left" or b == "right") then
+        w.hold(b, true)
+        w.step(60)
+        ok(label("WHEELIES") and w.st.hide & (1 << 12) ~= 0,
+          b .. " works the mod's own menu, and the game doesn't get it")
+      else
+        w.hold(b, true)
+        w.step(1, w.throttle or 0.5)
+        eq(#fake.draws, 0, b .. ": nothing in its first frame")
+        w.step(40, w.throttle or 0.5)
+        eq(#fake.draws, 0, b .. ": nor while it is held")
+      end
+    end
+  end)
+end
+
+test("the pause: gone before it, back at once after it, the menu shut", function()
+  local w = rideWheelie()
+  fake.press("F11")
+  w.step(2, 0.6)
+  ok(label("WHEELIES"), "the menu is open too")
+  w.hold("start", true)
+  w.step(1, 0.6)
+  eq(#fake.draws, 0, "nothing as the pause comes")
+  eq(w.st.hide & (1 << 12), 0, "and the arrows are the game's again, for its own menu")
+  hold(9000)
+  w.step(3, 0.6)  -- (the press that closed the pause is still down)
+  ok(not label("WHEELIES"), "the menu stays shut")
+  if state().wheelie then ok(#fake.draws > 0, "the dial is back at once") end
+  ok(not w.logged("still up as that came"), "nothing to report")
+end)
+
+test("no pause came after all: two seconds later the dial is back", function()
+  local w = getOn()
+  w.throttle = 1
+  w.step(30, 1)
+  w.press("start", 4, 1)
+  w.step(100, 1)
+  eq(#fake.draws, 0, "still nothing after 1.6 s")
+  w.step(60, 1)
+  ok(label("KICK"), "back")
+end)
+
+test("a press the plugin holds back (the touchpad's map) clears the screen, and the plugin is told so", function()
+  local w = rideWheelie()
+  local function shown()
+    local last
+    for _, e in ipairs(fake.emitted) do if e.name == "vicewheelie:shown" then last = e.json end end
+    return last
+  end
+  eq(shown(), '{"on":1}', "something is on the screen")
+  fake.event("vicewheelie:hold", '{"buttons":1048576}')
+  w.step(1, 0.6)
+  eq(#fake.draws, 0, "nothing any more")
+  eq(shown(), '{"on":0}', "and the plugin knows")
+end)
+
+test("a pause that came unseen with the picture up is said in the log", function()
+  local w = rideWheelie()
+  hold(3000)
+  w.step(1, 0.6)
+  ok(w.logged("still up as that came"), "said")
+end)
+
+test("an arrow's menu fades after it is let go: nothing until then, and a tap is over at once", function()
+  local w = getOn()
+  w.throttle = 1
+  w.step(30, 1)
+  w.press("left", 30, 1)
+  w.step(10, 1)
+  eq(#fake.draws, 0, "just let go: nothing yet")
+  w.step(25, 1)
+  ok(label("KICK"), "back")
+  w.press("right", 5, 1)
+  w.step(2, 1)
+  ok(label("KICK"), "a tap (the indicator): back straight after")
+end)
+
+test("in Quick Navigation R1 is the game's: the mod's menu doesn't open, nor with F11", function()
+  local w = H.sim()
+  w.step(10)
+  w.hold("down", true)
+  w.step(20)
+  w.hold("rb", true)
+  w.step(60)
+  fake.press("F11")
+  w.step(2)
+  eq(#fake.draws, 0, "nothing opens over it")
+  eq(w.st.hide & (1 << 12), 0, "and the arrow stays the game's")
+  w.hold("down", false) w.hold("rb", false)
+  w.step(60)
+  eq(#fake.draws, 0, "nor afterwards")
+  w.hold("rb", true)
+  w.step(5)
+  w.hold("down", true)
+  w.step(3)
+  ok(w.st.hide & (1 << 12) ~= 0, "R1 first: the arrow is kept from the game, so its menu doesn't come")
+  w.step(40)
+  ok(label("WHEELIES"), "and the mod's menu opens")
+  w.step(60)
+  ok(label("WHEELIES"), "held on: it stays")
+end)
+
+test("the menu closed with R1 + D-pad down: the arrow stays kept until it is let go", function()
+  local w = H.sim()
+  w.step(10)
+  fake.press("F11")
+  w.step(3)
+  w.hold("rb", true) w.hold("down", true)
+  w.step(40)
+  ok(not label("WHEELIES"), "closed")
+  w.hold("rb", false)
+  w.step(30)
+  ok(w.st.hide & (1 << 12) ~= 0, "no Quick Navigation from the same press")
+  w.hold("down", false)
+  w.step(3)
+  eq(w.st.hide & (1 << 12), 0, "let go: the game's again")
+end)
+
+test("the menu open on foot: its buttons are kept from the game there too", function()
+  local w = H.sim()
+  w.step(10)
+  fake.enter(nil)
+  w.step(3)
+  fake.press("F11")
+  w.step(3)
+  ok(label("WHEELIES") and w.st.hide & (1 << 13) ~= 0, "D-pad left opens no radio menu under it")
+  fake.press("F11")
+  w.step(3)
+  eq(w.st.hide, 0, "none once it is shut")
+end)
+
+test("without the plugin an arrow held is the game's: the mod's menu shuts", function()
+  local w = H.sim({plugin = false})
+  w.step(10)
+  fake.press("F11")
+  w.step(3)
+  w.press("down", 5)
+  w.step(3)
+  ok(label("WHEELIES"), "a tap works the menu")
+  w.hold("left", true)
+  w.step(20)
+  eq(#fake.draws, 0, "held, the menu is gone")
+end)

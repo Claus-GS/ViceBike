@@ -219,7 +219,10 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
                                         200 ms. When they stop (the game paused, the mod off or failed) the
                                         buttons are the game's again after 0.4 s.
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
-    plugin -> Lua  "vicewheelie:plugin" {"version": 1, "build": "1.2.0", "hooked": bool}
+    Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
+                                        times a second while on
+    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
+    plugin -> Lua  "vicewheelie:hold"   {"buttons": bits}: a press of Options, Share or the touchpad is held back
 
 The plugin filters what the game reads from `SDL_GetGamepadButton`: a held button whose bit is set comes back as
 not pressed. ViceHook hooks that function itself with MinHook: a 5-byte jump at its start leads to a relay
@@ -265,14 +268,26 @@ after two minutes, the menu says a hop button, if one is set, isn't kept, and ev
 
 ## The game's own screens, the menu and Vice Bike
 
-Nothing of the mod's lies over the game's own screens. The game's own clock standing still for 150 ms is a pause
+Nothing of the mod's lies over the game's own screens (`SHY` in `main.lua`).
+
+The pause menu and the map hold the game's scripts, and ViceHook runs its mods from one of them: no frame of the
+mod's runs while they are up, and ViceHook shows the last picture it drew. So the picture has to be gone before the
+screen comes. From the frame Options, Share or Escape is seen down nothing is drawn, until two seconds after it, or
+until frames that had stopped come again. To make sure of it, the plugin holds a press of Options, Share or the
+touchpad back from the game while the mod says it has something on the screen, for 250 ms at most.
+
+The D-pad's down, left and right arrows, held, are Quick Navigation, the vehicle menu and the partner menu. The game
+runs on under them; nothing is drawn from an arrow's first frame until it is let go, and 0.4 s more after a hold.
+In the mod's own menu, and held after R1 to open it, the arrows are the mod's and the game doesn't get them.
+
+As a second look at a pause: the game's own clock standing still for 150 ms is a pause
 (the pause menu, the map): the buttons go back to the game, nothing runs and nothing is drawn, and the mod's menu,
 if it was open, is shut (`DIAL.menuShut`) and stays shut until it is opened again with the game running; its key
 and the pad's buttons don't open it over a pause. A screen faded to black (a respawn, a shop, a mission's cut:
 `CAM::IS_SCREEN_FADED_OUT`, asked every 150 ms, `DIAL.fade`) is drawn over by nothing either: no dial, no hop bar,
 no kick's display, and a wheelie's result from before the fade doesn't come back after it.
 
-With the mod switched off in the menu, on foot or in a car it keeps no button either (anything the mod holds, a
+With the mod switched off in the menu, on foot or in a car it keeps no button but its open menu's (anything the mod holds, a
 button or an engine, is given back the moment it stops using it). Switched off, it says so once in a run, the first
 time the rider is then seen getting on a bike: the menu opens with its cursor on that switch, and a slip there
 would otherwise never be noticed.

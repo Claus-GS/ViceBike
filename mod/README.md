@@ -1,4 +1,4 @@
-# Vice Wheelie 1.2.0
+# Vice Wheelie 1.3.0
 
 Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
 bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
@@ -56,8 +56,8 @@ https://github.com/Claus-GS/ViceWheelie
   with the controller in your hands; on the keyboard bikes start as the game starts them. "Bikes need a kick to
   start" in the menu switches it off.
 - **The menu** (F11, or R1 + D-pad down held half a second) has a line at its foot that says what the row under
-  the cursor does. It shuts when the game is paused, and over the pause menu, the map or a screen faded to black
-  the mod draws nothing.
+  the cursor does. Over the pause menu, the map, the menus on D-pad down, left and right held and a screen
+  faded to black it shuts, and the mod draws nothing. For its pad buttons press R1 first, then D-pad down.
 - **ViceWheelie.asi** keeps the open menu's buttons from the game (and a hop button, if you set one); without it
   they also do their usual job. It goes through the hook ViceHook already has on the pad's buttons
   and changes no code of the game's. It needs a runner that reads the pad through SDL 3 (VODKA and larp do; a
