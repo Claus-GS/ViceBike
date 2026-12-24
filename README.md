@@ -16,7 +16,7 @@ and bicycles in GTA VI story mode on PC, as a [ViceHook](https://github.com/0x00
 <p align="center"><img src="docs/images/kickstart.webp" width="800" alt="Gameplay: the rider kicks a dirt bike over and the kickstart display turns green"></p>
 <p align="center"><em>The kickstart: left stick up, then down, and the engine runs.</em></p>
 
-<p align="center"><b><a href="https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html">Download Vice Wheelie on LibertyCity</a></b>, where the full ride plays as a video.</p>
+<p align="center"><b><a href="https://libertycity.net/files/gta-6/251134-vice-wheelie-balance-wheelies-stoppies.html">Download Vice Wheelie on LibertyCity</a></b> (1.3.0 for now), where the full ride plays as a video. <b><a href="../../releases/latest">1.5.0 is in Releases</a></b>.</p>
 
 <p align="center"><sub>Filmed on an earlier build: the points under the dial are gone, and the kickstart's curved row of dots is now straight.</sub></p>
 
@@ -39,6 +39,7 @@ other, as in a skating game's manual. Give it too much and the bike loops out; t
 - **A bunny hop.** Flick the left stick from bottom to top, off a ramp's lip too for more air.
 - **A kickstart.** A motorbike or a quad you get on has its engine off until you kick it over: hold the throttle,
   take the left stick up and flick it down. The lever shows on the screen, and it has a switch in the menu.
+- **Controller or keyboard.** On the keyboard two keys, Z and T, lean the rider, and B hops.
 - The dial is small, has no box behind it and sits just right of the bike, so your eyes stay on the wheelie.
 - In-game menu (F11, or R1 + D-pad down held), kept between sessions. A line at its foot says what the row under
   the cursor does.
@@ -52,7 +53,7 @@ the ones from there, and what wasn't finished (air tricks, the trick score) is g
 
 | Version | Date | What's new |
 |---|---|---|
-| 1.5.0 | not out yet | The keyboard: Z and T balance wheelies and stoppies and kick the engine over, B hops. Gets along with other mods' menus, Xbox button names, lighter |
+| [1.5.0](../../releases/tag/v1.5.0) | 24 December 2026 | The keyboard: Z and T balance wheelies and stoppies and kick the engine over, B hops. Gets along with other mods' menus, Xbox button names, lighter |
 | [1.3.0](../../releases/tag/v1.3.0) | 24 December 2026 | Nothing of the mod's stays on the screen over the pause menu, the map or the menus on D-pad down, left and right |
 | [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
 | [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
