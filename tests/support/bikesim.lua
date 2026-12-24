@@ -160,6 +160,14 @@ function H.sim(opts)
   N["ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS"] = function(e, k, v, _, rel, byMass)
     if e ~= bike or k ~= 1 or not byMass then st.badPush = true return end
     local dv = rel and add(scale(st.R, v.x), add(scale(st.F, v.y), scale(st.U, v.z))) or v
+    -- (a push along the ground: the rider's feet, walking the bike back. opts.walkGain: a game that makes more or
+    -- less of it)
+    if not st.air and math.abs(v.x) + math.abs(v.y) > 0 then
+      st.walks = (st.walks or 0) + 1
+      st.mostWalk = math.max(st.mostWalk or 0, math.sqrt(v.x ^ 2 + v.y ^ 2) / H.DT)
+      st.s = st.s + dot(v, st.F) * (opts.walkGain or 1)
+      return
+    end
     -- (a push down is the kickstart's dip: the ground takes it)
     if v.z < 0 then st.dips = (st.dips or 0) + 1 return end
     dv = scale(dv, opts.hopGain or 1)
@@ -286,7 +294,9 @@ function H.sim(opts)
           local a = drive * st.accel * math.max(0, 1 - (math.max(s, 0) / st.vmax) ^ 2) - b * 9 * (s > 0 and 1 or 0)
           a = a - math.min(0.25 + 0.003 * s * s, math.abs(s) / dt) * (s >= 0 and 1 or -1)
           s = s + a * dt
-          if b > 0 and s < 0 then s = 0 end
+          -- st.hill: what a slope pulls it forward by, m/s²
+          s = s + (st.hill or 0) * dt
+          if b > 0 and s < 0 and st.engine then s = 0 end
           local h = heading() - (pad.lx or 0) * math.min(1, math.abs(s) / 8) * 0.9 * dt
           -- leant over, a two-wheeler turns that way, as hard as the lean means (st.slope: it only stands on a slope)
           if (st.lean or 0) ~= 0 and not st.slope then h = h - G * math.tan(st.lean) / math.max(s, 3) * dt end

@@ -52,6 +52,7 @@ return {
   -- up where the balance dial sits (KICK, and the lever beside it): take the left stick to the top, then flick it
   -- to the bottom in one quick stroke. A bike you have been on starts with one kick; a new one takes one to three.
   -- On the keyboard the two lean keys are the lever: forward, then back, within half a second.
+  -- The brake walks the bike backwards meanwhile, its engine still off.
   kickstart = true,           -- false: every bike starts by itself, as the game has it (the menu's "Bikes need a
                               -- kick to start")
 
