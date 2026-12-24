@@ -13,8 +13,8 @@ return {
                               -- true: the wheelie and the stoppie are the game's own and the mod pushes nothing; the
                               -- dial shows the bike's real angle and, in green, where the wheelie is at its best
                               -- (as high as the nose goes while the engine still drives the bike). false: the
-                              -- balance wheelie the mod carries, with the settings below. (With no controller the
-                              -- mod always rides as with true: the balance wheelie needs a stick.)
+                              -- balance wheelie the mod carries, with the settings below. (On the keyboard with
+                              -- true, the lean keys below do nothing.)
   wheelie_assist = true,      -- full throttle and the stick pulled back bring the front up by themselves (the
                               -- menu's "Wheelie start assist"). false: you get it up, the dial takes it from there
   stoppie_assist = true,      -- a hard brake with the stick pushed forward lifts the back wheel ("Stoppie start
@@ -43,7 +43,7 @@ return {
                               -- (a longer preload hops higher), from a wheelie as well. On a bike ViceWheelie.asi
                               -- then keeps it from the game (without it R3 also looks behind)
   pad_hop_bicycle = "",       -- and on bicycles
-  key_hop = "",               -- a keyboard key, held and let go the same way, e.g. "X"
+  key_hop = "B",              -- the keyboard's hop: held and let go the same way. "" for none
   hop_height = 1.1,           -- the highest hop on a motorbike (metres, 0.2 to 2.5)
   hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
@@ -67,6 +67,14 @@ return {
   -- Buttons and keys (pad: a b x y lb rb ls rs up down left right; "" for none)
   pad_menu = "rb+down",       -- held together for half a second: the menu (R1 + D-pad down)
   key_menu = "F11",
+
+  -- Riding on the keyboard: two keys lean the rider, as the stick does. Throttle + back brings the front up, brake +
+  -- forward the back; then hold the throttle (a stoppie: the brake) and keep the needle on the green with these two.
+  -- Several keys: "Z, NUMPAD5". Pick keys the game doesn't use. Either one "": no balance wheelie on the keyboard,
+  -- only the game's own with the dial as a guide.
+  key_lean_back = "Z",
+  key_lean_forward = "T",
+
   invert_stick = false,       -- true if pulling the stick back pushes the front down instead (a pad read the other
                               -- way up)
 

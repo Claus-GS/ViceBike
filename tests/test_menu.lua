@@ -109,9 +109,9 @@ test("the line under the top switch says what the rider needs to know", function
   w.step(2000)  -- (it asks for half a minute before it takes the plugin for missing)
   open(w)
   ok(label("No ViceWheelie.asi: the hop button does its usual job too"), "no plugin: " .. tostring(says("ViceWheelie")))
-  -- no controller
+  -- no controller, and no lean keys
   fake.reset()
-  w = H.sim()
+  w = H.sim({config = H.with({key_lean_back = '""'})})
   w.st.noPad = true
   w.step(90)
   open(w)

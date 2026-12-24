@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-12-24)
+
+- New: the keyboard. **Z** leans the rider back and **T** forward, so the balance wheelie and the stoppie no longer need a
+  controller: throttle + Z brings the front up, brake + T the back, and then the throttle (a stoppie: the brake) is
+  held down while Z and T keep the needle on the green spot. Let the throttle go and the front comes down. The
+  difficulty counts as on a controller; the start assists are always on.
+- **B** is the hop's key as the mod comes: held for a higher one, let go to jump, out of a wheelie too.
+- The keys are `key_lean_back`, `key_lean_forward` and `key_hop` in `config.lua`, each one key or several
+  (`"Z, NUMPAD5"`). A note says them the first time ever you ride with no controller, and the menu does too.
+- With a controller nothing rides differently. The two mix: a lean key takes the ride to the keyboard, the left stick
+  takes it back. The kickstart is still the controller's alone.
+
 ## 1.3.0 (2026-12-24)
 
 - Nothing of the mod's stays on the screen over the game's own screens and menus: not its menu, the dial, the hop's

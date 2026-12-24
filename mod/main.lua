@@ -13,8 +13,9 @@
 --     back end the bike loops out; off the front end the front comes down. A stoppie is the same the other way round.
 --   * Or the game's own wheelie with the dial as a guide (wheelie_guide): the mod pushes nothing, the needle is the
 --     bike's real angle and the green is the best angle for the speed.
---   * A bunny hop: the left stick flicked from its bottom to its top. At a ramp's lip for more air. (config.lua can
---     give it a button or a key too: hold to preload, let go to pop, from a wheelie as well.)
+--   * A bunny hop: the left stick flicked from its bottom to its top. At a ramp's lip for more air. (On the keyboard a
+--     key, and config.lua can give it a button too: hold to preload, let go to pop, from a wheelie as well.)
+--   * All of it but the kickstart on the keyboard: two keys lean the rider back and forward (the section "keyboard").
 --   * A kickstart: the engine of a motorbike or a quad the rider gets on is off until it is kicked over, the left
 --     stick taken from its top to its bottom in one quick stroke. A switch in the menu.
 --
@@ -24,7 +25,7 @@
 -- how fast the bike turns from where its nose and its top point frame by frame, and pushes it towards the angle the
 -- needle asks for. A hop is one push straight up. In the air the bike is the game's.
 
-local VERSION = "1.3.0"
+local VERSION = "1.4.0"
 local TAG = "Vice Wheelie"
 local MENU = "Vice Wheelie " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceWheelie.asi says in "vicewheelie:plugin"
@@ -40,10 +41,11 @@ local DEFAULTS = {
   balance_difficulty = 1.0, balance_assist = 30, balance_point = 32, balance_point_bicycle = 32,
   balance_point_quad = 30, loop_out = true, soft_set_down = true,
   hop = true, hop_flick = true,
-  pad_hop = "", pad_hop_bicycle = "", key_hop = "", hop_height = 1.1, hop_height_bicycle = 1.0,
+  pad_hop = "", pad_hop_bicycle = "", key_hop = "B", hop_height = 1.1, hop_height_bicycle = 1.0,
   hop_height_quad = 0.7,
   kickstart = true,
   hud = true, readout = true, hud_scale = 1.0, meter_x = 0.61, meter_y = 0.58, meter_back = false,
+  key_lean_back = "Z", key_lean_forward = "T",
   pad_menu = "rb+down", key_menu = "F11", invert_stick = false,
   skip_models = {}, quad_models = {}, bike_models = {}, record = false, debug = false,
 }
@@ -164,6 +166,16 @@ local function loadConfig()
     cfg.pad_menu, chord = DEFAULTS.pad_menu, {"rb", "down"}
   end
   cfg.menu_chord = cfg.pad_menu ~= "" and chord or nil
+  -- the ride's keys: a name, or several with commas between; one ViceHook doesn't know is left out
+  cfg.keys = {}
+  for _, k in ipairs({"key_lean_back", "key_lean_forward", "key_hop"}) do
+    local names = {}
+    for name in cfg[k]:gmatch("[^,%s]+") do
+      if vh.key_down and pcall(vh.key_down, name) then names[#names + 1] = name:upper()
+      else vh.log(TAG .. ": " .. k .. ": can't use key " .. name .. " (ignored)") end
+    end
+    cfg.keys[k] = names
+  end
   return cfg
 end
 
@@ -267,6 +279,8 @@ local S = {
   wh = nil, setDown = nil, lift = nil, loopOut = nil, hop = nil, hopPush = nil, lastHopAt = -10000,
   -- the stick's flick: when it was last at its bottom, and when a wheelie or a stoppie was last ridden
   lowAt = nil, ridWhAt = nil,
+  -- the keyboard: riding on it, the lean its two keys give (back 1, forward -1), its throttle and brake eased
+  keys = false, keyLean = 0, keyGas = 0, keyBrake = 0,
   -- whose wheelie it is: the game's own with the dial as a guide (true), or the one the mod carries; and when a
   -- controller was last read
   guide = nil, padAt = nil,
@@ -476,6 +490,62 @@ local function pedals(pad)
   return throttle, brake
 end
 
+-- ---- the keyboard --------------------------------------------------------------------------------------------------
+-- A runner's keys give the game a throttle and a brake, all or nothing, and no stick to lean with. So two keys of the
+-- mod's own are the rider's weight, back and forward, and eased in and out they stand in for the stick. A throttle
+-- that is only on or off can't carry a needle either, so on the keys it is ridden another way: the throttle held (a
+-- stoppie: the brake) holds the needle still, and the two keys take it up and down. Let go, the end that is up drops.
+--
+-- S.keys: is he riding on the keys? With no controller, yes. With one connected, from a press of a lean key until the
+-- controller's left stick is moved up or down.
+local KEYS = {IN = 8, OUT = 12, GAS = 6, UP = 0.35, DOWN = 0.9, STICK = 0.3, HINT_MS = 3000}
+
+function KEYS.down(key)
+  for _, name in ipairs(cfg.keys[key]) do if vh.key_down(name) == true then return true end end
+  return false
+end
+
+-- Can the balance wheelie be ridden on the keys? (Both lean keys: with one the needle only goes one way.)
+function KEYS.on() return #cfg.keys.key_lean_back > 0 and #cfg.keys.key_lean_forward > 0 end
+
+function KEYS.tick(now, dt, pad, throttle, brake)
+  if pad then S.padAt = now end
+  local gone = not pad and now - (S.padAt or -1e9) >= KEYS.GONE_MS
+  local back, forward = false, false
+  if KEYS.on() and not S.menuOpen then back, forward = KEYS.down("key_lean_back"), KEYS.down("key_lean_forward") end
+  if not KEYS.on() then S.keys = false
+  elseif back or forward or gone then S.keys = true
+  elseif pad and math.abs(tonumber(pad.ly) or 0) > KEYS.STICK then S.keys = false end
+  local function ease(v, goal, rate) return v + clamp(goal - v, -rate * dt, rate * dt) end
+  local goal = (back and 1 or 0) - (forward and 1 or 0)
+  local lean = S.keyLean or 0
+  S.keyLean = ease(lean, goal, goal * lean < 0 and KEYS.IN + KEYS.OUT or goal ~= 0 and KEYS.IN or KEYS.OUT)
+  S.keyGas = ease(S.keyGas or 0, throttle, KEYS.GAS)
+  S.keyBrake = ease(S.keyBrake or 0, brake, KEYS.GAS)
+  return gone
+end
+
+-- The first time ever that he sits on a bike with no controller he is told the keys: once, kept in store.json.
+function KEYS.hint(now, gone)
+  if KEYS.hinted or not (gone and S.keys) then S.keysSince = nil return end
+  S.keysSince = S.keysSince or now
+  if now - S.keysSince < KEYS.HINT_MS or SHY.said or S.shy or S.faded then return end
+  KEYS.hinted = true
+  local h = vh.store.get("hints", {})
+  if type(h) ~= "table" then h = {} end
+  if h.keys == true then return end
+  h.keys = true
+  vh.store.set("hints", h)
+  SHY.note(TAG .. ": " .. KEYS.says())
+end
+
+-- What the keys do, in one line.
+function KEYS.says()
+  local hop = cfg.hop and cfg.keys.key_hop[1]
+  return cfg.keys.key_lean_back[1] .. " leans back, " .. cfg.keys.key_lean_forward[1] .. " forward" ..
+    (hop and ", " .. hop .. " hops" or "")
+end
+
 -- ---- wheelies, stoppies and the balance dial -----------------------------------------------------------------------
 -- The dial's needle B runs from -1 (the front falling back down) through 0 (the dial's middle) to +1 (over the
 -- top). It runs away from the green spot by itself, quicker the further out it is and the longer the wheelie lasts,
@@ -605,7 +675,7 @@ end
 -- in store.json), or NEW BEST. A wheelie counts once it has lasted WH.COUNT_S, and only when it is ridden out: one
 -- that loops out, or goes over on its side, is lost.
 WH.SHOW_MS, WH.LOST_MS, WH.COUNT_S = 2600, 1600, 0.8
-WH.NO_PAD_MS = 1000  -- no controller for this long: there is none
+KEYS.GONE_MS = 1000  -- no controller for this long: there is none
 function WH.result(wh, now, how)
   if wh.t < WH.COUNT_S or how == "over" then return end
   local stoppie = wh.kind == "stoppie"
@@ -718,7 +788,7 @@ end
 
 local function wheelieTick(now, dt, car, pad, throttle, brake)
   if S.guide then return WH.guide(now, dt, brake) end
-  local sy = stickY(pad)
+  local sy = S.keys and S.keyLean or stickY(pad)
   local bp = balancePoint()
   local pitch = S.pitch
   -- a wheelie (front up) or a stoppie (back up), one end on the ground and rolling
@@ -743,10 +813,11 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
       -- the assists: they bring an end up until the wheelie is there
       if S.speed > 2 then
         local up = bp + liftNeedle() * meterSpan(bp)
-        if cfg.wheelie_assist and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
+        -- (on the keys always: with no stick the game has no wheelie of its own to be got up into)
+        if (cfg.wheelie_assist or S.keys) and throttle > 0.8 and sy > 0.5 and S.speed < 30 and
            pitch < up - 2 * RAD and (not S.comingDown or S.repull) then
           S.lift = {untilAt = now + 80, goal = up, rate = LIFT_RATE * (1 - 0.35 * hardness()) * (0.6 + 0.4 * sy)}
-        elseif cfg.stoppie_assist and brake > 0.7 and sy < -0.5 and S.speed > 5 and not S.comingDown then
+        elseif (cfg.stoppie_assist or S.keys) and brake > 0.7 and sy < -0.5 and S.speed > 5 and not S.comingDown then
           local mid = bp * STOPPIE_MID
           local back = mid + liftNeedle(true) * meterSpan(mid, true)
           if pitch > -(back - 2 * RAD) then
@@ -837,16 +908,22 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- it, and shut it still drops. A stoppie's brake the same way.
   local hold = wh.hold or (stoppie and WH.ST_HOLD or
     (WH.HOLD_SLOW + (WH.HOLD_FAST - WH.HOLD_SLOW) * clamp((S.speed - 8) / (15 - 8), 0, 1)))
+  -- on the keys: held, the throttle is the holding one, and the key that lifts this end takes it on up to the full one
+  if S.keys then
+    gas = (stoppie and S.keyBrake or S.keyGas) * (hold + (1 - hold) * clamp(lean, 0, 1))
+  end
   local down = stoppie and WH.ST_DOWN or WH.DOWN
   local given = gas + LEAN_BACK * math.max(lean, 0) / math.max(GAS, down / hold)
   -- (not in the wheelie's first second: the full throttle that brought the front up isn't what the rider rides on)
-  if wh.tm > WH.HOLD_AFTER then
+  if wh.tm > WH.HOLD_AFTER and not S.keys then
     hold = hold + (clamp(given, WH.HOLD_MIN, WH.HOLD_MAX) - hold) * math.min(1, dt / WH.HOLD_TAU)
   end
   wh.hold = hold
   wh.leanAvg = wh.leanAvg or lean
   wh.leanAvg = wh.leanAvg + (lean - wh.leanAvg) * math.min(1, dt / LEAN_TAU)
   wh.weight = (lean >= 0 and LEAN_BACK or LEAN_DOWN) * lean + LEAN_KICK * (lean - wh.leanAvg)
+  -- (a key is always the whole way over: it weighs less than a stick at its end)
+  if S.keys then wh.weight = (lean >= 0 and KEYS.UP or KEYS.DOWN) * lean end
   local braking = (BRAKE_EASY + BRAKE_SAVE * clamp(off, 0, 1)) * clamp(slow, 0, 1) ^ BRAKE_CURVE
   -- what the full throttle (a stoppie: the full brake) gives, what shut gives (never less than it did on the
   -- holding throttle of old, however little the rider has been riding on), and what this much of it does
@@ -859,6 +936,8 @@ local function wheelieTick(now, dt, car, pad, throttle, brake)
   -- by itself; let go and the assist is off and the needle is on its way down.
   local help = cfg.balance_assist / 100
   if gas <= 0.15 and lean <= 0.2 then help = 0 end
+  -- (on the keys the throttle is held all along, so the key that takes this end down is what says "down")
+  if S.keys then help = help * (1 - clamp(-lean, 0, 1)) end
   local heard = ease * (1 - 0.5 * help)  -- how much of the rider's hand the needle hears
   -- running away from the spot; under it never more than a share of what the full throttle gives
   local run = inst * (1 - help) * off
@@ -1057,7 +1136,7 @@ local function recTick(now, dt, pad, throttle, brake)
   local row = string.format("%.0f,%.1f,%s,%.2f,%.2f,%.1f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f," ..
     "%s,%s,%.3f,%.1f,%.1f,%.1f,%.1f,%s", now, dt * 1000, mode, S.pos and S.pos.z or 0, S.hag or -1,
     S.speed, S.vz, S.pitch / RAD, S.roll / RAD, S.w.p, S.w.y, S.w.r, S.inAir and 1 or 0, S.onAll and 1 or 0,
-    throttle, brake, pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
+    throttle, brake, S.keys and -(S.keyLean or 0) or pad and tonumber(pad.ly) or 0, pad and tonumber(pad.lx) or 0,
     S.wh and S.wh.b and string.format("%.2f", S.wh.b) or "", S.pc and string.format("%.1f", S.pc.target / RAD) or "",
     S.pushed or 0, S.prevO and math.atan(S.prevO.F.x, S.prevO.F.y) / RAD or 0, S.pos and S.pos.x or 0,
     S.pos and S.pos.y or 0, S.pc and S.pc.i or 0, S.wh and S.wh.c and string.format("%.2f", S.wh.c) or "")
@@ -1751,9 +1830,10 @@ local function tick(now, dt)
 
   local pad, held = readPad()
   local throttle, brake = pedals(pad)
-  -- The wheelie the mod carries is balanced with the stick: with no controller there is none, and the wheelie is
-  -- the game's own with the dial as its guide. (A controller that isn't read for a moment is still there.)
-  if pad then S.padAt = now end
+  -- The wheelie the mod carries is balanced with the stick or the lean keys: with no controller and no such keys the
+  -- wheelie is the game's own with the dial as its guide. (A controller not read for a moment is still there.)
+  local gone = KEYS.tick(now, dt, pad, throttle, brake)
+  KEYS.hint(now, gone)
   -- The kickstart: until the engine is kicked into life there are no wheelies and no hops, and no button of the
   -- ride's is kept from the game: only the kick's display.
   if S.fresh then
@@ -1766,7 +1846,7 @@ local function tick(now, dt)
     hud(now)
     return
   end
-  local guide = cfg.wheelie_guide or (not pad and now - (S.padAt or -WH.NO_PAD_MS) >= WH.NO_PAD_MS)
+  local guide = cfg.wheelie_guide or (gone and not S.keys)
   if guide ~= S.guide then
     -- the wheelie changes hands: one that is up counts as far as it got, and nothing of the old kind is left to do
     if S.wh then wheelieEnd(now, "handed over") end
@@ -1807,16 +1887,20 @@ local DIMC, HEADC = 0xB0B0B8FF, 0xFFD060FF
 local MENU_ROWS = 19   -- the rows under the top one, about
 
 -- A row's description: one line at the menu's foot, for the row the cursor is on. {how the row's label begins, what
--- the line says}: the first that fits is taken. (Short: the window is 27 % of the screen wide, some fifty letters.)
+-- the line says}: the first that fits is taken; a third is for a rider on the keyboard. (Short: the
+-- window is 27 % of the screen wide, some fifty letters.)
 -- The rows' names say what a thing is, in two or three words, and this line what it does.
 DIAL.TIPS = {
   {"Vice Wheelie (everything)", "The whole mod, on or off"},
   {"Balance wheelies", "You hold the balance. Off: the game's own wheelie"},
-  {"Wheelie start assist", "Full throttle + stick back lifts the front wheel"},
-  {"Stoppie start assist", "Hard brake + stick forward lifts the back wheel"},
+  {"Wheelie start assist", "Full throttle + stick back lifts the front wheel",
+    "Always on when you ride on the keyboard"},
+  {"Stoppie start assist", "Hard brake + stick forward lifts the back wheel",
+    "Always on when you ride on the keyboard"},
   {"Difficulty", "Higher: less help and a livelier needle"},
   {"Flip over when too far back", "Off: the front only drops, the bike never flips"},
-  {"Bunny hop", "Flick the left stick from bottom to top"},
+  {"Bunny hop", "Flick the left stick from bottom to top",
+    "Hold its key for a higher hop, let go to jump"},
   {"Hop height", "How high a full hop goes, in metres"},
   {"Bikes need a kick to start", "Hold the throttle: left stick up, then down"},
   {"Balance dial", "The round dial beside the bike in a wheelie"},
@@ -1828,7 +1912,7 @@ function DIAL.tip()
   local row, says = DIAL.hotRow, ""
   if type(row) == "string" then
     for _, t in ipairs(DIAL.TIPS) do
-      if row:sub(1, #t[1]) == t[1] then says = t[2] break end
+      if row:sub(1, #t[1]) == t[1] then says = S.keys and t[3] or t[2] break end
     end
   end
   vh.ui.label(says, DIAL.MENU.dim)
@@ -1867,6 +1951,7 @@ local function statusLine(now)
     return "ViceWheelie.asi isn't keeping the hop button from the game"
   end
   if S.guide and not cfg.wheelie_guide then return "No controller: the game's own wheelie, the dial as a guide" end
+  if S.keys and not S.guide then return "Keyboard: " .. KEYS.says() end
   return string.format("Longest wheelie %d m, stoppie %d m", S.best.wheelie, S.best.stoppie)
 end
 
@@ -2117,12 +2202,6 @@ local function bind(key, label, fn)
 end
 bind(cfg.key_menu, "the menu", function() toggleMenu() end)
 
-local function keyHeld(key)
-  if key == "" or not vh.key_down then return false end
-  local good, d = pcall(vh.key_down, key)
-  return good and d == true
-end
-
 -- The plugin says it is there as soon as it is asked, and whether its filter is in the line at the pad's buttons: that
 -- it gets into a few seconds after it loads, and says so then. (If it can't, its own line in ViceHook.log says why.)
 vh.on("vicewheelie:plugin", function(_, v)
@@ -2158,7 +2237,7 @@ vh.on_frame(function()
   if S.failed then return end
   local now = vh.ticks()
   local dt = frameDt(now)
-  S.keyHop = keyHeld(cfg.key_hop)
+  S.keyHop = not S.menuOpen and KEYS.down("key_hop")
   S.drew, S.sentFrame = false, false
   local good, err = pcall(function()
     local pad = HAS.pad and vh.pad() or nil
@@ -2211,6 +2290,7 @@ vh.exports.state = function()
     shown = sh and {metres = sh.m, lost = sh.lost, best = sh.best == true},
     best = {wheelie = S.best.wheelie, stoppie = S.best.stoppie},
     waiting = rivalOn(vh.ticks()), drew = S.drew == true, note = SHY.said and SHY.said.text,
+    keys = S.keys == true, lean = S.keyLean,
     noteAt = SHY.said and SHY.said.at,
     kick = S.kick and {need = S.kick.need, done = S.kick.done, started = S.kick.startedAt ~= nil,
       shown = (S.kick.showUntil or 0) > vh.ticks(), word = KICK.says(S.kick, vh.ticks()), lever = S.kick.y},
@@ -2219,7 +2299,11 @@ end
 
 S.helloAt = vh.ticks()
 vh.emit("vicewheelie:hello", {})
-vh.log(string.format("%s %s loaded: hop on %s (button: %s, bicycles %s), kickstart %s, %s opens the menu", TAG, VERSION,
+vh.log(string.format("%s %s loaded: hop on %s (button: %s, bicycles %s), kickstart %s, " ..
+  "%s opens the menu; " ..
+  "keyboard: lean back %s, forward %s, hop %s", TAG,
+  VERSION,
   cfg.hop_flick and "the left stick's flick" or "no flick",
   PAD_NAME[cfg.pad_hop] or "none", PAD_NAME[cfg.pad_hop_bicycle] or "none",
-  cfg.kickstart and "on" or "off", cfg.key_menu ~= "" and cfg.key_menu or "no key"))
+  cfg.kickstart and "on" or "off", cfg.key_menu ~= "" and cfg.key_menu or "no key",
+  cfg.keys.key_lean_back[1] or "none", cfg.keys.key_lean_forward[1] or "none", cfg.keys.key_hop[1] or "none"))

@@ -1,4 +1,4 @@
-# Vice Wheelie 1.3.0
+# Vice Wheelie 1.4.0
 
 Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
 bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
@@ -7,12 +7,17 @@ https://github.com/Claus-GS/ViceWheelie
 
 | Pad | Keyboard | |
 |---|---|---|
-| Throttle + left stick back | | Wheelie |
-| Brake + left stick forward | | Stoppie |
-| Throttle, brake, left stick | | Keep the dial's needle on the green spot |
-| Left stick flicked from bottom to top, off the brake | `key_hop` | Bunny hop |
+| Throttle + left stick back | Throttle + Z | Wheelie |
+| Brake + left stick forward | Brake + T | Stoppie |
+| Throttle, brake, left stick | Throttle held, Z (up) and T (down) | Keep the dial's needle on the green spot |
+| Left stick flicked from bottom to top, off the brake | B held, then let go | Bunny hop |
 | Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
 | R1 + D-pad down held half a second | F11 | Menu |
+
+On the keyboard the throttle and the brake are the game's own keys. In a wheelie hold the throttle down: it keeps the
+needle still, **Z** takes it up and **T** down (in a stoppie the brake holds it, T takes it up and Z down). Let the
+throttle go and the front comes down. The keys are `key_lean_back`, `key_lean_forward` and `key_hop` in `config.lua`.
+Z, T and B are free in VODKA's default key bindings.
 
 - **The wheelie.** Full throttle with the left stick pulled back brings the front up, and a small round dial shows
   just right of the bike, with the metres ridden in its middle. From there the mod holds the bike at the angle the
@@ -42,11 +47,11 @@ https://github.com/Claus-GS/ViceWheelie
   and the mod pushes nothing. The dial shows where the nose really is, from 6 degrees at its bottom end
   to 62 at its top, and the green is the best angle at the speed you are going, as high as the nose can ride while
   the engine still drives the bike: about 44 degrees up to 30 km/h, 37 at 55, 30 at 80 and 24 from 100 (measured
-  on a Sanchez). With no controller the mod always rides this way: the balance wheelie needs a stick.
+  on a Sanchez). On the keyboard the lean keys do nothing here.
 - **Bunny hop.** Flick the left stick from its bottom straight to its top. The menu's slider sets the height. It works
   just after leaving a ramp's lip too, for a higher jump, but not in a wheelie or a stoppie, nor on the brake: the
   stick has other work there. In the air the bike is the game's. The menu turns the hop off. If you would rather
-  have a button or a key, set `pad_hop` or `key_hop` in `config.lua`: hold to preload, let go to pop.
+  have a button or a key, set `pad_hop` in `config.lua` (the keyboard has B): hold to preload, let go to pop.
 - **Kickstart.** A motorbike or a quad you get on has its engine off, whatever you press. Hold the throttle and
   the kick's display comes up where the balance dial sits: the word KICK, beside it the lever (a bright dot on a
   straight row of dots, up and down with the left stick), and under them LEFT STICK UP, THEN DOWN. Take the stick

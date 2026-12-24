@@ -22,7 +22,7 @@
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
 //   Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
 //                                       times a second while on. Not gone by after 0.4 s of silence.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.4.0", "hooked": bool}
 //   plugin -> Lua  "vicewheelie:hold"   {"buttons": SDL_GamepadButton bits}: a press is being held back.
 #include <windows.h>
 

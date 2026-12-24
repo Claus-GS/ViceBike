@@ -188,7 +188,7 @@ function H.sim(opts)
   fake.load(opts.dir or "mod")
   fake.enter(bike)
   if st.plugin then
-    fake.event("vicewheelie:plugin", opts.pluginJson or '{"version":2,"build":"1.3.0","hooked":true}')
+    fake.event("vicewheelie:plugin", opts.pluginJson or '{"version":2,"build":"1.4.0","hooked":true}')
   end
 
   local seen = 0

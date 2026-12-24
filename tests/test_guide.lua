@@ -76,7 +76,7 @@ test("the spot goes with the speed during a wheelie, and the game's own wheelie 
 end)
 
 test("with no controller the wheelie is the game's own with the dial as a guide, whatever the setting", function()
-  local w = H.sim()   -- (the balance wheelie, as the mod comes)
+  local w = H.sim({config = H.with({key_lean_back = '""'})})  -- (the balance wheelie, and no lean keys)
   w.st.noPad = true
   w.step(90)
   ok(state().guide, "no controller: the guide rides")
@@ -107,7 +107,7 @@ test("a controller that isn't read for a moment is still there: the balance whee
 end)
 
 test("a controller that goes for good mid-wheelie hands the wheelie to the game, counted as far as it got", function()
-  local w = H.sim()
+  local w = H.sim({config = H.with({key_lean_back = '""'})})
   w.step(30)
   w.rollTo(8)
   for _ = 1, 60 do w.step(1, 1, 0, 0, 1) end

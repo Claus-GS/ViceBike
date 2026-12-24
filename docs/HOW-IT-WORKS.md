@@ -130,9 +130,23 @@ the bike stops.
 `pad.ly` is under zero with the stick pulled back (in a ride's recording the game's own wheelie came up at -1).
 `invert_stick` is for a pad read the other way up.
 
+## The keyboard
+
+A runner's keys give the game a throttle and a brake, all or nothing, and no lean. `KEYS` makes a stick of two keys:
+the lean goes to its end at 8 a second and back at 12, and `wheelieTick` reads it in the stick's place. A throttle
+that is only on or off can't balance a needle, so on the keys held means the holding throttle (the needle stands
+still), and the key that lifts this end takes it on up to the full one. The holding throttle doesn't follow the rider
+here, a lean key weighs less than a stick at its end (0.35 up, 0.9 down), and the key that brings this end down takes
+the assist's help off, or an easy wheelie couldn't be put down with the throttle held. The start assists are always
+on: with no stick the game has no wheelie of its own to be got up into. In the stand-in, a rider who sees the needle a
+quarter of a second late keeps it up for 20 s at difficulty 5, about 8 s at 7 and 4 s at 10.
+
+`S.keys` says who rides: the keys with no controller for a second, or from a press of a lean key until the left stick
+is moved up or down.
+
 ## The guide
 
-With `wheelie_guide`, and whenever no controller has been read for a second, nothing in the last section runs:
+With `wheelie_guide`, and with no controller when `config.lua` has no lean keys, nothing in the last section runs:
 `WH.guide()` only watches. A wheelie is the front 7 degrees up with the back on the ground for a quarter of a
 second; the needle is the bike's real pitch on a dial from 6 to 62 degrees (a stoppie's 3 to 31), and the green
 spot is `WH.ideal(speed)`: 44 degrees at 8 m/s and under, 37 at 15, 30 at 22, 24 from 28, 7 degrees each way,
@@ -155,8 +169,8 @@ reads it.
 
 ## The hop
 
-The hop is on the left stick's flick (below), which asks for the full hop at once. A button or a key, none as the
-mod comes (`pad_hop`, `key_hop`), held preloads (0.35 s for the full hop, a bar shows); let go on the ground, or within 0.18 s of
+The hop is on the left stick's flick (below), which asks for the full hop at once. A key (`key_hop`, B) or a
+button (`pad_hop`, none as the mod comes), held preloads (0.35 s for the full hop, a bar shows); let go on the ground, or within 0.18 s of
 leaving it (a ramp's lip), and the bike gets an upward change of velocity of `sqrt(2 g h)`, where `h` is 30 % of
 `hop_height` for a tap up to all of it (three quarters of that off a lip, on top of what the ramp gave), over two
 frames (`APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS`, in the world's axes). No turning push goes with it: the bike stays
@@ -221,7 +235,7 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
     Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
                                         times a second while on
-    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.3.0", "hooked": bool}
+    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.4.0", "hooked": bool}
     plugin -> Lua  "vicewheelie:hold"   {"buttons": bits}: a press of Options, Share or the touchpad is held back
 
 The plugin filters what the game reads from `SDL_GetGamepadButton`: a held button whose bit is set comes back as
