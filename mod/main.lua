@@ -25,7 +25,7 @@
 -- how fast the bike turns from where its nose and its top point frame by frame, and pushes it towards the angle the
 -- needle asks for. A hop is one push straight up. In the air the bike is the game's.
 
-local VERSION = "1.4.0"
+local VERSION = "1.5.0"
 local TAG = "Vice Wheelie"
 local MENU = "Vice Wheelie " .. VERSION
 local PLUGIN_PROTOCOL = 2   -- what ViceWheelie.asi says in "vicewheelie:plugin"
@@ -70,6 +70,8 @@ local PAD_READ = {a = true, b = true, x = true, y = true, lb = true, rb = true, 
   down = true, left = true, right = true}
 local PAD_NAME = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", up = "D-pad up",
   down = "D-pad down", left = "D-pad left", right = "D-pad right", ls = "L3", rs = "R3"}
+-- (an Xbox pad's own words for them; which pad it is ViceWheelie.asi says: S.padKind, 1 Xbox, 2 PlayStation, 3 another)
+local XBOX_NAME = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", ls = "LS", rs = "RS"}
 
 local function clamp(x, a, b) if x < a then return a elseif x > b then return b end return x end
 
@@ -273,8 +275,7 @@ local S = {
   hopGain = 1.0,
   -- ViceWheelie.asi, on ViceHook's event bus
   plugin = nil, hooked = false, sentHide = -1, sentAt = 0, sending = false, helloAt = 0, hellos = 0,
-  -- buttons: last frame's, for presses and releases
-  btn = {}, keyHop = false,
+  keyHop = false,
   -- the wheelie (or stoppie) and its dial, what comes after it, the hop
   wh = nil, setDown = nil, lift = nil, loopOut = nil, hop = nil, hopPush = nil, lastHopAt = -10000,
   -- the stick's flick: when it was last at its bottom, and when a wheelie or a stoppie was last ridden
@@ -303,6 +304,21 @@ do
   end
 end
 
+-- What a ride teaches (the longest wheelies, a model's hop) goes to store.json, and that is a file written on the
+-- game's own thread: so not while he rides, only once he stands still or is off the
+-- bike, as the pause menu comes (the way out of the game is through it), or as the mod goes.
+local SAVE = {}
+function SAVE.later(key, value)
+  S.unsaved = S.unsaved or {}
+  S.unsaved[key] = value
+end
+function SAVE.now()
+  local u = S.unsaved
+  if not u then return end
+  S.unsaved = nil
+  for key, value in pairs(u) do vh.store.set(key, value) end
+end
+
 -- ---- the plugin's messages -----------------------------------------------------------------------------------------
 -- ViceWheelie.asi keeps buttons from the game: the bits of "hide", SDL_GamepadButton numbers. The mod says which a
 -- few times a second and on every change; when it stops saying so (the game paused, the mod off or failed) the
@@ -317,6 +333,8 @@ local function sendState(now, hide, force)
 end
 
 local function bit(b) local n = SDL_BUTTON[b or ""] return n and (1 << n) or 0 end
+SHY.MENU_BUTTONS, SHY.MENU_BITS = {"up", "down", "left", "right", "a", "b", "x", "y"}, 0
+for _, b in ipairs(SHY.MENU_BUTTONS) do SHY.MENU_BITS = SHY.MENU_BITS | bit(b) end
 
 -- the button config.lua may give the hop on this bike ("": none, as the mod comes)
 local function hopButton() return S.kind == KIND.bicycle and cfg.pad_hop_bicycle or cfg.pad_hop end
@@ -327,9 +345,7 @@ local function hopButton() return S.kind == KIND.bicycle and cfg.pad_hop_bicycle
 local function hideMask(noHop)
   local m = 0
   if S.ready and not S.skip and cfg.hop and not noHop then m = m | bit(hopButton()) end
-  if S.menuOpen then
-    for _, b in ipairs({"up", "down", "left", "right", "a", "b", "x", "y"}) do m = m | bit(b) end
-  end
+  if S.menuOpen or S.menuDrain then m = m | SHY.MENU_BITS end
   if S.arrowOurs and not S.shyUntil then for _, b in ipairs(SHY.ARROWS) do m = m | bit(b) end end
   return m
 end
@@ -513,6 +529,7 @@ function KEYS.tick(now, dt, pad, throttle, brake)
   local gone = not pad and now - (S.padAt or -1e9) >= KEYS.GONE_MS
   local back, forward = false, false
   if KEYS.on() and not S.menuOpen then back, forward = KEYS.down("key_lean_back"), KEYS.down("key_lean_forward") end
+  S.keyBack, S.keyForward = back, forward
   if not KEYS.on() then S.keys = false
   elseif back or forward or gone then S.keys = true
   elseif pad and math.abs(tonumber(pad.ly) or 0) > KEYS.STICK then S.keys = false end
@@ -688,7 +705,7 @@ function WH.result(wh, now, how)
   local was = S.best[wh.kind]
   if m > was then
     S.best[wh.kind] = m
-    vh.store.set("best", {wheelie = S.best.wheelie, stoppie = S.best.stoppie})
+    SAVE.later("best", {wheelie = S.best.wheelie, stoppie = S.best.stoppie})
   end
   S.shown = {m = m, stoppie = stoppie, best = m > was, was = was, untilAt = now + WH.SHOW_MS}
 end
@@ -1066,10 +1083,10 @@ local function hopTick(now, car, downNow, wasDown, flicked)
                 TAG, hp.want, got, S.hopGain))
             end
             if S.name then
-              local g = vh.store.get("hop", {})
+              local g = S.unsaved and S.unsaved.hop or vh.store.get("hop", {})
               if type(g) ~= "table" then g = {} end
               g[S.name] = math.floor(S.hopGain * 100 + 0.5) / 100
-              vh.store.set("hop", g)
+              SAVE.later("hop", g)
             end
           end
         end
@@ -1213,12 +1230,20 @@ function DIAL.window(...)
   if not good then error(open, 0) end
   return open
 end
--- What opens the menu, for a note: its key, or with none the pad's buttons (nil: nothing does).
+-- A pad button's name, as it is written on the pad in use.
+function DIAL.button(b)
+  return (S.padKind == 1 or S.padKind == 3) and XBOX_NAME[b] or PAD_NAME[b] or b
+end
+-- Is the controller in his hands: touched in the last quarter of a minute?
+function DIAL.onPad() return S.pad ~= nil and vh.ticks() - (S.padUsedAt or -1e9) <= DIAL.PAD_MS end
+DIAL.PAD_MS = 15000
+-- What opens the menu, for a note: its key, or with none, or the controller in his hands, the pad's buttons (nil:
+-- nothing does).
 function DIAL.opener()
-  if cfg.key_menu ~= "" then return cfg.key_menu end
+  if cfg.key_menu ~= "" and not (cfg.menu_chord and DIAL.onPad()) then return cfg.key_menu end
   if not cfg.menu_chord then return nil end
   local names = {}
-  for i, b in ipairs(cfg.menu_chord) do names[i] = PAD_NAME[b] or b end
+  for i, b in ipairs(cfg.menu_chord) do names[i] = DIAL.button(b) end
   return table.concat(names, " + ")
 end
 local function geometry()
@@ -1317,16 +1342,18 @@ end
 -- its starter once more. The mod only asks, so it checks: a bike that drives off on the throttle all the same is
 -- given up on, twice and the kickstart is off for the run (and the log says so).
 -- Only a bike the rider is seen getting on: never the one he is riding when the mod loads, nor one already rolling.
--- And only with the controller in his hands as he gets on: a lever needs a stick, so with none, or with one that
--- lies untouched while he rides on the keyboard, the engine is the game's. Whether a bike was left running the game
+-- With no controller in his hands as he gets on, the two lean keys are the lever: forward, then back (the top, then the
+-- bottom), within KEYS_MS, for that is two fingers and not one thumb. (config.lua without lean keys: the engine is the
+-- game's, a lever needs one or the other.) Whether a bike was left running the game
 -- doesn't say, so that is never guessed at.
 local KICK = {FAR = 0.6, STROKE_MS = 320, MOST = 3, SHOW_MS = 5000, DONE_MS = 900, HOLD_MS = 1500, PAD_MS = 15000,
   HINT_MS = 2500, WORD_MS = 700, BOB = 0.5, strikes = 0, said = 0, seen = {}, seens = 0,
-  HOW = "LEFT STICK UP, THEN DOWN", LEVER_X = 21, LEVER_Y = 2.5,
+  HOW = "LEFT STICK UP, THEN DOWN", KEYS_MS = 450, LEVER_X = 21, LEVER_Y = 2.5,
   AXES = {"lx", "ly", "rx", "ry", "lt", "rt"}}
 
 -- Is the controller in the rider's hands: a button down, a trigger pressed or a stick moved?
 function KICK.touched(pad)
+  if (pad.buttons or 0) ~= 0 then return true end
   for b in pairs(PAD_READ) do if pad[b] == true then return true end end
   for _, a in ipairs(KICK.AXES) do
     local v = pad[a]
@@ -1368,8 +1395,10 @@ end
 function KICK.arm(car, now, pad)
   S.kick = nil
   if not cfg.kickstart or KICK.off or not S.kind or S.kind == KIND.bicycle then return end
-  if not pad or now - (S.padUsedAt or -1e9) > KICK.PAD_MS then return end
+  local onPad = pad and now - (S.padUsedAt or -1e9) <= KICK.PAD_MS
+  if not onPad and not KEYS.on() then return end
   if S.speed > 3 then return end
+  if not onPad then S.keys = true end
   -- one kick on a bike already been on this run, one to three at random on a new one
   local known = KICK.seen[car] == true
   if KICK.seens > 24 then KICK.seen, KICK.seens = {}, 0 end
@@ -1429,8 +1458,8 @@ function KICK.tick(now, dt, car, pad, throttle)
     if now - k.startedAt > KICK.HOLD_MS then S.kick = nil else KICK.engine(car, true, true) end
     return false
   end
-  -- (turned off in the menu, or the controller gone: the game's own start)
-  if not cfg.kickstart or not pad then
+  -- (turned off in the menu, or nothing left to kick with: the game's own start)
+  if not cfg.kickstart or not (pad or KEYS.on()) then
     KICK.leave()
     return false
   end
@@ -1456,7 +1485,14 @@ function KICK.tick(now, dt, car, pad, throttle)
       if k.waitMs > KICK.HINT_MS then KICK.hint() end
     end
   end
-  local y = -stickY(pad)  -- (over zero: the stick pushed up)
+  -- whose lever it is: the keys' from a press of one, the stick's from a touch of the controller
+  local y  -- (over zero: up)
+  if S.keyBack or S.keyForward then
+    S.keys, y = true, S.keyBack and -1 or 1
+  else
+    if pad and KICK.touched(pad) then S.keys = false end
+    y = -stickY(pad)
+  end
   k.y = y
   local side = y >= KICK.FAR and 1 or (y <= -KICK.FAR and -1 or 0)
   if (k.showUntil or 0) <= now then
@@ -1465,10 +1501,10 @@ function KICK.tick(now, dt, car, pad, throttle)
     -- from the top to the bottom: how long since it was last seen at the top
     if side == -1 and k.side == 1 then
       local ms = now - k.leftAt
-      if ms <= KICK.STROKE_MS then
+      if ms <= (S.keys and KICK.KEYS_MS or KICK.STROKE_MS) then
         KICK.kicked(now, car, ms)
       else
-        k.word, k.wordUntil = "HARDER", now + KICK.WORD_MS
+        k.word, k.wordUntil = S.keys and "FASTER" or "HARDER", now + KICK.WORD_MS
       end
     end
     k.showUntil = now + KICK.SHOW_MS
@@ -1481,7 +1517,11 @@ end
 -- it, or HARDER after a stroke that was too slow to be one; and STARTED as the engine fires.
 function KICK.says(k, now)
   if k.startedAt then return "STARTED" end
-  return (k.wordUntil or 0) > now and k.word or KICK.HOW
+  return (k.wordUntil or 0) > now and k.word or S.keys and KICK.keysHow() or KICK.HOW
+end
+function KICK.keysHow()
+  KICK.keysText = KICK.keysText or "PRESS " .. cfg.keys.key_lean_forward[1] .. ", THEN " .. cfg.keys.key_lean_back[1]
+  return KICK.keysText
 end
 
 -- The kick's display, where the balance dial sits. The word KICK and, right of it, the lever's way: a straight row
@@ -1504,7 +1544,8 @@ function KICK.draw(g, now)
   DIAL.dot(g, x, y - half * (done and -1 or clamp(k.y or 0, -1, 1)), 11, done and GREEN or WHITE)
   vh.draw.text("KICK", cx - g.W(8), cy - g.H(9), g.H(18), done and GREEN or WHITE, 1, 2)
   local word = KICK.says(k, now)
-  vh.draw.text(word, cx, cy + g.H(DIAL.R + 20), g.H(14), done and GREEN or (word == "HARDER" and RED or DIM), 1, 3)
+  local slow = word == "HARDER" or word == "FASTER"
+  vh.draw.text(word, cx, cy + g.H(DIAL.R + 20), g.H(14), done and GREEN or (slow and RED or DIM), 1, 3)
 end
 
 local function drawHopCharge(g)
@@ -1539,7 +1580,7 @@ end
 -- (Nothing over a screen faded to black or one of the game's own menus: SHY; and the game paused, the bike's tick
 -- doesn't get here.)
 local function hud(now)
-  if not HAS.draw or S.faded or S.shy then return end
+  if not HAS.draw or S.faded or S.shy or not (S.wh or S.hop or S.kick) then return end
   local g = geometry()
   if cfg.hud and S.wh and (S.wh.b or S.wh.upB) then
     S.drew = true
@@ -1571,6 +1612,7 @@ local function kindOf(car, me)
 end
 
 local function setUp(car, me)
+  SAVE.now()
   local kind, name, how = kindOf(car, me)
   S.name = name
   S.look = nil
@@ -1653,18 +1695,6 @@ local function lookAgain(car, me, now, dt)
   return true
 end
 
-local function readPad()
-  local pad = HAS.pad and vh.pad() or nil
-  local held, pressed = {}, {}
-  for b in pairs(PAD_READ) do
-    local d = pad and pad[b] == true or false
-    held[b] = d
-    pressed[b] = d and not S.btn[b]
-    S.btn[b] = d
-  end
-  return pad, held, pressed
-end
-
 local function debugLine(now)
   if not cfg.debug or now - S.dbgAt < 100 then return end
   S.dbgAt = now
@@ -1725,9 +1755,28 @@ local function hello(now)
   end
 end
 
+-- The time since the last tick. The game draws frames the mod isn't run on (one in twenty in rides' recordings, one
+-- in three at times), and the game's frame time is only the last frame's: so the frames since the last tick are
+-- counted by the game's timer, and the tick is that many frame times long. Turning speeds are worked out over this.
+local function frameDt(now)
+  local step = clamp(((S.lastNow and now - S.lastNow) or 16) / 1000, 0.001, 0.1)
+  S.lastNow = now
+  local ft = try("MISC::GET_FRAME_TIME")
+  ft = type(ft) == "number" and ft == ft and ft > 0.002 and ft < 0.25 and ft or nil
+  local gt = S.clock
+  local gms = type(gt) == "number" and type(S.lastGt) == "number" and gt - S.lastGt or nil
+  S.lastGt = gt
+  if gms and (gms <= 2 or gms >= 250) then gms = nil end
+  if ft and gms then
+    local frames = math.max(1, math.floor(gms / (ft * 1000) + 0.5))
+    if frames <= 6 then return ft * frames end
+    return step
+  end
+  return ft or (gms and gms / 1000) or step
+end
+
 local function pausedNow(now)
-  if not HAS.game_time then return false end
-  local gt = vh.game_time()
+  local gt = S.clock
   if type(gt) ~= "number" then return false end
   if gt ~= S.gameTime then
     if S.gameTime then S.gameTimeMoves = math.min(S.gameTimeMoves + 1, 10) end
@@ -1743,6 +1792,7 @@ local function leave(now)
   release(now)
   S.wh, S.lift, S.setDown, S.hop, S.hopPush, S.loopOut = nil, nil, nil, nil, nil, nil
   S.pc, S.pushed = nil, nil
+  SAVE.now()
   recWrite(now)
 end
 
@@ -1783,7 +1833,7 @@ function DIAL.fade(now)
   if S.faded then S.shown = nil end
 end
 
-local function tick(now, dt)
+local function tick(now)
   local paused = pausedNow(now)
   if paused ~= S.paused then
     S.paused = paused
@@ -1817,6 +1867,7 @@ local function tick(now, dt)
     if S.ready then leave(now) end
     return
   end
+  local dt = frameDt(now)  -- (only for a vehicle he drives: nothing else asks)
   if not S.ready then setUp(car, me) end
   if S.skip then
     S.fresh = false
@@ -1827,8 +1878,9 @@ local function tick(now, dt)
     return
   end
   if not motion(car, now, dt) then return end
+  if S.unsaved and S.speed < 0.5 and not S.inAir then SAVE.now() end
 
-  local pad, held = readPad()
+  local pad = S.pad
   local throttle, brake = pedals(pad)
   -- The wheelie the mod carries is balanced with the stick or the lean keys: with no controller and no such keys the
   -- wheelie is the game's own with the dial as its guide. (A controller not read for a moment is still there.)
@@ -1860,7 +1912,7 @@ local function tick(now, dt)
   if cfg.hop and hopBtn == "rs" then
     try("PAD::DISABLE_CONTROL_ACTION", 0, WH.LOOK_BEHIND, true)
   end
-  local hopDown = cfg.hop and ((hopBtn ~= "" and held[hopBtn]) or S.keyHop) or false
+  local hopDown = cfg.hop and ((hopBtn ~= "" and pad and pad[hopBtn] == true) or S.keyHop) or false
   local hopWas = S.hopWas or false
   S.hopWas = hopDown
 
@@ -1902,7 +1954,8 @@ DIAL.TIPS = {
   {"Bunny hop", "Flick the left stick from bottom to top",
     "Hold its key for a higher hop, let go to jump"},
   {"Hop height", "How high a full hop goes, in metres"},
-  {"Bikes need a kick to start", "Hold the throttle: left stick up, then down"},
+  {"Bikes need a kick to start", "Hold the throttle: left stick up, then down",
+    "Hold the throttle: lean key forward, then back"},
   {"Balance dial", "The round dial beside the bike in a wheelie"},
   {"Wheelie length", "Its metres and your best, as a wheelie ends"},
   {"Reset all settings", "Every setting back to the config file's value"},
@@ -2019,7 +2072,8 @@ local function menu(now)
       reset = true
       SHY.note(TAG .. ": every setting is back at its default")
     end
-    if vh.ui.button("Close (" .. (cfg.key_menu ~= "" and cfg.key_menu or "Esc") .. ")") then S.closeMenu = true end
+    if vh.ui.button("Close (" .. (DIAL.onPad() and DIAL.button("b") or cfg.key_menu ~= "" and cfg.key_menu or "Esc") ..
+        ")") then S.closeMenu = true end
     DIAL.tip()
   end)
   if tinted > 0 then vh.ui.pop_color(tinted) end
@@ -2047,16 +2101,16 @@ end
 -- closing.
 function DIAL.menuShut()
   if not S.menuOpen then return end
-  S.menuOpen, S.closeMenu = false, false
+  S.menuOpen, S.closeMenu, S.menuDrain = false, false, nil  -- (its buttons are the game's screen's at once)
   pcall(vh.ui.focus, nil)
 end
 
 local PAD_MENU_MS = 500
 local function padMenu(now)
   local chord = cfg.menu_chord
-  local pad = HAS.pad and not S.paused and vh.pad() or nil
+  local pad = not S.paused and S.pad or nil
   -- (when the controller was last in the rider's hands: the kickstart asks, as he gets on a bike)
-  if pad and KICK.touched(pad) then S.padUsedAt = now end
+  if pad and now - (S.padUsedAt or -1e9) >= 250 and KICK.touched(pad) then S.padUsedAt = now end
   local all = pad ~= nil and chord ~= nil
   if all then for _, b in ipairs(chord) do all = all and pad[b] == true end end
   -- (an arrow that was down well before the other button is the game's: its menu is up, and R1 works that one)
@@ -2093,8 +2147,19 @@ end
 -- when it was held long enough for its menu to have come. Not while the arrows are the mod's: in its own menu, and
 -- held with R1 for it.
 SHY.MS, SHY.GAP, SHY.BUTTONS, SHY.KEY = 2000, 400, {"start", "back"}, "ESCAPE"
+-- (the keys that are those buttons in a runner's own bindings, asked for only while something of the mod's is up)
+SHY.KEYS, SHY.ARROW_KEYS = {"V"}, {"DOWN", "LEFT", "RIGHT", "E"}
 SHY.ARROWS, SHY.GRACE_MS, SHY.HOLD_MS, SHY.AFTER_MS = {"down", "left", "right"}, 150, 200, 400
 SHY.late = 0
+
+function SHY.anyKey(names)
+  if not vh.key_down or not (S.drewLast or S.shy) then return false end
+  for _, k in ipairs(names) do
+    local good, down = pcall(vh.key_down, k)
+    if good and down == true then return true end
+  end
+  return false
+end
 
 -- The buttons of the pause menu and the map: sets S.shyUntil while such a screen may be coming.
 function SHY.screens(now, pad)
@@ -2111,6 +2176,7 @@ function SHY.screens(now, pad)
     if not esc then S.escMenu = false elseif S.menuOpen then S.escMenu = true end
     down = down or (esc and not S.escMenu)
   end
+  down = down or SHY.anyKey(SHY.KEYS)
   if gap > SHY.GAP then
     if S.drewLast and SHY.late < 5 then
       SHY.late = SHY.late + 1
@@ -2133,6 +2199,8 @@ end
 function SHY.arrows(now, pad)
   local down = false
   if pad then for _, b in ipairs(SHY.ARROWS) do down = down or pad[b] == true end end
+  -- (the arrow keys work the mod's own menu)
+  if not down and not S.menuOpen then down = SHY.anyKey(SHY.ARROW_KEYS) end
   if down then
     S.arrowAt = S.arrowAt or now
     if S.menuOpen and S.plugin and S.hooked then S.arrowOurs = true end
@@ -2150,6 +2218,7 @@ function SHY.settle(now)
   if arrow and S.menuOpen and now - S.arrowAt < SHY.HOLD_MS then arrow = false end
   S.shy = S.shyUntil ~= nil or S.arrowUntil ~= nil or arrow
   if S.shy then DIAL.menuShut() end
+  if S.shyUntil and S.unsaved then SAVE.now() end
 end
 
 function SHY.drawNote(now)
@@ -2159,6 +2228,26 @@ function SHY.drawNote(now)
   if S.shy or S.paused or S.faded then return end
   S.drew = true
   DIAL.write(n.text, 0.5, 0.05, geometry().H(24), WHITE, 1)
+end
+
+-- Other mods work the pad too: Circle and Square in this menu shifted another mod's gears. ViceMenu says as it opens
+-- and closes ("menu_opened", "menu_closed"), and mods that listen keep their hands still in between; so this menu says
+-- the same two, with its name in them. It has closed only once the buttons that worked it are up: the press that shut
+-- it is nobody else's, nor the game's (hideMask). While another mod's menu is open its "closed" is left to it.
+function SHY.menuTell(force)
+  if S.menuOpen then S.menuDrain = true
+  elseif S.menuDrain then
+    local down = false
+    if S.pad and not force then for _, b in ipairs(SHY.MENU_BUTTONS) do down = down or S.pad[b] == true end end
+    S.menuDrain = down
+  end
+  local on = S.menuOpen or S.menuDrain == true
+  if on == (S.menuTold == true) and not S.menuAgain then return end
+  S.menuTold = on
+  if on or not (S.otherMenu or S.menuAgain) then
+    vh.emit(on and "menu_opened" or "menu_closed", {by = "vice-wheelie"})
+  end
+  S.menuAgain = nil
 end
 
 -- What the plugin is told: whether anything of the mod's was drawn in this frame, on every change and a few times a
@@ -2175,26 +2264,6 @@ end
 
 -- ---- keys, events, the frame ---------------------------------------------------------------------------------------
 
--- The time since the last tick. The game draws frames the mod isn't run on (one in twenty in rides' recordings, one
--- in three at times), and the game's frame time is only the last frame's: so the frames since the last tick are
--- counted by the game's timer, and the tick is that many frame times long. Turning speeds are worked out over this.
-local function frameDt(now)
-  local step = clamp(((S.lastNow and now - S.lastNow) or 16) / 1000, 0.001, 0.1)
-  S.lastNow = now
-  local ft = try("MISC::GET_FRAME_TIME")
-  ft = type(ft) == "number" and ft == ft and ft > 0.002 and ft < 0.25 and ft or nil
-  local gt = HAS.game_time and vh.game_time() or nil
-  local gms = type(gt) == "number" and type(S.lastGt) == "number" and gt - S.lastGt or nil
-  S.lastGt = gt
-  if gms and (gms <= 2 or gms >= 250) then gms = nil end
-  if ft and gms then
-    local frames = math.max(1, math.floor(gms / (ft * 1000) + 0.5))
-    if frames <= 6 then return ft * frames end
-    return step
-  end
-  return ft or (gms and gms / 1000) or step
-end
-
 local function bind(key, label, fn)
   if type(key) ~= "string" or key == "" then return end
   local good, err = pcall(vh.hotkey, key, fn)
@@ -2207,6 +2276,10 @@ bind(cfg.key_menu, "the menu", function() toggleMenu() end)
 vh.on("vicewheelie:plugin", function(_, v)
   local info = type(v) == "table" and v or {}
   local hooked = info.hooked == true
+  S.padKind = tonumber(info.pad) or S.padKind
+  -- (a stand-in for ViceHook, VISE's, may lack some of its drawing, which vh.has can't tell: plain drawing then)
+  if info.gradient == false then HAS.gradient = false end
+  if info.styled == false then HAS.styled = false end
   if S.plugin ~= true then
     vh.log(TAG .. ": ViceWheelie.asi" .. (type(info.build) == "string" and " " .. info.build or "") .. " is there")
     if (tonumber(info.version) or 1) < PLUGIN_PROTOCOL then
@@ -2223,6 +2296,16 @@ end)
 
 vh.on("vicewheelie:hold", function() S.shyAsk = true end)  -- (it holds a pause or map press back: SHY)
 
+-- other menus: one that closes while this one is open, or a mod that has only just come, is told again
+do
+  local function other(v) return not (type(v) == "table" and v.by == "vice-wheelie") end
+  vh.on("menu_opened", function(_, v) if other(v) then S.otherMenu = true end end)
+  vh.on("menu_closed", function(_, v)
+    if other(v) then S.otherMenu, S.menuAgain = nil, S.menuTold == true or nil end
+  end)
+  vh.on("mod_loaded", function() S.menuAgain = S.menuTold == true or nil end)
+end
+
 vh.on("vicebike:alive", function(_, v)
   if not S.rivalSaid then
     S.rivalSaid = true
@@ -2233,20 +2316,24 @@ vh.on("vicebike:alive", function(_, v)
   if type(v) == "table" and v.on == true then S.rivalAt = vh.ticks() end
 end)
 
+-- What is read once for the whole frame, the pad and the game's clock, and the game's screens and the menu's buttons.
+local FRAME = {}
+function FRAME.first(now)
+  local pad = HAS.pad and vh.pad() or nil
+  S.pad, S.clock = pad, HAS.game_time and vh.game_time() or nil
+  SHY.screens(now, pad)
+  SHY.arrows(now, pad)
+  padMenu(now)
+  SHY.settle(now)
+  S.keyHop = S.ready and not S.menuOpen and KEYS.down("key_hop")
+end
+
 vh.on_frame(function()
   if S.failed then return end
   local now = vh.ticks()
-  local dt = frameDt(now)
-  S.keyHop = not S.menuOpen and KEYS.down("key_hop")
   S.drew, S.sentFrame = false, false
-  local good, err = pcall(function()
-    local pad = HAS.pad and vh.pad() or nil
-    SHY.screens(now, pad)
-    SHY.arrows(now, pad)
-    padMenu(now)
-    SHY.settle(now)
-  end)
-  if good then good, err = pcall(tick, now, dt) end
+  local good, err = pcall(FRAME.first, now)
+  if good then good, err = pcall(tick, now) end
   if good and S.paused then DIAL.menuShut() end
   if good then good, err = pcall(drawResult, now) end
   if good and S.menuOpen then
@@ -2254,6 +2341,7 @@ vh.on_frame(function()
     good, err = pcall(menu, now)
   end
   if good then good, err = pcall(SHY.drawNote, now) end
+  if good then good, err = pcall(SHY.menuTell) end
   -- off a bike the tick says nothing to the plugin: the menu's buttons, then none
   if good and S.plugin and not S.sentFrame and not S.paused then
     local hide = hideMask(true)
@@ -2263,8 +2351,11 @@ vh.on_frame(function()
   if not good then
     S.failed = true
     pcall(release, now)
+    pcall(SAVE.now)
     pcall(KICK.leave)  -- (an engine held off for its kick is the game's again)
     if S.menuOpen then pcall(vh.ui.focus, nil) end
+    S.menuOpen = false
+    pcall(SHY.menuTell, true)
     vh.log(TAG .. ": stopped after an error: " .. tostring(err))
     vh.notify(TAG .. " stopped after an error (see ViceHook.log). Save config.lua to start it again.")
   end
@@ -2273,7 +2364,10 @@ end)
 vh.on_unload(function()
   pcall(release)
   pcall(KICK.leave)
+  pcall(SAVE.now)
   if S.menuOpen then pcall(vh.ui.focus, nil) end
+  S.menuOpen = false
+  pcall(SHY.menuTell, true)
 end)
 
 -- What the mod is doing, for other mods (and the offline tests): a copy, so nothing can change it from outside.

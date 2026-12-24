@@ -52,7 +52,7 @@ the ones from there, and what wasn't finished (air tricks, the trick score) is g
 
 | Version | Date | What's new |
 |---|---|---|
-| 1.4.0 | not out yet | The keyboard: Z and T balance wheelies and stoppies, B hops. No controller needed |
+| 1.5.0 | not out yet | The keyboard: Z and T balance wheelies and stoppies and kick the engine over, B hops. Gets along with other mods' menus, Xbox button names, lighter |
 | [1.3.0](../../releases/tag/v1.3.0) | 24 December 2026 | Nothing of the mod's stays on the screen over the pause menu, the map or the menus on D-pad down, left and right |
 | [1.2.0](../../releases/tag/v1.2.0) | 23 December 2026 | The bunny hop is on the left stick flick only. R3 is the game's look-behind button again |
 | [1.1.0](../../releases/tag/v1.1.0) | 23 December 2026 | Flick the left stick from bottom to top for a bunny hop |
@@ -79,8 +79,7 @@ on more bikes and more setups, and people making it better. **Testers and contri
 - GTA VI (PC build 1.0.2.1) under a runner that ViceHook supports: VODKA, larp, VIctory or darner.
 - [ViceHook](https://github.com/0x000NULL/vicehook/releases) **0.24.0 or newer**, with `ViceLua.asi` (installed by
   ViceHook's `install.bat`) or ViceMenu.
-- A controller or a keyboard. On the keyboard two keys lean the rider (see Controls), and bikes start as the game
-  starts them (the kickstart's lever is the stick).
+- A controller or a keyboard. On the keyboard two keys lean the rider and are the kickstart's lever (see Controls).
 - Nothing else. Vice Wheelie is a mod of its own with its own small native plugin, `ViceWheelie.asi` (in the zip),
   which keeps the open menu's buttons from the game. The mod works without the plugin; those buttons then also do
   their usual job.
@@ -103,7 +102,7 @@ while Vice Bike is switched on and tells you once to take it out.) Vice Wheelie 
 [Releases](../../releases), then from a command prompt in ViceHook's folder:
 
 ```
-install.bat -Mod path\to\ViceWheelie-1.4.0.zip
+install.bat -Mod path\to\ViceWheelie-1.5.0.zip
 ```
 
 It installs into every mods folder it finds, and `install.bat -RemoveMod vice-wheelie` takes it out again. An
@@ -119,9 +118,9 @@ update keeps what you set in the menu; `config.lua` is replaced, so copy any edi
 Start the game. `ViceHook.log` in the mods folder should say, within a few seconds:
 
 ```
-ViceWheelie.asi: 1.4.0 loaded, under ViceHook 0.24.0
-Vice Wheelie 1.4.0 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu; keyboard: lean back Z, forward T, hop B
-Vice Wheelie: ViceWheelie.asi 1.4.0 is there
+ViceWheelie.asi: 1.5.0 loaded, under ViceHook 0.24.0
+Vice Wheelie 1.5.0 loaded: hop on the left stick's flick (button: none, bicycles none), kickstart on, F11 opens the menu; keyboard: lean back Z, forward T, hop B
+Vice Wheelie: ViceWheelie.asi 1.5.0 is there
 ViceWheelie.asi: the mod's buttons are kept from the game while it uses them (...)
 Vice Wheelie: ViceWheelie.asi keeps the mod's buttons from the game
 ```
@@ -137,8 +136,8 @@ and, as you get on a bike, `Vice Wheelie: sanchez, motorbike (by name)` and
 | Brake + left stick forward | Brake + T | Stoppie |
 | Throttle, brake, left stick | Throttle held, Z (up) and T (down) | Keep the dial's needle on the green spot |
 | Left stick flicked from bottom to top, off the brake | B held, then let go | Bunny hop |
-| Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
-| R1 + D-pad down held half a second | F11 | Menu |
+| Throttle held, left stick up, then flicked down | Throttle held, T, then Z | Kickstart, on a bike you just got on |
+| R1 (Xbox: RB) + D-pad down held half a second | F11 | Menu |
 
 On the keyboard the throttle and the brake are the game's own keys. In a wheelie hold the throttle down: it keeps the
 needle still, **Z** takes it up and **T** down (in a stoppie the brake holds it, T takes it up and Z down). Let the
@@ -181,8 +180,9 @@ turns green, says **STARTED**, and the engine runs.
 - A slow push is no kick: it says **HARDER**, in red. Flick it.
 - It happens every time you get on. The game doesn't tell a script whether a bike was left running, so the mod
   doesn't guess.
-- Only on a bike you get on at a standstill, and only with the controller in your hands as you get on. On the
-  keyboard, with the controller lying untouched, bikes start as the game starts them. Bicycles have no engine.
+- Only on a bike you get on at a standstill. Bicycles have no engine.
+- **On the keyboard** the lean keys are the lever: hold the throttle, press **T**, then **Z** within half a second. Too
+  slow and it says **FASTER**.
 - **Bikes need a kick to start** in the menu, under KICKSTART (or `kickstart = false` in `config.lua`), switches
   it off. The first time you sit on the throttle without kicking, a note says so.
 

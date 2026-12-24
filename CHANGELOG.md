@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 (2026-12-24)
+
+- The menu tells other mods when it is open and closed (`menu_opened`, `menu_closed`, as ViceMenu does), so its Circle and
+  Square no longer work a mod that shifts gears with them. The press that shuts the menu is kept from the game and from
+  other mods until it is let go.
+- New: the kickstart on the keyboard. Hold the throttle, press **T**, then **Z** (the lean keys) within half a second.
+  "Bikes need a kick to start" in the menu switches it off, as on a controller.
+- The buttons are named as on the pad in use (Xbox: B, RB). With a controller in your hands the menu and the notes name
+  its buttons, not F11.
+- Lighter: the pad and the clock are read once a frame, and nothing is worked out that isn't drawn. The mod's own
+  time a frame, measured offline, is under 1.3.0's in every case (a wheelie: a fifth less). Records and what a hop
+  taught are written to the disk only when you stand still, get off or pause, never in the middle of a ride.
+- The keyboard's map key (V) and arrow keys clear the mod's picture, as the pad's buttons do.
+- The round dots of the dial are square, not missing, on a ViceHook that can't draw them (VISE's stand-in).
+- ViceWheelie.asi is new as well: install the whole zip and start the game again.
+
 ## 1.4.0 (2026-12-24)
 
 - New: the keyboard. **Z** leans the rider back and **T** forward, so the balance wheelie and the stoppie no longer need a

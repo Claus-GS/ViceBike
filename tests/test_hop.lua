@@ -73,6 +73,8 @@ test("the hop learns what the game makes of its push", function()
   local third = peak(w, 120)
   ok(first < 0.5, "the first is low: " .. first)
   ok(math.abs(third - 1.1) < 0.25, "then about right: " .. second .. ", " .. third)
+  ok(not w.store():find('"hop"', 1, true), "no file is written while he rides")
+  w.step(200, 0, 1)
   ok(w.store():find('"hop"', 1, true), "kept for this bike")
 end)
 
@@ -89,6 +91,7 @@ test("what the hop learnt is kept for the bike's model and there again in the ne
     if i == 4 then ok(math.abs(top - 1.1) < 0.2, "learnt in this session: " .. top) end
   end
   ok(first < 0.75, "the first of all was low: " .. first)
+  w.step(200, 0, 1)
   ok(w.store():find('"akuma":1.', 1, true), "kept under the model's name: " .. w.store())
   fake.restart(true)
   w = H.sim({hopGain = 0.7, store = fake.files["store.json"]})

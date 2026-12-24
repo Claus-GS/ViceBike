@@ -398,10 +398,11 @@ test("kicked over, the engine is kept running for a second and a half, then it i
   ok(not w.st.engine, "what the game does with it from there is the game's")
 end)
 
-test("a rider on the keyboard, the controller untouched, has the game's own start; so has one with none", function()
+test("with no lean keys a rider on the keyboard has the game's own start, controller or none", function()
   -- a controller is plugged in but nobody has touched it; the keys ride the bike
   dice(0)
-  local w = H.sim()
+  local none = {config = H.with({key_lean_back = '""'})}
+  local w = H.sim(none)
   fake.enter(nil)
   w.step(1000)  -- a quarter of a minute and more with the controller untouched
   fake.natives["PAD::IS_CONTROL_PRESSED"] = function(_, control)
@@ -414,7 +415,7 @@ test("a rider on the keyboard, the controller untouched, has the game's own star
   eq(w.st.engineCalls, 0, "and was never asked for")
   -- no controller at all
   fake.reset()
-  w = H.sim()
+  w = H.sim(none)
   w.st.noPad = true
   fake.enter(nil)
   w.step(5)
@@ -463,8 +464,8 @@ test("the first time ever, a rider who sits on the throttle is told whose kickst
   w.step(100, 1)
   ok(not fake.noted("kickstart"), "not at once")
   w.step(100, 1)
-  eq(fake.last_note(), "Vice Wheelie kickstart: the F11 menu switches it off")
-  ok(#fake.last_note() <= 52, "short enough for a note's one line")
+  eq(fake.last_note(), "Vice Wheelie kickstart: the R1 + D-pad down menu switches it off")
+  ok(#fake.last_note() <= 70, "short enough for a note's one line")
   local notes = #fake.notes
   w.step(400, 1)
   eq(#fake.notes, notes, "once")
@@ -530,4 +531,86 @@ test("the kick's stroke, and the stick thrown back up after it, is no hop; once 
   fake.pad_state.ly = 1
   w.step(4, 0.6)
   eq(w.st.hops, 2, "later a flick hops")
+end)
+
+-- ---- on the keyboard
+
+local function keyRider(roll, opts)
+  dice(roll or 0)
+  opts = opts or {}
+  opts.store = '{"hints":{"keys":true,"kick":true}}'
+  local w = H.sim(opts)
+  w.st.noPad = true
+  fake.enter(nil)
+  w.step(70)
+  fake.enter(w.bike)
+  w.step(3)
+  fair()
+  return w
+end
+local function keyStroke(w, gap, held)
+  fake.key("T", true)
+  w.step(held or 4, 1)
+  fake.key("T", false)
+  w.step(gap, 1)
+  fake.key("Z", true)
+  w.step(3, 1)
+  fake.key("Z", false)
+  w.step(2, 1)
+end
+
+test("on the keyboard the lean keys are the lever: T, then Z, and it runs", function()
+  local w = keyRider()
+  ok(state().kick, "a kick is asked for")
+  w.step(20, 1)
+  ok(w.speed() < 1, "the engine is off")
+  eq(display(w).line.text, "PRESS T, THEN Z", "the display says the keys")
+  keyStroke(w, 5)
+  ok(state().kick and state().kick.started, "started")
+  w.step(120, 1)
+  ok(w.speed() > 5, "and rides: " .. w.speed())
+end)
+
+test("T held and Z pressed over it is a kick too; Z then T, or too slow, is none", function()
+  local w = keyRider(0.99)
+  w.step(5, 1)
+  fake.key("T", true)
+  w.step(20, 1)
+  fake.key("Z", true)
+  w.step(3, 1)
+  fake.key("Z", false)
+  fake.key("T", false)
+  w.step(2, 1)
+  eq(state().kick.done, 1, "over it")
+  w.step(60, 1)
+  fake.key("Z", true)
+  w.step(3, 1)
+  fake.key("Z", false)
+  fake.key("T", true)
+  w.step(3, 1)
+  fake.key("T", false)
+  eq(state().kick.done, 1, "the wrong way round")
+  w.step(60, 1)
+  keyStroke(w, 40)
+  eq(state().kick.done, 1, "too slow")
+  eq(state().kick.word, "FASTER", "and told so")
+end)
+
+test("the display goes by whose hands it is in: a lean key the keys', a touch of the controller the stick's", function()
+  local w = getOn()
+  w.step(10, 1)
+  eq(display(w).line.text, "LEFT STICK UP, THEN DOWN", "the controller's")
+  fake.key("T", true)
+  w.step(2, 0)
+  eq(display(w).line.text, "PRESS T, THEN Z", "a lean key")
+  fake.key("T", false)
+  w.step(2, 1)
+  eq(display(w).line.text, "LEFT STICK UP, THEN DOWN", "the trigger")
+end)
+
+test("off the bike or the kickstart switched off, the keyboard's engine is given back", function()
+  local w = keyRider(0, {config = H.with({kickstart = false})})
+  eq(state().kick, nil, "switched off")
+  w.step(30, 1)
+  ok(w.speed() > 1, "it just goes")
 end)

@@ -69,6 +69,10 @@ test("a wheelie ridden out shows its length, and the first one is the best", fun
   w.step(2, 0.2)
   ok(drawn(sh.metres .. " m"), "drawn: the metres")
   ok(drawn("WHEELIE  NEW BEST"), "and that it is the best")
+  ok(not w.store():find('"best"', 1, true), "no file is written while he rides")
+  fake.pad_state.start = true
+  w.step(1, 0.2)
+  fake.pad_state.start = false
   ok(w.store():find('"best":{', 1, true) and w.store():find('"wheelie":' .. sh.metres, 1, true),
     "in store.json: " .. w.store())
 end)
@@ -175,6 +179,8 @@ test("the longest ones are there again after a restart", function()
   wheelie(w, 300)
   local m = state().best.wheelie
   ok(m > 0)
+  fake.enter(nil)
+  w.step(3)
   fake.restart(true)
   w = H.sim({store = fake.files["store.json"]})
   w.step(30)

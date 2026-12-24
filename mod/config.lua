@@ -51,7 +51,7 @@ return {
   -- Kickstart: a motorbike or a quad you get on has its engine off. Hold the throttle and the kick's display comes
   -- up where the balance dial sits (KICK, and the lever beside it): take the left stick to the top, then flick it
   -- to the bottom in one quick stroke. A bike you have been on starts with one kick; a new one takes one to three.
-  -- On the keyboard, or with the controller lying untouched as you get on, the bike starts as the game starts it.
+  -- On the keyboard the two lean keys are the lever: forward, then back, within half a second.
   kickstart = true,           -- false: every bike starts by itself, as the game has it (the menu's "Bikes need a
                               -- kick to start")
 

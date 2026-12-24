@@ -210,7 +210,8 @@ it asks for the kick every time the rider gets on. What it can check, it does: a
 throttle with its engine "off" is given up on (twice, and the kickstart is off for the run; the log says so).
 Getting off a bike that wasn't started leaves its engine off and free to start by itself; switching the mod or the
 kickstart off under the rider starts it. With no controller, or one nobody has touched in the quarter of a minute
-before getting on (a rider on the keyboard), there is no kickstart: its lever is a stick. Until the kick there are
+before getting on (a rider on the keyboard), the two lean keys are the lever, forward and then back, with 450 ms for the
+stroke instead of 320. Until the kick there are
 no wheelies and no hops, and no button is kept from the game. The first time ever that a rider sits on the throttle
 without kicking, a note says whose kickstart it is and that the menu switches it off (`KICK.hint`; a note is one
 line of some fifty letters).
@@ -235,7 +236,8 @@ open) from the game while they are the mod's. The Lua mod says which over ViceHo
     Lua -> plugin  "vicewheelie:hello"  {}: asks for the next message
     Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
                                         times a second while on
-    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.4.0", "hooked": bool}
+    plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.0", "hooked": bool, "pad": kind,
+                                         "gradient": bool, "styled": bool}
     plugin -> Lua  "vicewheelie:hold"   {"buttons": bits}: a press of Options, Share or the touchpad is held back
 
 The plugin filters what the game reads from `SDL_GetGamepadButton`: a held button whose bit is set comes back as
@@ -347,6 +349,18 @@ the line and must end, must reach ViceHook's hook, and must never enter a module
 that for some 18,000 random orders.
 
 `scripts/build.sh` runs both, the linter and the build.
+
+## Beside other mods, and what a frame costs
+
+`SHY.menuTell` emits `menu_opened` and `menu_closed` with `{"by": "vice-wheelie"}`, ViceMenu's own two events, on ViceHook's
+bus. Closed is said once the menu's buttons are up (`S.menuDrain`), and they are kept from the game until then. A mod
+that loads while the menu is open (`mod_loaded`) is told again.
+
+No frame rate may be lost to the mod. The pad and the clock are read once a frame (`FRAME.first`), the frame's length is
+asked for only on a vehicle the rider drives, and the drawing's sizes only when something is drawn. `store.json` is
+written only when he stands still, is off the bike or opens the pause menu (`SAVE`). `tests/test_others.lua` counts the
+calls into ViceHook and the game and fails when a frame gets dearer: 7 on foot, 5 switched off, 20 riding, 32 in a
+wheelie. Only `record = true` writes a file while riding: it is for reports and off as the mod comes.
 
 ## What's left
 

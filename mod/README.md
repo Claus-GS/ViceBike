@@ -1,4 +1,4 @@
-# Vice Wheelie 1.4.0
+# Vice Wheelie 1.5.0
 
 Balance wheelies and stoppies with a small round dial, a bunny hop and a kickstart, for motorbikes, quads and
 bicycles in GTA VI story mode. Needs ViceHook 0.24.0 or newer and nothing else. Its own `ViceWheelie.asi`, in the mods folder beside
@@ -11,8 +11,8 @@ https://github.com/Claus-GS/ViceWheelie
 | Brake + left stick forward | Brake + T | Stoppie |
 | Throttle, brake, left stick | Throttle held, Z (up) and T (down) | Keep the dial's needle on the green spot |
 | Left stick flicked from bottom to top, off the brake | B held, then let go | Bunny hop |
-| Throttle held, left stick up, then flicked down | | Kickstart, on a bike you just got on |
-| R1 + D-pad down held half a second | F11 | Menu |
+| Throttle held, left stick up, then flicked down | Throttle held, T, then Z | Kickstart, on a bike you just got on |
+| R1 (Xbox: RB) + D-pad down held half a second | F11 | Menu |
 
 On the keyboard the throttle and the brake are the game's own keys. In a wheelie hold the throttle down: it keeps the
 needle still, **Z** takes it up and **T** down (in a stoppie the brake holds it, T takes it up and Z down). Let the
@@ -57,8 +57,8 @@ Z, T and B are free in VODKA's default key bindings.
   straight row of dots, up and down with the left stick), and under them LEFT STICK UP, THEN DOWN. Take the stick
   to the top, then flick it to the bottom in one quick stroke. The bike dips, the display turns green, says
   STARTED, and the engine runs. A bike you have been on this session starts on the first kick, a new one takes one
-  to three (AGAIN); a slow push is no kick (HARDER, in red). It asks every time you get on, at a standstill and
-  with the controller in your hands; on the keyboard bikes start as the game starts them. "Bikes need a kick to
+  to three (AGAIN); a slow push is no kick (HARDER, in red). It asks every time you get on, at a standstill.
+  On the keyboard press T, then Z. "Bikes need a kick to
   start" in the menu switches it off.
 - **The menu** (F11, or R1 + D-pad down held half a second) has a line at its foot that says what the row under
   the cursor does. Over the pause menu, the map, the menus on D-pad down, left and right held and a screen

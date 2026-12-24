@@ -477,7 +477,7 @@ static void alone() {
     CHECK(g_testProtects == 0, "no memory protection was changed for it");
     CHECK(logged("in front of ViceHook's hook"), "it says so in the log");
     CHECK(!g_events.empty() && g_events.back() == "vicewheelie:plugin {\"version\":2,\"build\":\"" MG_VERSION_STR
-          "\",\"hooked\":true}", "and to the Lua mod");
+          "\",\"hooked\":true,\"pad\":0,\"gradient\":true,\"styled\":true}", "and to the Lua mod");
 
     g_hide.store(0);
     g_depth = 0, g_vhCalls = 0;

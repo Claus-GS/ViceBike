@@ -15,7 +15,7 @@ local function emitted(name)
   return n, last
 end
 
-test("the only events it sends are its own, and the only ones it hears are its plugin's and Vice Bike's", function()
+test("it sends its own events and a menu's, and hears its plugin, Vice Bike and other menus", function()
   local w = H.sim()
   w.step(30)
   ok(upIntoWheelie(w), "a wheelie")
@@ -29,12 +29,15 @@ test("the only events it sends are its own, and the only ones it hears are its p
   ok(#fake.emitted > 10, "it does talk: " .. #fake.emitted)
   for _, e in ipairs(fake.emitted) do
     ok(e.name == "vicewheelie:state" or e.name == "vicewheelie:hello" or
-      e.name == "vicewheelie:shown", "its own event: " .. e.name)
+      e.name == "vicewheelie:shown" or
+      ((e.name == "menu_opened" or e.name == "menu_closed") and
+        e.json == '{"by":"vice-wheelie"}'), "its own event: " .. e.name)
   end
   local heard = {}
   for _, s in ipairs(fake.eventSubs) do heard[#heard + 1] = s.name end
   table.sort(heard)
-  eq(table.concat(heard, " "), "vicebike:alive vicewheelie:hold vicewheelie:plugin", "what it listens for")
+  eq(table.concat(heard, " "), "menu_closed menu_opened mod_loaded vicebike:alive " ..
+    "vicewheelie:hold vicewheelie:plugin", "what it listens for")
   ok(next(fake.imports) == nil, "and it uses nothing of another mod's")
 end)
 

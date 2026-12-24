@@ -22,7 +22,10 @@
 //   Lua -> plugin  "vicewheelie:hello"  {} : asks for the next message.
 //   Lua -> plugin  "vicewheelie:shown"  {"on": 1 = the mod drew something this frame}, on every change and a few
 //                                       times a second while on. Not gone by after 0.4 s of silence.
-//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.4.0", "hooked": bool}
+//   plugin -> Lua  "vicewheelie:plugin" {"version": 2, "build": "1.5.0", "hooked": bool,
+//                                       "pad": 0 none yet, 1 Xbox, 2 PlayStation, 3 another,
+//                                       "gradient": bool, "styled": bool: what this ViceHook can draw}, asked for,
+//                                       and on a change.
 //   plugin -> Lua  "vicewheelie:hold"   {"buttons": SDL_GamepadButton bits}: a press is being held back.
 #include <windows.h>
 
@@ -46,6 +49,7 @@ using EventEmitFn = BOOL (*)(const char*, const char*);
 using LogLineFn = void (*)(const char*);
 using UnloadHandlerRegisterFn = void (*)(HMODULE, void (*)());
 using HookVersionFn = uint32_t (*)();
+using PadKindFn = int (*)();
 
 ScriptRegisterFn pScriptRegister;
 ScriptUnregisterFn pScriptUnregister;
@@ -55,6 +59,10 @@ EventEmitFn pEmit;
 LogLineFn pLog;
 UnloadHandlerRegisterFn pUnloadHandlerRegister;
 HookVersionFn pHookVersion;
+PadKindFn pPadKind;          // the pad used last: 1 Xbox, 2 PlayStation, 3 another, 0 none yet (ViceHook 0.12)
+int g_padKind;               // as last told the Lua mod (script thread)
+bool g_gradient = true;      // has this ViceHook drawGradient and drawTextStyled? (VISE's stand-in may not, and
+bool g_styled = true;        // Lua's vh.has can't tell)
 
 HMODULE g_module;
 constexpr int kProtocol = 2;                 // the version in "vicewheelie:plugin"
@@ -641,9 +649,11 @@ void unhook() {
 // ---- events
 
 void sayHello() {
-    char json[128];
-    snprintf(json, sizeof(json), "{\"version\":%d,\"build\":\"%s\",\"hooked\":%s}", kProtocol, MG_VERSION_STR,
-             g_hooked.load() ? "true" : "false");
+    char json[192];
+    snprintf(json, sizeof(json),
+             "{\"version\":%d,\"build\":\"%s\",\"hooked\":%s,\"pad\":%d,\"gradient\":%s,\"styled\":%s}", kProtocol,
+             MG_VERSION_STR, g_hooked.load() ? "true" : "false", g_padKind, g_gradient ? "true" : "false",
+             g_styled ? "true" : "false");
     if (pEmit) pEmit("vicewheelie:plugin", json);
 }
 
@@ -680,9 +690,15 @@ void onUnload() {
 // One turn of the script: a look every half second while out of the line, every two seconds while in it. After two
 // minutes out it says so once, and goes on looking every two seconds: a line it knows may still come.
 ULONGLONG g_nextLook;
+ULONGLONG g_nextPad;
 int g_waits;
 constexpr int kWaits = 240;
 void step(ULONGLONG now) {
+    if (pPadKind && now >= g_nextPad) {
+        g_nextPad = now + 1000;
+        const int kind = pPadKind();
+        if (kind != g_padKind) g_padKind = kind, sayHello();
+    }
     if (now >= g_nextLook) {
         const bool was = g_hooked.load();
         const HookResult r = look(now);
@@ -735,6 +751,9 @@ bool resolve() {
     pEmit = reinterpret_cast<EventEmitFn>(get("eventEmit"));
     pUnloadHandlerRegister = reinterpret_cast<UnloadHandlerRegisterFn>(get("unloadHandlerRegister"));
     pHookVersion = reinterpret_cast<HookVersionFn>(get("getHookVersion"));
+    pPadKind = reinterpret_cast<PadKindFn>(get("getPadKind"));
+    g_gradient = get("drawGradient") != nullptr;
+    g_styled = get("drawTextStyled") != nullptr;
     if (!pScriptRegister || !pWait || !pSubscribe || !pEmit) {
         log("this ViceHook.dll lacks what the plugin needs (0.24.0 or newer): not started");
         return false;
