@@ -3,6 +3,11 @@
 **Balance wheelies**, **stoppies**, a **bunny hop** on a flick of the stick and a **kickstart** for motorbikes, quads
 and bicycles in GTA VI story mode on PC, as a [ViceHook](https://github.com/0x000NULL/vicehook) mod.
 
+> [!IMPORTANT]
+> **Vice Wheelie is now part of [ViceUnleashed](https://github.com/Claus-GS/ViceUnleashed)**, with manual gears and an ignition key for cars, rally stages, and a camera for helicopters and planes, all in one mod with one
+> menu. Get [ViceUnleashed](https://github.com/Claus-GS/ViceUnleashed/releases/latest) instead, and take Vice Wheelie out before
+> you install it (`ViceWheelie.asi` and `scripts\vice-wheelie` in the mods folder): the two can't run together.
+
 <p align="center"><img src="docs/images/wheelie.webp" width="800" alt="Gameplay: a dirt bike pulled up into a long wheelie, with the balance dial beside the rider"></p>
 <p align="center"><em>Front wheel up, and the needle kept on the green spot.</em></p>
 
